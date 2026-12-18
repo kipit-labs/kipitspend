@@ -30,7 +30,8 @@ export function Group() {
   const me = useMe().id;
   const [month, setMonth] = useState(thisMonth);
   const g = useGroup(id).data;
-  const data = useGroupEntries(id, month).data;
+  // A group not month by month reads from its start ("").
+  const data = useGroupEntries(id, g && !g.monthly ? "" : month, !!g).data;
   const categories = useGroupCategories(id).data ?? [];
   const rules = useGroupRules(id).data ?? [];
   const [tab, setTab] = useState<Tab>("activity");
@@ -62,7 +63,7 @@ export function Group() {
           </>
         }
       />
-      <MonthPicker month={month} onChange={setMonth} />
+      {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
       <Segmented
         label={t("groups.view")}
         value={tab}
@@ -72,7 +73,7 @@ export function Group() {
       {tab === "activity" ? (
         <Activity group={g} entries={data.entries} summary={data.summary} categories={categories} rules={rules} me={me} onEdit={(entry) => setSheet({ entry })} />
       ) : (
-        <Members group={g} summary={data.summary} month={month} entries={data.entries.length} me={me} onRecord={(start) => setSheet({ start })} />
+        <Members group={g} summary={data.summary} month={g.monthly ? month : undefined} entries={data.entries.length} me={me} onRecord={(start) => setSheet({ start })} />
       )}
       <Button
         size="icon"

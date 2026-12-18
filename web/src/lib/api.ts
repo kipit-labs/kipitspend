@@ -141,6 +141,8 @@ export type Group = {
   ends?: string;
   /** 0 for none. */
   budget: number;
+  /** Read month by month. */
+  monthly: boolean;
   closedAt?: string;
   createdAt: string;
   members: Member[];
@@ -157,7 +159,7 @@ export type GroupInput = Pick<Group, "name" | "kind" | "currency" | "starts" | "
   members: MemberInput[];
 };
 
-export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "starts" | "ends" | "budget">> & { closed?: boolean };
+export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "starts" | "ends" | "budget" | "monthly">> & { closed?: boolean };
 
 /** One of a group's own spending categories. */
 export type GroupCategory = Pick<Category, "id" | "name" | "icon" | "colour" | "position">;

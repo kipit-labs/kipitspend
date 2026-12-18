@@ -56,6 +56,7 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
   const [name, setName] = useState(g.name);
   const [budget, setBudget] = useState(g.budget ? formatInput(g.budget, digits(g.currency), i18n.language) : "");
   const [closed, setClosed] = useState(!!g.closedAt);
+  const [monthly, setMonthly] = useState(g.monthly);
   const [category, setCategory] = useState<string>();
   const [rate, setRate] = useState<string>();
   const foreign = g.currency !== me.homeCurrency;
@@ -63,7 +64,7 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      await api.updateGroup(g.id, { name, budget: budgetAmount ?? 0, closed });
+      await api.updateGroup(g.id, { name, budget: budgetAmount ?? 0, closed, monthly });
       if (category !== undefined || rate !== undefined)
         await api.setMine(g.id, { categoryId: category === SHARED ? "" : (category ?? mine?.categoryId ?? ""), rate: rate ?? mine?.rate ?? "" });
     },
@@ -99,6 +100,7 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
           aria-invalid={budgetAmount === null}
           description={budgetAmount === null ? t("errors.invalid_amount") : undefined}
         />
+        <CheckboxField label={t("groups.monthly")} description={t("groups.monthlyHint")} checked={monthly} onCheckedChange={setMonthly} />
         <CheckboxField label={t("groups.closeIt")} checked={closed} onCheckedChange={setClosed} />
         <Members group={g} />
         <Rules group={g} />

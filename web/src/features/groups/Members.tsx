@@ -13,9 +13,9 @@ import { refreshGroup } from "./queries";
 
 type Props = {
   group: Group;
-  /** The month's summary (YYYY-MM), and how many entries it has. */
+  /** The month's summary (YYYY-MM; none for a group not month by month: all of it), and how many entries it has. */
   summary: Summary;
-  month: string;
+  month?: string;
   entries: number;
   /** The person's account id: none on a share link. */
   me?: string;
@@ -28,8 +28,8 @@ type Props = {
 export function Members({ group: g, summary: s, month, entries, me, onRecord }: Props) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
-  const settle = useMutation({ mutationFn: () => api.settle(g.id, month), onSuccess: () => refreshGroup(qc) });
-  const monthName = formatMonth(month, i18n.language);
+  const settle = useMutation({ mutationFn: () => api.settle(g.id, month!), onSuccess: () => refreshGroup(qc) });
+  const monthName = month ? formatMonth(month, i18n.language) : "";
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
   const total = g.members.reduce((n, m) => n + m.weight, 0);
   const top = Math.max(1, ...s.balances.map((b) => Math.abs(b.balance)));
@@ -112,11 +112,11 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
             <h2 id="closing" className="font-heading font-semibold">
               {t("groups.closing")}
             </h2>
-            <p className="text-sm text-muted-foreground">{t("groups.closingHint", { month: monthName })}</p>
+            <p className="text-sm text-muted-foreground">{month ? t("groups.closingHint", { month: monthName }) : t("groups.closingHintAll")}</p>
           </div>
           {s.close.length === 0 ? (
             <p className="text-sm">
-              {t("groups.nothingToClose")} {entries > 0 && t("groups.settled", { month: monthName })}
+              {t("groups.nothingToClose")} {month && entries > 0 && t("groups.settled", { month: monthName })}
             </p>
           ) : (
             <ul aria-labelledby="closing" className="divide-y">
@@ -132,7 +132,7 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
               ))}
             </ul>
           )}
-          {onRecord && s.close.length > 0 && (
+          {onRecord && month && s.close.length > 0 && (
             <ConfirmDialog
               trigger={
                 <Button className="w-full" disabled={settle.isPending}>

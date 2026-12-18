@@ -22,9 +22,14 @@ export function SharedGroup() {
   const { t, i18n } = useTranslation();
   const token = useParams().token!;
   const [month, setMonth] = useState(thisMonth);
-  const shared = useQuery({ queryKey: ["shared", token, month], queryFn: () => api.shared(token, month), placeholderData: (prev) => prev, retry: (n, err) => !(err instanceof ApiError) && n < 2 });
+  // Whether the group is month by month comes with its first answer; until then, this month.
+  const [monthly, setMonthly] = useState(true);
+  const asked = monthly ? month : "";
+  const shared = useQuery({ queryKey: ["shared", token, asked], queryFn: () => api.shared(token, asked), placeholderData: (prev) => prev, retry: (n, err) => !(err instanceof ApiError) && n < 2 });
   const [tab, setTab] = useState<"activity" | "members">("activity");
   const name = shared.data?.group.name;
+  // Adjusted while rendering: the answer for this month says the group isn't month by month.
+  if (monthly && shared.data?.group.monthly === false) setMonthly(false);
   useEffect(() => {
     if (name) setTitle(name);
   }, [name]);
@@ -58,7 +63,7 @@ export function SharedGroup() {
           ))}
         </ul>
       )}
-      <MonthPicker month={month} onChange={setMonth} />
+      {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
       <Segmented
         label={t("groups.view")}
         value={tab}
@@ -68,7 +73,7 @@ export function SharedGroup() {
       {tab === "activity" ? (
         <Activity group={g} entries={entries} summary={summary} categories={categories} rules={rules} />
       ) : (
-        <Members group={g} summary={summary} month={month} entries={entries.length} />
+        <Members group={g} summary={summary} month={g.monthly ? month : undefined} entries={entries.length} />
       )}
     </main>
   );

@@ -183,7 +183,7 @@ test("groups: a share link, read signed out, then revoked", async ({ page, accou
 
 // A family group month by month: last month's meal shows there, not in this month; settling last month leaves
 // nothing carried over into this one, where only this month's meal is owed.
-test("groups: month by month, last month settled", async ({ page, account: _ }) => {
+test("groups: month by month, last month settled", async ({ page, account: _, stranger }) => {
   const res = await page.request.post("/api/groups", {
     data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
   });
@@ -216,4 +216,23 @@ test("groups: month by month, last month settled", async ({ page, account: _ }) 
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(page.getByText("Mum: €20.00 behind")).toBeVisible();
   await expect(page.getByText(/from before/)).toBeHidden();
+
+  // Turned off, the group is one list again, from its start.
+  await page.getByRole("button", { name: "Group settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Month by month" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Previous month" })).toBeHidden();
+  await page.getByRole("radio", { name: "Activity" }).click();
+  await expect(activity.getByText("Old dinner")).toBeVisible();
+  await expect(activity.getByText("New lunch")).toBeVisible();
+
+  // Its share link reads the same way.
+  const link = await page.request.post(`/api/groups/${g.id}/links`, { data: { days: 1 } });
+  expect(link.ok(), "link").toBeTruthy();
+  await stranger.goto(`/s/${(await link.json()).token}`);
+  await expect(stranger.getByText("Old dinner")).toBeVisible();
+  await expect(stranger.getByText("New lunch")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: "Previous month" })).toBeHidden();
 });
