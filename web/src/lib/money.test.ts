@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { convert, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
+import { CURRENCIES, convert, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
   it("knows each currency's digits as the server does", () => {
     for (const [code, places] of Object.entries(vectors.currencies)) expect([code, digits(code)]).toEqual([code, places]);
+  });
+
+  it("lists the server's currencies", () => {
+    expect(CURRENCIES).toEqual(Object.keys(vectors.currencies).sort());
   });
 
   it("parses", () => {

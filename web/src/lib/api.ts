@@ -37,13 +37,89 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 /** The accounts package's requests, made by request so they throw ApiError: url is the full path, /api included. */
 export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.replace(/^\/api/, ""), init);
 
-/** The account of the accounts module: kipitspend adds no field of its own yet. */
-export type User = Account;
+/** The account of the accounts module, with the currency its totals are in. */
+export type User = Account & { homeCurrency: string };
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
  * kipitid. */
 export type AuthState = AccountsState<User> & { oidc?: string; account?: string };
 
+export type Kind = "expense" | "income";
+
+export type Category = {
+  id: string;
+  kind: Kind;
+  name: string;
+  /** A name from lib/icons. */
+  icon: string;
+  colour: string;
+  position: number;
+  archived: boolean;
+  /** The kind's fallback, never archived. */
+  other: boolean;
+};
+
+export type CategoryInput = Pick<Category, "kind" | "name" | "icon" | "colour">;
+export type CategoryEdit = Partial<Pick<Category, "name" | "icon" | "colour" | "archived">>;
+
+/** An entry as typed: amount in minor units of currency, rate (a decimal string) for another than the home one. */
+export type EntryInput = {
+  kind: Kind;
+  date: string;
+  amount: number;
+  currency: string;
+  rate?: string;
+  categoryId: string;
+  note: string;
+};
+
+export type Entry = EntryInput & { id: string; homeAmount: number; createdAt: string; updatedAt: string };
+
+export type Totals = { income: number; expense: number };
+
+export type EntryFilter = { month?: string; category?: string; kind?: Kind; q?: string };
+
+/** A page of entries, newest first, with the totals of all the filter picks; next asks for the page after. */
+export type EntryPage = { entries: Entry[]; totals: Totals; next?: string };
+
+export type Overview = {
+  month: string;
+  currency: string;
+  /** The six months to month, oldest first. */
+  months: (Totals & { month: string })[];
+  byCategory: { categoryId: string; amount: number }[];
+  latest: Entry[];
+};
+
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+const query = (params: Record<string, string | undefined>) => {
+  const q = new URLSearchParams(Object.entries(params).filter((p): p is [string, string] => !!p[1])).toString();
+  return q ? `?${q}` : "";
+};
+
 export const api = {
   authState: () => request<AuthState>("/auth/state"),
+  setHomeCurrency: (homeCurrency: string) => request<User>("/me", json("PATCH", { homeCurrency })),
+
+  overview: (month: string) => request<Overview>(`/overview${query({ month })}`),
+  entries: (f: EntryFilter, before?: string) => request<EntryPage>(`/entries${query({ ...f, before })}`),
+  addEntry: (e: EntryInput) => request<Entry>("/entries", json("POST", e)),
+  /** Replaces the entry of id, or puts a deleted one back. */
+  putEntry: (id: string, e: EntryInput) => request<Entry>(`/entries/${id}`, json("PUT", e)),
+  deleteEntry: (id: string) => request<void>(`/entries/${id}`, { method: "DELETE" }),
+  /** The rate last used from one currency to another, null for none. */
+  lastRate: (from: string, to: string) =>
+    request<{ rate: string }>(`/rates/last${query({ from, to })}`).then(
+      (r) => r.rate,
+      (err) => {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      },
+    ),
+
+  categories: () => request<Category[]>("/categories"),
+  createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),
+  updateCategory: (id: string, c: CategoryEdit) => request<Category>(`/categories/${id}`, json("PATCH", c)),
+  orderCategories: (kind: Kind, ids: string[]) => request<void>("/categories/order", json("PUT", { kind, ids })),
 };
