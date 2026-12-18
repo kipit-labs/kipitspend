@@ -451,5 +451,23 @@
     "percent": "{{value}}%",
     "upTo": "{{percent}} up to {{amount}}",
     "above": "{{percent}} above"
+  },
+  "shareLinks": {
+    "title": "Share links",
+    "hint": "A link lets people without an account, your family as guests, read this group: its money and members, nothing to change.",
+    "until": "Until {{date}}",
+    "by": "Made by {{name}}",
+    "revoke": "Revoke the link until {{date}}",
+    "link": "The link",
+    "once": "Copy it now: it won't show again.",
+    "lasts": "Lasts",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "make": "Make a link"
+  },
+  "shared": {
+    "until": "Shared read-only until {{date}}",
+    "gone": "This link no longer works",
+    "goneHint": "It expired or was revoked: ask for a new one."
   }
 }

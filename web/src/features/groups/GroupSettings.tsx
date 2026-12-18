@@ -24,6 +24,7 @@ import { digits, formatInput, parseAmount } from "@/lib/money";
 
 import { refreshGroup, usePeople } from "./queries";
 import { Rules } from "./Rules";
+import { ShareLinks } from "./ShareLinks";
 
 /** A group's settings: its name, budget and whether it's closed, its members and parts, the person's own category and
  * rate for it; leaving it, deleting it. Members change at once, the rest on Save. */
@@ -101,6 +102,7 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
         <CheckboxField label={t("groups.closeIt")} checked={closed} onCheckedChange={setClosed} />
         <Members group={g} />
         <Rules group={g} />
+        <ShareLinks group={g} />
         <fieldset className="space-y-3">
           <legend className="mb-2 text-sm text-muted-foreground">{t("groups.yours")}</legend>
           {mine && (

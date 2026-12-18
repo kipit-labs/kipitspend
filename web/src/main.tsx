@@ -19,6 +19,7 @@ import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
 import { Group } from "./features/groups/Group";
 import { Groups } from "./features/groups/Groups";
+import { SharedGroup } from "./features/groups/SharedGroup";
 import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
 import { Me } from "./features/me/Me";
@@ -52,6 +53,8 @@ const queryClient: QueryClient = new QueryClient({
 });
 
 const router = createBrowserRouter([
+  // A group's share link: read signed out, outside the app.
+  { path: "/s/:token", element: <SharedGroup /> },
   {
     path: "/",
     element: <App />,

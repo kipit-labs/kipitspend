@@ -16,3 +16,17 @@ func TestHandler(t *testing.T) {
 		}
 	}
 }
+
+// A share link's page keeps its token out of other sites' logs and out of search engines.
+func TestSharePage(t *testing.T) {
+	rec := httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/s/SOMETOKEN", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Referrer-Policy") != "no-referrer" || rec.Header().Get("X-Robots-Tag") != "noindex" {
+		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
+	rec = httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/groups", nil))
+	if rec.Header().Get("X-Robots-Tag") != "" {
+		t.Fatalf("the app itself: %v", rec.Header())
+	}
+}

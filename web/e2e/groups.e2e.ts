@@ -140,3 +140,42 @@ test("groups: a rule shares an expense by brackets", async ({ page, account: _, 
   await expect(dialog).toBeHidden();
   await expect(page.getByText("You are €27.50 ahead")).toBeVisible();
 });
+
+// A person shares their family group with a link for a week: their family, with no account, reads what Mum owes,
+// read-only; once the link is revoked, it no longer works.
+test("groups: a share link, read signed out, then revoked", async ({ page, account: _, stranger }) => {
+  const res = await page.request.post("/api/groups", {
+    data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const g: { id: string; members: { id: string; name: string }[] } = await res.json();
+  const [ana, mum] = g.members.map((m) => m.id);
+  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
+  const spent = await page.request.post(`/api/groups/${g.id}/entries`, {
+    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: cat.id, note: "Dinner", for: [mum] },
+  });
+  expect(spent.ok(), "entry").toBeTruthy();
+  await page.goto(`/groups/${g.id}`);
+
+  await page.getByRole("button", { name: "Group settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Make a link" }).click();
+  const link = dialog.getByText(/\/s\//);
+  await expect(link).toBeVisible();
+  const url = (await link.textContent())!;
+  await expect(dialog.getByRole("list", { name: "Share links" }).getByRole("listitem")).toHaveCount(1);
+
+  await stranger.goto(url);
+  await expect(stranger.getByRole("heading", { name: "Family", level: 1 })).toBeVisible();
+  await expect(stranger.getByText(/Shared read-only until/)).toBeVisible();
+  await expect(stranger.getByText("Dinner")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: /Dinner/ })).toHaveCount(0);
+  await stranger.getByRole("radio", { name: "Members" }).click();
+  await expect(stranger.getByText("Mum: €40.00 behind")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: "Record" })).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: /Revoke the link/ }).click();
+  await expect(dialog.getByRole("list", { name: "Share links" })).toBeHidden();
+  await stranger.reload();
+  await expect(stranger.getByText("This link no longer works")).toBeVisible();
+});
