@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, daysLeft, formatDate, formatMonth, isoDate } from "./dates";
+import { addMonths, dateFormatsOf, daysLeft, formatDate, formatMonth, isoDate, parseDate } from "./dates";
 
 describe("dates", () => {
   it("moves months across years", () => {
@@ -20,5 +20,25 @@ describe("dates", () => {
     expect(isoDate(new Date(2026, 0, 31, 23, 59))).toBe("2026-01-31");
     expect(formatDate("2026-01-31", "en", { day: "numeric" })).toBe("31");
     expect(formatMonth("2026-12", "fr")).toBe("décembre 2026");
+  });
+});
+
+describe("file dates", () => {
+  it("reads each format, real dates only", () => {
+    expect(parseDate("2026-11-02", "ymd")).toBe("2026-11-02");
+    expect(parseDate("2/11/2026", "dmy")).toBe("2026-11-02");
+    expect(parseDate("11/2/2026", "mdy")).toBe("2026-11-02");
+    expect(parseDate("02.11.2026 10:30", "dmy")).toBe("2026-11-02");
+    expect(parseDate("31/02/2026", "dmy")).toBeNull();
+    expect(parseDate("02/11/26", "dmy")).toBeNull();
+    expect(parseDate("2026-11-02", "dmy")).toBeNull();
+    expect(parseDate("soon", "ymd")).toBeNull();
+  });
+
+  it("asks only when day-first and month-first both fit", () => {
+    expect(dateFormatsOf(["02/11/2026", "05/12/2026"])).toEqual(["dmy", "mdy"]);
+    expect(dateFormatsOf(["02/11/2026", "25/12/2026", ""])).toEqual(["dmy"]);
+    expect(dateFormatsOf(["2026-11-02"])).toEqual(["ymd"]);
+    expect(dateFormatsOf(["x"])).toEqual([]);
   });
 });

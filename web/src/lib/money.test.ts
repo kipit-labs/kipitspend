@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
+import { CURRENCIES, convert, detectDecimal, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -50,5 +50,27 @@ describe("perMonth", () => {
     expect(perMonth(95000, 3, "month")).toBe(31667);
     expect(perMonth(1000, 1, "week")).toBe(4333);
     expect(perMonth(100, 2, "day")).toBe(1521);
+  });
+});
+
+describe("bank amounts", () => {
+  it("reads signs, marks, thousands and currency signs", () => {
+    expect(parseLooseAmount("-1 234,56 €", ",", 2)).toBe(-123456);
+    expect(parseLooseAmount("1.234,5", ",", 2)).toBe(123450);
+    expect(parseLooseAmount("$1,234.56", ".", 2)).toBe(123456);
+    expect(parseLooseAmount("12.00-", ".", 2)).toBe(-1200);
+    expect(parseLooseAmount("(7.5)", ".", 2)).toBe(-750);
+    expect(parseLooseAmount("−3", ".", 0)).toBe(-3);
+    expect(parseLooseAmount("1 000", ",", 2)).toBe(100000);
+    expect(parseLooseAmount("", ".", 2)).toBeNull();
+    expect(parseLooseAmount("1.2.3", ".", 2)).toBeNull();
+    expect(parseLooseAmount("1.234", ".", 2)).toBeNull();
+  });
+
+  it("finds the decimal mark", () => {
+    expect(detectDecimal(["-12,30", "4"])).toBe(",");
+    expect(detectDecimal(["1,234.56", "12.5 €"])).toBe(".");
+    expect(detectDecimal(["3,5 €"])).toBe(",");
+    expect(detectDecimal(["1,234"])).toBe(".");
   });
 });

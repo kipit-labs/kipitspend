@@ -89,3 +89,17 @@ export function perMonth(amount: number, every: number, unit: "day" | "week" | "
   const d = den * BigInt(every);
   return Number((2n * n + d) / (2n * d));
 }
+
+/** Reads an amount as banks write it, signed: "-1 234,56 €" with decimal mark ",", "1,234.56" with ".". Thousands
+ * separators, spaces and currency signs are ignored; null when no amount is left. */
+export function parseLooseAmount(s: string, decimal: "." | ",", places: number): number | null {
+  const t = s.trim();
+  const negative = /^[-−]|[-−]$/.test(t) || /^\(.*\)$/.test(t);
+  const kept = t.replace(decimal === "," ? /[^\d,]/g : /[^\d.]/g, "");
+  if (!/\d/.test(kept) || kept.split(decimal).length > 2) return null;
+  const n = parseAmount(kept, places);
+  return n === null ? null : negative ? -n : n;
+}
+
+/** "," when some amount ends with a comma and one or two digits, else ".". */
+export const detectDecimal = (cells: string[]): "." | "," => (cells.some((c) => /,\d{1,2}\D*$/.test(c.trim())) ? "," : ".");

@@ -22,10 +22,6 @@
     "install": "Installer",
     "dismiss": "Masquer"
   },
-  "soon": {
-    "title": "Bientôt",
-    "description": "Cette page arrive avec les prochaines versions de kipitspend."
-  },
   "entry": {
     "add": "Ajouter une opération",
     "edit": "Modifier l'opération",
@@ -229,5 +225,69 @@
     "invalid_time_zone": "Ce fuseau horaire est inconnu.",
     "too_many_rows": "Un import prend 5 000 lignes au plus : coupez le fichier.",
     "invalid_mapping": "Trop de colonnes à retenir."
+  },
+  "import": {
+    "export": "Exporter en CSV",
+    "drop": "Déposez un fichier CSV ici",
+    "hint": "L'export de votre banque, 5 000 lignes au plus. Les montants sont lus en {{currency}}.",
+    "choose": "Choisir un fichier",
+    "emptyFile": "Ce fichier n'a aucune ligne sous son en-tête.",
+    "columns": "Colonnes",
+    "separator": "Séparateur",
+    "separators": {
+      "comma": "Virgule",
+      "semicolon": "Point-virgule",
+      "tab": "Tabulation"
+    },
+    "decimal": "Séparateur décimal",
+    "decimals": {
+      "dot": "Point (12.50)",
+      "comma": "Virgule (12,50)"
+    },
+    "dateFormat": "Les dates sont",
+    "dateFormats": {
+      "ymd": "Année d'abord (2026-11-02)",
+      "dmy": "Jour d'abord (02/11/2026)",
+      "mdy": "Mois d'abord (11/02/2026)"
+    },
+    "column": "Colonne {{n}}",
+    "roles": {
+      "date": "Date",
+      "note": "Note",
+      "amount": "Montant",
+      "out": "Montant débit",
+      "in": "Montant crédit",
+      "kind": "Type",
+      "ignore": "Ignorer"
+    },
+    "noDate": "Choisissez la colonne des dates.",
+    "noAmount": "Choisissez la colonne du montant, ou celles du débit et du crédit.",
+    "badCell": "Ligne {{line}} : la colonne {{field}} est illisible. Vérifiez les colonnes et les formats.",
+    "back": "Retour",
+    "next": "Suivant",
+    "check": "Vérification",
+    "count_one": "{{count}} nouvelle",
+    "count_many": "{{count}} nouvelles",
+    "count_other": "{{count}} nouvelles",
+    "duplicates_one": "{{count}} déjà présente",
+    "duplicates_many": "{{count}} déjà présentes",
+    "duplicates_other": "{{count}} déjà présentes",
+    "duplicate": "Déjà présente, ignorée",
+    "categoryOf": "Catégorie, ligne {{line}}",
+    "more_one": "Afficher {{count}} de plus",
+    "more_many": "Afficher {{count}} de plus",
+    "more_other": "Afficher {{count}} de plus",
+    "rowError": "Ligne {{line}} : {{message}}",
+    "import_one": "Importer {{count}} opération",
+    "import_many": "Importer {{count}} opérations",
+    "import_other": "Importer {{count}} opérations",
+    "done_one": "{{count}} opération importée",
+    "done_many": "{{count}} opérations importées",
+    "done_other": "{{count}} opérations importées",
+    "skipped_one": "{{count}} était déjà présente.",
+    "skipped_many": "{{count}} étaient déjà présentes.",
+    "skipped_other": "{{count}} étaient déjà présentes.",
+    "seeActivity": "Voir l'activité",
+    "another": "Importer un autre fichier"
   }
 }
