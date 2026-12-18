@@ -14,6 +14,8 @@ import { App } from "./App";
 import { ApiError } from "./lib/api";
 import { errorMessage } from "./lib/errors";
 import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
+import { Categories } from "./features/categories/Categories";
+import { Activity } from "./features/entries/Activity";
 import { Soon } from "./features/layout/Soon";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
@@ -51,10 +53,10 @@ const router = createBrowserRouter([
     element: <App />,
     children: [
       { index: true, element: <Overview /> },
-      { path: "activity", element: <Soon title="nav.activity" /> },
+      { path: "activity", element: <Activity /> },
       { path: "budgets", element: <Soon title="nav.budgets" /> },
       { path: "recurring", element: <Soon title="nav.recurring" /> },
-      { path: "categories", element: <Soon title="nav.categories" /> },
+      { path: "categories", element: <Categories /> },
       { path: "import", element: <Soon title="nav.import" /> },
       { path: "settings", element: <Me /> },
       {

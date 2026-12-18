@@ -187,8 +187,7 @@ web/
 - SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
 - Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
   `kipitid/client`. Phase 2's friends: the people of the instance, as kipitchat lists them.
-- React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file (its `chart` for the overview,
-  so `recharts` as its optional peer), `@kipit-labs/accounts`, TanStack Query, react-router, react-i18next with
+- React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file (the overview's bars are plain CSS: no chart library), `@kipit-labs/accounts`, TanStack Query, react-router, react-i18next with
   `en.json` + `fr.json`, `lucide-react`.
 - PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else
   the last `index.html`, hashed `/assets` from the cache, `/api` never cached; offline, a banner says the figures may

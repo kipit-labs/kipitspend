@@ -7,6 +7,13 @@ export const MAX_AMOUNT = 9_999_999_999_999;
 const MAX_RATE = 1_000_000_000n;
 const RATE_DECIMALS = 6;
 
+/** The currencies kipitspend takes, as internal/money does (money.test.ts checks they match). */
+export const CURRENCIES = [
+  "AED", "ARS", "AUD", "BGN", "BHD", "BRL", "CAD", "CHF", "CLP", "CNY", "CZK", "DKK", "EGP", "EUR", "GBP", "GEL",
+  "HKD", "ILS", "INR", "ISK", "JOD", "JPY", "KRW", "KWD", "MAD", "MXN", "MYR", "NOK", "NZD", "OMR", "PEN", "PHP",
+  "PLN", "RON", "SAR", "SEK", "SGD", "THB", "TND", "TRY", "UAH", "USD", "VND", "XAF", "XOF", "XPF", "ZAR",
+];
+
 /** The digits of a currency's minor unit, from the browser's Intl (the Go table matches it: money.test.ts). */
 export function digits(currency: string): number {
   return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;

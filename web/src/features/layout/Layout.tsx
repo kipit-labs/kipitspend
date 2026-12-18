@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 
+import { AddEntry } from "@/features/entries/AddEntry";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { focusHeading } from "@/lib/focus";
@@ -92,6 +93,7 @@ export function Layout() {
       >
         <Outlet />
       </div>
+      <AddEntry floating />
     </AppShell>
   );
 }

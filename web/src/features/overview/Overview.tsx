@@ -1,12 +1,170 @@
-import { InstallCard } from "@/features/pwa/InstallCard";
-import { Soon } from "@/features/layout/Soon";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowUpRight, ChartPie, Wallet } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
+import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
+import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
-/** Home: the month's figures (phase 2 builds them), under the card offering to install the app. */
+import { AddEntry } from "@/features/entries/AddEntry";
+import { EntrySheet } from "@/features/entries/EntrySheet";
+import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
+import { byId, useCategories } from "@/features/entries/queries";
+import { InstallCard } from "@/features/pwa/InstallCard";
+import { api, type Entry, type Overview as Data } from "@/lib/api";
+import { authQuery, useMe } from "@/lib/auth";
+import { formatDate, formatMonth, thisMonth } from "@/lib/dates";
+import { CURRENCIES, formatMoney } from "@/lib/money";
+
+/** Home: a month's income, spending and what is left, the six months to it, spending by category, its latest entries. */
 export function Overview() {
+  const { t } = useTranslation();
+  const [month, setMonth] = useState(thisMonth);
+  const o = useQuery({ queryKey: ["overview", month], queryFn: () => api.overview(month) });
+  const empty = o.data && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
+  return (
+    <div className="space-y-6">
+      <InstallCard />
+      <PageHeader title={t("nav.overview")} actions={<AddEntry />} />
+      {empty ? (
+        <FirstSteps />
+      ) : (
+        <>
+          <MonthPicker month={month} onChange={setMonth} />
+          {o.data && <Month data={o.data} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Before the first entry: the home currency, which changes only until then. */
+function FirstSteps() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const me = useMe();
+  const set = useMutation({
+    mutationFn: api.setHomeCurrency,
+    onSuccess: () => qc.invalidateQueries({ queryKey: authQuery.queryKey }),
+  });
+  return (
+    <EmptyState
+      icon={ChartPie}
+      title={t("overview.empty")}
+      description={t("overview.emptyDescription")}
+      action={
+        <FloatingSelect
+          label={t("overview.homeCurrency")}
+          value={me.homeCurrency}
+          onValueChange={(c) => set.mutate(c)}
+          disabled={set.isPending}
+          options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+          className="w-48"
+        />
+      }
+    />
+  );
+}
+
+function Month({ data }: { data: Data }) {
+  const { t, i18n } = useTranslation();
+  const cats = byId(useCategories().data);
+  const [editing, setEditing] = useState<Entry>();
+  const fmt = (n: number) => formatMoney(n, data.currency, i18n.language);
+  const now = data.months.at(-1)!;
+  const before = data.months.at(-2)!;
+  const left = now.income - now.expense;
+  const change = before.expense ? Math.round(((now.expense - before.expense) * 100) / before.expense) : null;
+  const spent = data.byCategory.reduce((s, c) => s + c.amount, 0);
+  const top = Math.max(1, ...data.months.flatMap((m) => [m.income, m.expense]));
   return (
     <>
-      <InstallCard />
-      <Soon title="nav.overview" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard icon={ArrowDownLeft} label={t("totals.income")} value={fmt(now.income)} />
+        <StatCard
+          icon={ArrowUpRight}
+          label={t("totals.spent")}
+          value={fmt(now.expense)}
+          hint={change === null ? undefined : t("overview.change", { change: new Intl.NumberFormat(i18n.language, { signDisplay: "exceptZero" }).format(change) })}
+        />
+        <StatCard icon={Wallet} label={t("overview.left")} value={fmt(left)} tone={left < 0 ? "bad" : undefined} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <h2 className="font-heading font-semibold">{t("overview.months")}</h2>
+          <ul className="flex h-40 items-end gap-3">
+            {data.months.map((m) => (
+              <li key={m.month} className="flex h-full flex-1 flex-col items-center gap-1">
+                <span className="sr-only">
+                  {t("overview.monthLine", { month: formatMonth(m.month, i18n.language), income: fmt(m.income), spent: fmt(m.expense) })}
+                </span>
+                <span aria-hidden className="flex w-full flex-1 items-end justify-center gap-1">
+                  <span className="w-3 rounded-t bg-primary" style={{ height: `${(m.income * 100) / top}%` }} />
+                  <span className="w-3 rounded-t bg-muted-foreground/40" style={{ height: `${(m.expense * 100) / top}%` }} />
+                </span>
+                <span aria-hidden className="text-xs text-muted-foreground capitalize">
+                  {formatMonth(m.month, i18n.language, true)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <h2 className="font-heading font-semibold">{t("overview.byCategory")}</h2>
+          {data.byCategory.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("overview.noSpending")}</p>
+          ) : (
+            <ul className="space-y-3">
+              {data.byCategory.map((b) => {
+                const c = cats.get(b.categoryId);
+                return (
+                  <li key={b.categoryId} className="flex items-center gap-3">
+                    <CategoryIcon category={c} />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex justify-between gap-2 text-sm">
+                        <span className="truncate">{c?.name}</span>
+                        <span className="font-medium tabular-nums">{fmt(b.amount)}</span>
+                      </div>
+                      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full" style={{ width: `${(b.amount * 100) / spent}%`, background: c?.colour }} />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section className="space-y-3">
+        <h2 className="font-heading font-semibold">{t("overview.latest")}</h2>
+        {data.latest.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("activity.empty")}</p>
+        ) : (
+          <ul className="divide-y rounded-xl border bg-card">
+            {data.latest.map((e) => {
+              const c = cats.get(e.categoryId);
+              return (
+                <li key={e.id}>
+                  <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 p-3 text-left">
+                    <CategoryIcon category={c} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{e.note || c?.name}</span>
+                      <span className="block text-xs text-muted-foreground">{formatDate(e.date, i18n.language)}</span>
+                    </span>
+                    <Amount entry={e} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <EntrySheet entry={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(undefined)} />
     </>
   );
 }

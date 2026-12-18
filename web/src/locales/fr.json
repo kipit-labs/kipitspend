@@ -26,6 +26,124 @@
     "title": "Bientôt",
     "description": "Cette page arrive avec les prochaines versions de kipitspend."
   },
+  "entry": {
+    "add": "Ajouter une opération",
+    "edit": "Modifier l'opération",
+    "description": "Une dépense ou un revenu : son montant, sa catégorie, sa date et une note.",
+    "kind": "Type",
+    "kinds": {
+      "expense": "Dépense",
+      "income": "Revenu"
+    },
+    "amount": "Montant",
+    "currency": "Devise",
+    "rate": "1 {{from}} en {{to}}",
+    "homeAmount": "Soit {{amount}}",
+    "category": "Catégorie",
+    "date": "Date",
+    "note": "Note",
+    "save": "Enregistrer",
+    "addAnother": "En ajouter une autre",
+    "added": "Opération ajoutée",
+    "delete": "Supprimer",
+    "deleted": "Opération supprimée",
+    "undo": "Annuler"
+  },
+  "activity": {
+    "kind": "Afficher",
+    "kinds": {
+      "all": "Tout",
+      "expense": "Sorties",
+      "income": "Entrées"
+    },
+    "allCategories": "Toutes les catégories",
+    "search": "Chercher dans les notes",
+    "empty": "Aucune opération",
+    "emptyDescription": "Les opérations du mois qui correspondent s'affichent ici.",
+    "more": "Afficher plus"
+  },
+  "totals": {
+    "income": "Revenus",
+    "spent": "Dépenses",
+    "net": "Solde"
+  },
+  "month": {
+    "previous": "Mois précédent",
+    "next": "Mois suivant"
+  },
+  "overview": {
+    "empty": "Aucune opération pour l'instant",
+    "emptyDescription": "Choisissez la devise de vos totaux : elle peut changer jusqu'à votre première opération. Puis ajoutez-en une.",
+    "homeCurrency": "Devise principale",
+    "left": "Reste",
+    "change": "{{change}} % par rapport au mois d'avant",
+    "months": "Les six derniers mois",
+    "monthLine": "{{month}} : {{income}} en entrée, {{spent}} en sortie",
+    "byCategory": "Dépenses par catégorie",
+    "noSpending": "Rien de dépensé ce mois-ci.",
+    "latest": "Dernières opérations"
+  },
+  "categories": {
+    "new": "Nouvelle catégorie",
+    "newOf": {
+      "expense": "Nouvelle catégorie de dépenses",
+      "income": "Nouvelle catégorie de revenus"
+    },
+    "description": "Le nom, l'icône et la couleur d'une catégorie.",
+    "kinds": {
+      "expense": "Dépenses",
+      "income": "Revenus"
+    },
+    "up": "Monter {{name}}",
+    "down": "Descendre {{name}}",
+    "edit": "Modifier {{name}}",
+    "archived_one": "{{count}} archivée",
+    "archived_many": "{{count}} archivées",
+    "archived_other": "{{count}} archivées",
+    "name": "Nom",
+    "icon": "Icône",
+    "colour": "Couleur",
+    "colourN": "Couleur {{n}}",
+    "archive": "Archiver",
+    "unarchive": "Rétablir",
+    "save": "Enregistrer"
+  },
+  "icons": {
+    "utensils": "Couverts",
+    "coffee": "Café",
+    "shopping-cart": "Caddie",
+    "bus": "Bus",
+    "car": "Voiture",
+    "bike": "Vélo",
+    "fuel": "Carburant",
+    "plane": "Avion",
+    "house": "Maison",
+    "wrench": "Clé à molette",
+    "receipt": "Ticket",
+    "wifi": "Wi-Fi",
+    "smartphone": "Téléphone",
+    "laptop": "Ordinateur",
+    "party-popper": "Fête",
+    "music": "Musique",
+    "gamepad-2": "Jeux",
+    "book-open": "Livre",
+    "dumbbell": "Sport",
+    "heart-pulse": "Santé",
+    "shopping-bag": "Sac de courses",
+    "shirt": "Vêtements",
+    "sparkles": "Beauté",
+    "paw-print": "Animaux",
+    "baby": "Bébé",
+    "graduation-cap": "École",
+    "gift": "Cadeau",
+    "briefcase": "Travail",
+    "hand-coins": "Pièces",
+    "trending-up": "Placements",
+    "piggy-bank": "Épargne",
+    "landmark": "Banque",
+    "undo-2": "Remboursement",
+    "circle-ellipsis": "Autre"
+  },
   "errors": {
     "generic": "Une erreur est survenue",
     "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",

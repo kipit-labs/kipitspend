@@ -26,6 +26,123 @@
     "title": "Coming soon",
     "description": "This page arrives with the next versions of kipitspend."
   },
+  "entry": {
+    "add": "Add entry",
+    "edit": "Edit entry",
+    "description": "An expense or an income: its amount, category, date and note.",
+    "kind": "Kind",
+    "kinds": {
+      "expense": "Expense",
+      "income": "Income"
+    },
+    "amount": "Amount",
+    "currency": "Currency",
+    "rate": "1 {{from}} in {{to}}",
+    "homeAmount": "That is {{amount}}",
+    "category": "Category",
+    "date": "Date",
+    "note": "Note",
+    "save": "Save",
+    "addAnother": "Add another",
+    "added": "Entry added",
+    "delete": "Delete",
+    "deleted": "Entry deleted",
+    "undo": "Undo"
+  },
+  "activity": {
+    "kind": "Show",
+    "kinds": {
+      "all": "All",
+      "expense": "Out",
+      "income": "In"
+    },
+    "allCategories": "All categories",
+    "search": "Search notes",
+    "empty": "No entries",
+    "emptyDescription": "Entries of this month that match show here.",
+    "more": "Show more"
+  },
+  "totals": {
+    "income": "Income",
+    "spent": "Spent",
+    "net": "Net"
+  },
+  "month": {
+    "previous": "Previous month",
+    "next": "Next month"
+  },
+  "overview": {
+    "empty": "No entries yet",
+    "emptyDescription": "Pick the currency your totals are in: it can change until your first entry. Then add one.",
+    "homeCurrency": "Home currency",
+    "left": "Left",
+    "change": "{{change}} % on the month before",
+    "months": "The last six months",
+    "monthLine": "{{month}}: {{income}} in, {{spent}} out",
+    "byCategory": "Spending by category",
+    "noSpending": "Nothing spent this month.",
+    "latest": "Latest entries"
+  },
+  "categories": {
+    "new": "New category",
+    "newOf": {
+      "expense": "New spending category",
+      "income": "New income category"
+    },
+    "description": "A category's name, icon and colour.",
+    "kinds": {
+      "expense": "Spending",
+      "income": "Income"
+    },
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "edit": "Edit {{name}}",
+    "archived_one": "{{count}} archived",
+    "archived_other": "{{count}} archived",
+    "name": "Name",
+    "icon": "Icon",
+    "colour": "Colour",
+    "colourN": "Colour {{n}}",
+    "archive": "Archive",
+    "unarchive": "Bring back",
+    "save": "Save"
+  },
+  "icons": {
+    "utensils": "Cutlery",
+    "coffee": "Coffee",
+    "shopping-cart": "Shopping cart",
+    "bus": "Bus",
+    "car": "Car",
+    "bike": "Bike",
+    "fuel": "Fuel",
+    "plane": "Plane",
+    "house": "House",
+    "wrench": "Wrench",
+    "receipt": "Receipt",
+    "wifi": "Wi-Fi",
+    "smartphone": "Phone",
+    "laptop": "Laptop",
+    "party-popper": "Party",
+    "music": "Music",
+    "gamepad-2": "Games",
+    "book-open": "Book",
+    "dumbbell": "Sport",
+    "heart-pulse": "Health",
+    "shopping-bag": "Shopping bag",
+    "shirt": "Clothes",
+    "sparkles": "Beauty",
+    "paw-print": "Pets",
+    "baby": "Baby",
+    "graduation-cap": "School",
+    "gift": "Gift",
+    "briefcase": "Work",
+    "hand-coins": "Coins",
+    "trending-up": "Investments",
+    "piggy-bank": "Savings",
+    "landmark": "Bank",
+    "undo-2": "Refund",
+    "circle-ellipsis": "Other"
+  },
   "errors": {
     "generic": "Something went wrong",
     "network": "Can't reach the server. Check your connection.",
