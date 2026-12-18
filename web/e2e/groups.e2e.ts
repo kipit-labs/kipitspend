@@ -102,3 +102,41 @@ test("groups: settings, and own entries lead to the group", async ({ page, accou
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
   await expect(page.getByText("No group yet")).toBeVisible();
 });
+
+// A person pays the family's meals with meal vouchers: a rule says the family owes half up to €25, all above. A €40
+// dinner for Mum, preselected by the rule, shares €27.50 to her and €12.50 to the payer.
+test("groups: a rule shares an expense by brackets", async ({ page, account: _, phone }) => {
+  const res = await page.request.post("/api/groups", {
+    data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const g: { id: string } = await res.json();
+  await page.goto(`/groups/${g.id}`);
+
+  await page.getByRole("button", { name: "Group settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Add a rule" }).click();
+  await dialog.getByLabel("Rule name").fill("Meals");
+  await dialog.getByRole("button", { name: "Add a bracket" }).click();
+  await dialog.getByLabel("Bracket 1: up to (EUR)").fill("25");
+  await dialog.getByLabel("Bracket 1: %").fill("50");
+  await dialog.getByLabel("Bracket 2: %").fill("100");
+  await dialog.getByRole("checkbox", { name: "Preselected for new expenses" }).click();
+  await dialog.getByRole("button", { name: "Save the rule" }).click();
+  const rules = dialog.getByRole("list", { name: "Rules" });
+  await expect(rules).toContainText("50% up to €25.00 · 100% above");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: phone ? "Add to Family" : "Add", exact: true }).click();
+  await dialog.getByLabel("Amount (EUR)").fill("40");
+  await dialog.getByLabel("Note").fill("Dinner");
+  await expect(dialog.getByRole("radio", { name: "Meals" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "You" })).toBeChecked();
+  await dialog.getByRole("switch", { name: "For You" }).click();
+  await expect(dialog.getByText("€27.50")).toBeVisible();
+  await expect(dialog.getByText("€12.50")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("You are €27.50 ahead")).toBeVisible();
+});

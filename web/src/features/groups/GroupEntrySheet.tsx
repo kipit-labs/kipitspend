@@ -23,7 +23,9 @@ import { today } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
 import { digits, formatInput, formatMoney, parseAmount, split } from "@/lib/money";
 
-import { refreshGroup, useGroupCategories } from "./queries";
+import { refreshGroup, useGroupCategories, useGroupRules } from "./queries";
+import { ruleShares } from "./rules";
+import { RuleText } from "./Rules";
 
 type Props = {
   group: Group;
@@ -60,6 +62,7 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
   const me = useMe();
   const mine = g.members.find((m) => m.userId === me.id);
   const categories = useGroupCategories(g.id).data ?? [];
+  const rules = useGroupRules(g.id).data ?? [];
   const from = entry ?? start;
   const places = digits(g.currency);
   const [kind, setKind] = useState<GroupEntryKind>(from?.kind ?? "spent");
@@ -72,13 +75,20 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
   const [off, setOff] = useState<string[]>(() =>
     entry?.shares ? g.members.filter((m) => !entry.shares!.some((s) => s.memberId === m.id)).map((m) => m.id) : [],
   );
+  // undefined: the entry's rule, else the group's default one, once loaded; "" by parts.
+  const [ruleId, setRuleId] = useState<string>();
   const [tried, setTried] = useState(false);
   const value = parseAmount(amount, places);
   const category = categories.some((c) => c.id === categoryId) ? categoryId : (categories[0]?.id ?? "");
   const on = g.members.filter((m) => !off.includes(m.id));
-  const shares = value ? split(value, on.map((m) => m.weight)) : [];
+  const rule = kind === "spent" ? rules.find((r) => r.id === (ruleId ?? (entry ? entry.ruleId : rules.find((x) => x.default)?.id))) : undefined;
+  // A rule needs a member who paid: the person adding it, unless they pick another.
+  const paidBy = rule && member === POT ? (mine?.id ?? POT) : member;
+  const byRule = rule && value ? ruleShares(g.members, value, on.map((m) => m.id), paidBy, rule.brackets) : null;
+  const weighted = value ? split(value, on.map((m) => m.weight)) : [];
+  const shareOf = (id: string) => (rule ? byRule?.get(id) : weighted[on.findIndex((m) => m.id === id)]);
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
-  const payer = g.members.find((m) => m.id === member);
+  const payer = g.members.find((m) => m.id === paidBy);
 
   const input = (): GroupEntryInput => ({
     kind,
@@ -86,9 +96,10 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
     amount: value!,
     note,
     categoryId: kind === "spent" ? category : undefined,
-    memberId: member || undefined,
+    memberId: paidBy || undefined,
     toMemberId: kind === "transfer" ? to : undefined,
     for: kind === "spent" && off.length ? on.map((m) => m.id) : undefined,
+    ruleId: rule?.id,
   });
   const save = useMutation({
     mutationFn: (e: GroupEntryInput) => (entry ? api.putGroupEntry(g.id, entry.id, e) : api.addGroupEntry(g.id, e)),
@@ -104,7 +115,8 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
       close();
     },
   });
-  const valid = value && date && (kind !== "spent" || (category && on.length)) && (kind !== "put_in" || member) && (kind !== "transfer" || (to && to !== member));
+  const forSomeone = rule ? on.some((m) => m.id !== paidBy) : on.length > 0;
+  const valid = value && date && (kind !== "spent" || (category && forSomeone)) && (kind !== "put_in" || member) && (kind !== "transfer" || (to && to !== member));
 
   const chip = (id: string, label: string, current: string, set: (id: string) => void) => (
     <button
@@ -189,8 +201,8 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
             {t(`groupEntry.who.${kind}`)}
           </p>
           <div role="radiogroup" aria-labelledby="who" className="flex flex-wrap gap-2">
-            {kind !== "put_in" && chip(POT, t("groupEntry.pot"), member, setMember)}
-            {g.members.map((m) => chip(m.id, nameOf(m.id), member, setMember))}
+            {kind !== "put_in" && !rule && chip(POT, t("groupEntry.pot"), paidBy, setMember)}
+            {g.members.map((m) => chip(m.id, nameOf(m.id), paidBy, setMember))}
           </div>
         </div>
         {kind === "transfer" && (
@@ -204,26 +216,44 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
           </div>
         )}
 
+        {kind === "spent" && rules.length > 0 && (
+          <div className="space-y-2">
+            <p id="split" className="text-sm text-muted-foreground">
+              {t("groupEntry.split")}
+            </p>
+            <div role="radiogroup" aria-labelledby="split" className="flex flex-wrap gap-2">
+              {chip("", t("groupEntry.byParts"), rule?.id ?? "", setRuleId)}
+              {rules.map((r) => chip(r.id, r.name, rule?.id ?? "", setRuleId))}
+            </div>
+            {rule && (
+              <p className="text-xs text-muted-foreground">
+                <RuleText brackets={rule.brackets} currency={g.currency} />
+              </p>
+            )}
+          </div>
+        )}
+
         {kind === "spent" && (
           <fieldset>
             <legend className="mb-2 text-sm text-muted-foreground">{t("groupEntry.for")}</legend>
             <ul className="divide-y rounded-lg border">
               {g.members.map((m) => {
-                const i = on.indexOf(m);
+                const isOn = on.includes(m);
+                const part = shareOf(m.id);
                 return (
                   <li key={m.id} className="flex items-center gap-3 px-3 py-2">
-                    <span className={cls("flex-1 text-sm", i < 0 && "text-muted-foreground")}>{nameOf(m.id)}</span>
-                    <span className="text-sm tabular-nums">{i >= 0 && shares[i] !== undefined ? fmt(shares[i]) : "—"}</span>
+                    <span className={cls("flex-1 text-sm", !isOn && "text-muted-foreground")}>{nameOf(m.id)}</span>
+                    <span className="text-sm tabular-nums">{part !== undefined ? fmt(part) : "—"}</span>
                     <Switch
                       aria-label={t("groupEntry.forMember", { name: nameOf(m.id) })}
-                      checked={i >= 0}
+                      checked={isOn}
                       onCheckedChange={(c) => setOff(c ? off.filter((x) => x !== m.id) : [...off, m.id])}
                     />
                   </li>
                 );
               })}
             </ul>
-            {tried && !on.length && <p className="mt-1 text-sm text-destructive">{t("groupEntry.forNobody")}</p>}
+            {tried && !forSomeone && <p className="mt-1 text-sm text-destructive">{t(rule ? "groupEntry.forNobodyElse" : "groupEntry.forNobody")}</p>}
           </fieldset>
         )}
 

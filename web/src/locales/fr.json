@@ -441,6 +441,30 @@
     "forNobody": "Elle doit être pour quelqu'un.",
     "ownHint": "Cela compte comme {{amount}} que vous mettez, et dans vos dépenses.",
     "paidBy": "{{name}} a payé",
-    "fromPot": "par la cagnotte"
+    "fromPot": "par la cagnotte",
+    "split": "Partage",
+    "byParts": "Selon les parts",
+    "forNobodyElse": "Elle doit être pour quelqu'un d'autre que qui a payé."
+  },
+  "rules": {
+    "title": "Règles",
+    "hint": "Ce que doivent ceux pour qui est une dépense, par tranches de son montant : p. ex. 50 % jusqu'à 25, 100 % au-delà. Le reste est pour qui a payé.",
+    "add": "Ajouter une règle",
+    "edit": "Modifier {{name}}",
+    "delete": "Supprimer {{name}}",
+    "isDefault": "présélectionnée",
+    "name": "Nom de la règle",
+    "brackets": "Tranches",
+    "limit": "Tranche {{n}} : jusqu'à ({{currency}})",
+    "share": "Tranche {{n}} : %",
+    "rest": "Au-delà",
+    "all": "Tout montant",
+    "removeBracket": "Retirer la tranche {{n}}",
+    "addBracket": "Ajouter une tranche",
+    "default": "Présélectionnée pour les nouvelles dépenses",
+    "save": "Enregistrer la règle",
+    "percent": "{{value}} %",
+    "upTo": "{{percent}} jusqu'à {{amount}}",
+    "above": "{{percent}} au-delà"
   }
 }
