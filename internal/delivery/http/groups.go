@@ -107,6 +107,30 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		a.reply(w, http.StatusNoContent, nil, gs.DeleteRule(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("rule")))
 	})
 
+	mux.HandleFunc("GET /api/groups/{id}/links", func(w http.ResponseWriter, r *http.Request) {
+		ls, err := gs.Links(r.Context(), a.me(r).ID, r.PathValue("id"))
+		a.reply(w, http.StatusOK, ls, err)
+	})
+	mux.HandleFunc("POST /api/groups/{id}/links", func(w http.ResponseWriter, r *http.Request) {
+		var in groups.LinkInput
+		if a.decode(w, r, &in) {
+			l, err := gs.CreateLink(r.Context(), a.me(r).ID, r.PathValue("id"), in)
+			a.reply(w, http.StatusCreated, l, err)
+		}
+	})
+	mux.HandleFunc("DELETE /api/groups/{id}/links/{link}", func(w http.ResponseWriter, r *http.Request) {
+		a.reply(w, http.StatusNoContent, nil, gs.DeleteLink(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("link")))
+	})
+	// A share link's group, for anyone holding its token: it is the credential, so it leaks nowhere.
+	mux.HandleFunc("GET /api/shared/{token}", func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-Robots-Tag", "noindex")
+		h.Set("Cache-Control", "no-store")
+		v, err := gs.Shared(r.Context(), r.PathValue("token"))
+		a.reply(w, http.StatusOK, v, err)
+	})
+
 	mux.HandleFunc("GET /api/groups/{id}/mine", func(w http.ResponseWriter, r *http.Request) {
 		m, err := gs.Mine(r.Context(), a.me(r).ID, r.PathValue("id"))
 		a.reply(w, http.StatusOK, m, err)
