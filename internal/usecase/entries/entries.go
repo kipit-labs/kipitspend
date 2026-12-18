@@ -26,6 +26,8 @@ var (
 	ErrRate             = domain.Coded(domain.ErrInvalid, "invalid_rate", "another currency needs a rate above 0, 6 decimals at most")
 	ErrKindMismatch     = domain.Coded(domain.ErrInvalid, "category_kind_mismatch", "the category is of the other kind")
 	ErrCategoryArchived = domain.Coded(domain.ErrInvalid, "category_archived", "the category is archived")
+	// ErrFromGroup is an entry a group wrote: it changes in the group.
+	ErrFromGroup = domain.Coded(domain.ErrForbidden, "from_group", "a group wrote this entry: change it in the group")
 )
 
 type Service struct {
@@ -64,7 +66,22 @@ func (s *Service) Put(ctx context.Context, me domain.User, id string, in Input) 
 	if !ids.Valid(id) {
 		return domain.Entry{}, domain.ErrNotFound
 	}
+	if err := s.notFromGroup(ctx, me.ID, id); err != nil {
+		return domain.Entry{}, err
+	}
 	return s.put(ctx, me, id, in, true)
+}
+
+// notFromGroup is ErrFromGroup for an entry of owner's a group wrote.
+func (s *Service) notFromGroup(ctx context.Context, owner, id string) error {
+	old, err := s.entries.GetEntry(ctx, owner, id)
+	if err == nil && old.GroupEntryID != "" {
+		return ErrFromGroup
+	}
+	if domain.IsKind(err, domain.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, mayExist bool) (domain.Entry, error) {
@@ -93,7 +110,7 @@ func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, 
 // Check checks in as an entry of me's in one of their categories, and of their payment methods if any, its home amount
 // worked out. An archived category passes only when kept, asked then, is the category of what is edited: it keeps it.
 func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func() string) (domain.Entry, error) {
-	e, err := s.entry(me, in)
+	e, err := Make(me, in)
 	if err != nil {
 		return domain.Entry{}, err
 	}
@@ -121,7 +138,8 @@ func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func
 }
 
 // entry checks in and makes it an entry of me's, its home amount worked out.
-func (s *Service) entry(me domain.User, in Input) (domain.Entry, error) {
+// Make is in as an entry of me's, checked, its home amount worked out; its category isn't looked at.
+func Make(me domain.User, in Input) (domain.Entry, error) {
 	e := domain.Entry{Kind: in.Kind, Date: in.Date, Amount: in.Amount, Currency: in.Currency, CategoryID: in.CategoryID,
 		MethodID: in.MethodID, Note: strings.TrimSpace(in.Note)}
 	switch {
@@ -156,6 +174,9 @@ func (s *Service) entry(me domain.User, in Input) (domain.Entry, error) {
 }
 
 func (s *Service) Delete(ctx context.Context, owner, id string) error {
+	if err := s.notFromGroup(ctx, owner, id); err != nil {
+		return err
+	}
 	return s.entries.DeleteEntry(ctx, owner, id)
 }
 

@@ -103,6 +103,10 @@ var ownRoutes = map[string]access{
 	"POST /api/groups/{id}/members":            member,
 	"PATCH /api/groups/{id}/members/{member}":  member,
 	"DELETE /api/groups/{id}/members/{member}": member,
+	"GET /api/groups/{id}/entries":             member,
+	"POST /api/groups/{id}/entries":            member,
+	"PUT /api/groups/{id}/entries/{entry}":     member,
+	"DELETE /api/groups/{id}/entries/{entry}":  member,
 	"GET /api/groups/{id}/mine":                member,
 	"PUT /api/groups/{id}/mine":                member,
 }

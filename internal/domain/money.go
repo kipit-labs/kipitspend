@@ -42,9 +42,12 @@ type Entry struct {
 	// RecurringID is the template that made the entry, "" for none.
 	RecurringID string `json:"recurringId,omitempty"`
 	// MethodID is the payment method, "" for none.
-	MethodID  string    `json:"methodId,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	MethodID string `json:"methodId,omitempty"`
+	// GroupEntryID is the group's entry that wrote it, read-only then, and GroupID its group; "" for none.
+	GroupEntryID string    `json:"groupEntryId,omitempty"`
+	GroupID      string    `json:"groupId,omitempty"`
+	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt"`
 }
 
 // EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys; Before is

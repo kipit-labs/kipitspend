@@ -241,6 +241,8 @@
     "invalid_member": "Le champ {{field}} de ce membre est invalide.",
     "member_taken": "Cette personne est déjà membre.",
     "member_used": "Des opérations du groupe nomment ce membre : il ne peut pas être retiré.",
+    "invalid_group_entry": "Le champ {{field}} de cette opération du groupe est invalide.",
+    "from_group": "Un groupe a écrit cette opération : modifiez-la dans le groupe.",
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
     "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
     "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",

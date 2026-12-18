@@ -63,6 +63,28 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		a.reply(w, http.StatusNoContent, nil, gs.RemoveMember(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("member")))
 	})
 
+	mux.HandleFunc("GET /api/groups/{id}/entries", func(w http.ResponseWriter, r *http.Request) {
+		es, err := gs.Entries(r.Context(), a.me(r).ID, r.PathValue("id"))
+		a.reply(w, http.StatusOK, es, err)
+	})
+	mux.HandleFunc("POST /api/groups/{id}/entries", func(w http.ResponseWriter, r *http.Request) {
+		var in groups.EntryInput
+		if a.decode(w, r, &in) {
+			e, err := gs.AddEntry(r.Context(), a.me(r).ID, r.PathValue("id"), in)
+			a.reply(w, http.StatusCreated, e, err)
+		}
+	})
+	mux.HandleFunc("PUT /api/groups/{id}/entries/{entry}", func(w http.ResponseWriter, r *http.Request) {
+		var in groups.EntryInput
+		if a.decode(w, r, &in) {
+			e, err := gs.PutEntry(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("entry"), in)
+			a.reply(w, http.StatusOK, e, err)
+		}
+	})
+	mux.HandleFunc("DELETE /api/groups/{id}/entries/{entry}", func(w http.ResponseWriter, r *http.Request) {
+		a.reply(w, http.StatusNoContent, nil, gs.DeleteEntry(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("entry")))
+	})
+
 	mux.HandleFunc("GET /api/groups/{id}/mine", func(w http.ResponseWriter, r *http.Request) {
 		m, err := gs.Mine(r.Context(), a.me(r).ID, r.PathValue("id"))
 		a.reply(w, http.StatusOK, m, err)

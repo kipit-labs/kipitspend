@@ -198,7 +198,7 @@ func (s *Store) UpdateMember(ctx context.Context, user, group string, m domain.M
 }
 
 func (s *Store) RemoveMember(ctx context.Context, user, group, member string) error {
-	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	return usedMember(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
@@ -216,6 +216,12 @@ func (s *Store) LeaveGroup(ctx context.Context, user, group string) error {
 			Set("user_id = NULL, category_id = NULL, rate = NULL").
 			Where("pot_id = ? AND user_id = ?", group, user).Exec(ctx)
 		if err := affected(res, err); err != nil {
+			return err
+		}
+		// What they put in stays theirs, an entry like any other now.
+		_, err = tx.NewUpdate().Table("entries").Set("pot_entry_id = NULL").Where("owner_id = ?", user).
+			Where("pot_entry_id IN (SELECT id FROM pot_entries WHERE pot_id = ?)", group).Exec(ctx)
+		if err != nil {
 			return err
 		}
 		return dropIfNobody(ctx, tx, group)
