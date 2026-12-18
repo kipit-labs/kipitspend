@@ -1,0 +1,37 @@
+{
+  "common": {
+    "retry": "Retry"
+  },
+  "nav": {
+    "main": "Main",
+    "more": "More",
+    "skip": "Skip to content",
+    "overview": "Overview",
+    "activity": "Activity",
+    "budgets": "Budgets",
+    "recurring": "Recurring",
+    "categories": "Categories",
+    "import": "Import and export",
+    "settings": "Settings",
+    "admin": "Members and invites"
+  },
+  "install": {
+    "title": "Install kipitspend",
+    "description": "Open it from your home screen or dock, like an app.",
+    "ios": "In Safari, tap Share, then Add to Home Screen.",
+    "install": "Install",
+    "dismiss": "Hide"
+  },
+  "soon": {
+    "title": "Coming soon",
+    "description": "This page arrives with the next versions of kipitspend."
+  },
+  "errors": {
+    "generic": "Something went wrong",
+    "network": "Can't reach the server. Check your connection.",
+    "offline": "You're offline. kipitspend opens when the connection is back.",
+    "offlineStale": "You're offline: what you see may be out of date.",
+    "invalid_language": "Pick English or French.",
+    "profile_at_provider": "Your name and language are kept at your sign-in provider: change them there."
+  }
+}
