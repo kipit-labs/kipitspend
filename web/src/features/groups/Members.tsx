@@ -40,7 +40,8 @@ export function Members({ group: g, summary: s, me, onRecord }: { group: Group; 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">
                     {name(m.id)} <span className="text-sm text-muted-foreground">· {Math.round((m.weight / total) * 100)}%</span>
-                    {!m.userId && <span className="ml-2 text-xs text-muted-foreground">{t("groups.guest")}</span>}
+                    {/* A share link has no account ids (no me): nobody is told apart there. */}
+                    {me && !m.userId && <span className="ml-2 text-xs text-muted-foreground">{t("groups.guest")}</span>}
                   </span>
                   <span className="block text-sm text-muted-foreground">{t("groups.putInOfPart", { putIn: fmt(b.putIn), part: fmt(b.part) })}</span>
                 </span>
