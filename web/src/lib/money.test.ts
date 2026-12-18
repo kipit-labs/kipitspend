@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
+import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split, currencySymbol } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -82,4 +82,11 @@ describe("amount fields", () => {
     expect(formatInput(500, 0, "fr")).toBe("500");
     expect(parseAmount(formatInput(123456, 2, "fr"), 2)).toBe(123456);
   });
+});
+
+test("currencySymbol: the short symbol, or null for a code or a long one", () => {
+  expect(currencySymbol("EUR", "fr")).toBe("€");
+  expect(currencySymbol("USD", "en")).toBe("$");
+  expect(currencySymbol("CHF", "en")).toBeNull();
+  expect(currencySymbol("XOF", "fr")).toBeNull();
 });

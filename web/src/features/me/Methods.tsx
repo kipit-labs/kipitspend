@@ -82,7 +82,7 @@ export function Methods() {
           onChange={(e) => setName(e.target.value)}
           className="flex-1"
         />
-        <Button type="submit" variant="outline" className="h-12" loading={create.isPending}>
+        <Button type="submit" variant="outline" className="h-14" loading={create.isPending}>
           <Plus />
           {t("methods.add")}
         </Button>
@@ -134,10 +134,10 @@ function Rename({ method, pending, onSave, onCancel }: { method: PaymentMethod; 
         onKeyDown={(e) => e.key === "Escape" && onCancel()}
         className="flex-1"
       />
-      <Button type="submit" className="h-12" loading={pending}>
+      <Button type="submit" className="h-14" loading={pending}>
         {t("methods.save")}
       </Button>
-      <Button type="button" variant="ghost" className="h-12" onClick={onCancel}>
+      <Button type="button" variant="ghost" className="h-14" onClick={onCancel}>
         {t("methods.cancel")}
       </Button>
     </form>
