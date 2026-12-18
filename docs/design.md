@@ -321,7 +321,7 @@ One PR stack per phase.
 3. **Budgets and recurring** — limits, the Budgets page and the overview's bars; templates, the job, the Recurring
    page, "Repeat" in Add.
 4. **Import, export, settings** — CSV parser, mappings, duplicates, guesses, the three steps; export; Settings and
-   payment methods; the memory budgets; README with a Kubernetes example. Release 0.1.0.
+   payment methods; the memory budgets; README. Release 0.1.0.
 5. **Groups (phase 2)** — its own design pass first (this doc's Phase 2 section and the drawn screens are the start).
 
 ## Open questions

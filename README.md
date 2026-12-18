@@ -9,7 +9,6 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#kubernetes">Kubernetes</a> ·
   <a href="docs/design.md">Design</a>
 </p>
 
@@ -22,6 +21,40 @@ currency), categories, an overview of the month, monthly budgets, recurring entr
 time zone), payment methods, CSV export and import (columns remembered per bank, duplicates skipped, categories
 guessed from your past notes), and the settings. Groups and trip planning with friends come in phase 2; see
 [docs/design.md](docs/design.md).
+
+## Screenshots
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
+  <img alt="The overview on desktop: the month's income, spending, what is left and the budget left, six months of bars, spending by category against its budgets, what comes up and the latest entries" src="docs/screenshots/desktop-light.png">
+</picture>
+
+<table>
+  <tr>
+    <td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
+  <img alt="The overview on a phone: income, spent with the change on the month before, left, and the budget left" src="docs/screenshots/overview-light.png">
+</picture></td>
+    <td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
+  <img alt="The month's entries by day, with filters by kind and category and a search of the notes" src="docs/screenshots/activity-light.png">
+</picture></td>
+    <td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/budgets-dark.png">
+  <img alt="Budgets: all spending with what is left a day, Food over its limit, Groceries under" src="docs/screenshots/budgets-light.png">
+</picture></td>
+    <td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/recurring-dark.png">
+  <img alt="Recurring entries: rent and a subscription, each with its next date and a switch to pause it" src="docs/screenshots/recurring-light.png">
+</picture></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The month at a glance</sub></td>
+    <td align="center"><sub>Every entry, by day</sub></td>
+    <td align="center"><sub>Budgets, and what is left a day</sub></td>
+    <td align="center"><sub>Rent and subscriptions, made on their dates</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -65,114 +98,69 @@ Environment variables, all optional:
 as in every kipit app. Connected to kipitid, a person's name, language, bans, sign-outs and deletion come from it;
 deleting an account deletes all its money data.
 
-**Backups:** stop the pod or copy `kipitspend.db` with `sqlite3 kipitspend.db ".backup out.db"`; an export of
-your own entries is one button on **Import and export**.
+## Architecture
 
-## Kubernetes
+Clean architecture: dependencies point inward, `domain` has no framework imports. depguard in `.golangci.yml`
+enforces the layers.
 
-One replica (SQLite: never two pods on the same file), a volume on local storage, a probe on `/healthz`. Behind an
-ingress that terminates TLS, set the app URL to the HTTPS one.
-
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: kipitspend
-stringData:
-  KIPITSPEND_SECRET_KEY: change-me-to-a-long-random-string
-  KIPITSPEND_SETUP_TOKEN: change-me-too
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: kipitspend-data
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: 1Gi
----
-apiVersion: apps/v1
-kind: StatefulSet
-metadata:
-  name: kipitspend
-spec:
-  replicas: 1
-  serviceName: kipitspend
-  selector:
-    matchLabels: { app: kipitspend }
-  template:
-    metadata:
-      labels: { app: kipitspend }
-    spec:
-      securityContext:
-        runAsNonRoot: true
-        fsGroup: 65532
-      containers:
-        - name: kipitspend
-          image: ghcr.io/kipit-labs/kipitspend:0.1.0
-          ports:
-            - containerPort: 8080
-          env:
-            - name: KIPITSPEND_APP_URL
-              value: https://spend.example.com
-            - name: KIPITSPEND_REAL_IP_HEADER
-              value: X-Forwarded-For
-            - name: KIPITSPEND_TRUSTED_PROXIES
-              value: 10.0.0.0/8
-          envFrom:
-            - secretRef: { name: kipitspend }
-          volumeMounts:
-            - { name: data, mountPath: /data }
-            - { name: tmp, mountPath: /tmp } # SQLite's temporary files, with a read-only root
-          readinessProbe:
-            httpGet: { path: /healthz, port: 8080 }
-          livenessProbe:
-            httpGet: { path: /healthz, port: 8080 }
-            periodSeconds: 30
-          resources:
-            requests: { memory: 32Mi, cpu: 10m }
-            limits: { memory: 128Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-      volumes:
-        - name: data
-          persistentVolumeClaim: { claimName: kipitspend-data }
-        - name: tmp
-          emptyDir: {}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: kipitspend
-spec:
-  selector: { app: kipitspend }
-  ports:
-    - port: 80
-      targetPort: 8080
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: kipitspend
-spec:
-  rules:
-    - host: spend.example.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service: { name: kipitspend, port: { number: 80 } }
-  tls:
-    - hosts: [spend.example.com]
-      secretName: kipitspend-tls
+```
+cmd/kipitspend/            composition root: wire(), the HTTP server, the hourly recurring job
+internal/
+  domain/                  entities, repository ports, coded errors, the clock
+  money/                   amounts in minor units: parse, format, convert (test vectors shared with the web app)
+  usecase/users/           kipitspend's own profile rules (home currency, time zone)
+  usecase/entries/         entries, the overview, the rates last used
+  usecase/categories/      categories, seeded in the person's language, their order
+  usecase/budgets/         monthly limits, overall and per category
+  usecase/recurring/       templates and the entries they make, in the person's time zone
+  usecase/imports/         CSV import (duplicates, category guesses, mappings) and export
+  usecase/methods/         payment methods
+  infrastructure/
+    sqlite/                bun models, repositories, goose migrations
+    security/              bcrypt password hashing, the sealing of authenticator apps' keys
+    passkeys/              WebAuthn
+    smtp/                  the mailer
+    kipitid/               kipitid's people sync for the accounts module
+  delivery/http/           handlers, the accounts module's routes (accountshttp), kipitid sign-in, security headers
+  config/                  KIPITSPEND_* settings
+web/                       React app (src/features/<area>, src/lib); web/embed.go embeds web/dist
 ```
 
-The pod takes about 20 MiB at rest and under 40 MiB with 100 000 entries (`make bench-memory`); the limit leaves room
-for imports.
+## API
+
+JSON over HTTP with a session cookie (`kipitspend_session`, `__Host-kipitspend_session` over HTTPS). Mutations from
+another origin are refused. Amounts are integers in minor units with their currency (`{"amount": 1230, "currency":
+"EUR"}`), rates decimal strings, dates `YYYY-MM-DD`. Everything below `/api/overview` is the signed-in person's own:
+another person's entry, category, budget, template, mapping or payment method answers `404 not_found`, admins
+included. Errors answer `{"error": "...", "code": "...", "params": {...}}`; the app shows `errors.<code>` from its
+catalogs.
+
+| Method | Path | Auth | Does |
+|---|---|---|---|
+| GET | `/api/health` | none | 204 when up. |
+| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, second factors, passkeys, sessions, invites, members, the audit log. |
+| PATCH | `/api/me` | session | The module's `{name?, language?}`, plus `homeCurrency` (only before the first entry: `home_currency_locked`) and `timeZone` (IANA). |
+| POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
+| GET | `/api/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
+| GET | `/api/entries` | session | `?month=&category=&kind=&q=&before=`: entries, newest first, 100 a page, with the filter's totals. |
+| POST | `/api/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201`. A rate is needed for another currency than the home one. |
+| PUT DELETE | `/api/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
+| GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
+| GET POST | `/api/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
+| PATCH | `/api/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
+| PUT | `/api/categories/order` | session | `{kind, ids}`: every category of the kind once. |
+| GET PUT | `/api/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
+| GET POST | `/api/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`). |
+| PUT PATCH DELETE | `/api/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |
+| POST | `/api/recurring/run` | session | Makes your entries due by today now: `{made}`. The server also runs it every hour. |
+| POST | `/api/imports/check` | session | `{rows}` (at most 5 000): each row's duplicate flag and guessed category, nothing stored. |
+| POST | `/api/imports` | session | `{rows, headerKey?, mapping?}`: stores the rows that aren't duplicates, all or none (a bad row: its code with `params.row`), keeps the mapping. `{imported, skipped}`. |
+| GET | `/api/imports/mappings/{key}` | session | The mapping kept for a header line. |
+| GET | `/api/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
+| GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
+| PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
+
+Passwords: 10 characters minimum, 72 bytes maximum (bcrypt).
 
 ## Development
 
