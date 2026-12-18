@@ -24,6 +24,7 @@ func (c clock) Now() time.Time { return c.t }
 // the rates remembered.
 type fakeRepo struct {
 	domain.CategoryRepository
+	domain.PaymentMethodRepository
 	cs      map[string]domain.Category
 	es      map[string]domain.Entry
 	rates   map[string]string
@@ -37,6 +38,14 @@ func (f *fakeRepo) GetCategory(_ context.Context, _, id string) (domain.Category
 		return c, nil
 	}
 	return domain.Category{}, domain.ErrNotFound
+}
+
+// GetMethod knows the one method "card".
+func (f *fakeRepo) GetMethod(_ context.Context, _, id string) (domain.PaymentMethod, error) {
+	if id == "card" {
+		return domain.PaymentMethod{ID: id}, nil
+	}
+	return domain.PaymentMethod{}, domain.ErrNotFound
 }
 
 func (f *fakeRepo) GetEntry(_ context.Context, _, id string) (domain.Entry, error) {
@@ -101,7 +110,7 @@ var (
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{cs: map[string]domain.Category{"food": food, "salary": salary, "old": old},
 		es: map[string]domain.Entry{}, rates: map[string]string{}}
-	return NewService(f, f, f, clock{now}), f
+	return NewService(f, f, f, f, clock{now}), f
 }
 
 func TestAdd(t *testing.T) {
@@ -124,7 +133,11 @@ func TestAdd(t *testing.T) {
 	if e, _ = s.Add(ctx, me, in); e.Rate != "" || e.HomeAmount != 1000 {
 		t.Fatalf("home currency keeps no rate: %+v", e)
 	}
-	if len(f.es) != 3 {
+	in.MethodID = "card"
+	if e, err = s.Add(ctx, me, in); err != nil || e.MethodID != "card" {
+		t.Fatalf("with a method %+v, %v", e, err)
+	}
+	if len(f.es) != 4 {
 		t.Fatalf("stored %d", len(f.es))
 	}
 }
@@ -151,6 +164,7 @@ func TestAddRefuses(t *testing.T) {
 		"other kind":    {func(i *Input) { i.CategoryID = "salary" }, ErrKindMismatch},
 		"archived":      {func(i *Input) { i.CategoryID = "old" }, ErrCategoryArchived},
 		"income in out": {func(i *Input) { i.Kind = domain.Income }, ErrKindMismatch},
+		"method":        {func(i *Input) { i.MethodID = "someone-elses" }, ErrInvalid},
 	} {
 		in := lunchIn
 		c.set(&in)

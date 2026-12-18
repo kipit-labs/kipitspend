@@ -40,9 +40,11 @@ type Entry struct {
 	Note       string `json:"note"`
 	NoteKey    string `json:"-"`
 	// RecurringID is the template that made the entry, "" for none.
-	RecurringID string    `json:"recurringId,omitempty"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	RecurringID string `json:"recurringId,omitempty"`
+	// MethodID is the payment method, "" for none.
+	MethodID  string    `json:"methodId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys; Before is

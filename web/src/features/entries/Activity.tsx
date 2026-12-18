@@ -10,7 +10,7 @@ import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
-import { api, type Category, type Entry, type Kind, type Totals } from "@/lib/api";
+import { api, type Category, type Entry, type Kind, type PaymentMethod, type Totals } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, thisMonth } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -18,7 +18,7 @@ import { formatMoney } from "@/lib/money";
 import { AddEntry } from "./AddEntry";
 import { EntrySheet } from "./EntrySheet";
 import { Amount, CategoryIcon, MonthPicker, RecurringMark, Segmented } from "./parts";
-import { byId, useCategories } from "./queries";
+import { byId, useCategories, useMethods } from "./queries";
 
 type KindFilter = Kind | "all";
 
@@ -32,6 +32,7 @@ export function Activity() {
   const [editing, setEditing] = useState<Entry>();
   const categories = useCategories().data;
   const cats = byId(categories);
+  const methods = byId(useMethods().data);
   const filter = { month, kind: kind === "all" ? undefined : kind, category: category || undefined, q: q.trim() || undefined };
   const pages = useInfiniteQuery({
     queryKey: ["entries", filter],
@@ -78,8 +79,8 @@ export function Activity() {
         <EmptyState icon={List} title={t("activity.empty")} description={t("activity.emptyDescription")} />
       ) : (
         <>
-          <EntryTable entries={entries} categories={cats} onEdit={setEditing} />
-          <ByDay entries={entries} categories={cats} onEdit={setEditing} />
+          <EntryTable entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
+          <ByDay entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
           {pages.hasNextPage && (
             <Button variant="outline" className="w-full" loading={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
               {t("activity.more")}
@@ -93,13 +94,18 @@ export function Activity() {
   );
 }
 
-type ListProps = { entries: Entry[]; categories: Map<string, Category>; onEdit: (e: Entry) => void };
+type ListProps = {
+  entries: Entry[];
+  categories: Map<string, Category>;
+  methods: Map<string, PaymentMethod>;
+  onEdit: (e: Entry) => void;
+};
 
 /** What an entry is called: its note, else its category. */
 const label = (e: Entry, c?: Category) => e.note || c?.name || "";
 
 // shortcut: a row opens the edit sheet; editing each cell in place (docs/design.md, Activity) waits for a later pass.
-function EntryTable({ entries, categories, onEdit }: ListProps) {
+function EntryTable({ entries, categories, methods, onEdit }: ListProps) {
   const { t, i18n } = useTranslation();
   return (
     <Table className="max-md:hidden">
@@ -108,6 +114,7 @@ function EntryTable({ entries, categories, onEdit }: ListProps) {
           <TableHead>{t("entry.date")}</TableHead>
           <TableHead>{t("entry.note")}</TableHead>
           <TableHead>{t("entry.category")}</TableHead>
+          <TableHead>{t("activity.method")}</TableHead>
           <TableHead className="text-right">{t("entry.amount")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -129,6 +136,7 @@ function EntryTable({ entries, categories, onEdit }: ListProps) {
                   {c?.name}
                 </span>
               </TableCell>
+              <TableCell className="text-muted-foreground">{e.methodId && methods.get(e.methodId)?.name}</TableCell>
               <TableCell className="text-right">
                 <AmountWithHome entry={e} />
               </TableCell>
@@ -141,7 +149,7 @@ function EntryTable({ entries, categories, onEdit }: ListProps) {
 }
 
 // shortcut: delete is in the edit sheet; swipe left to delete (docs/design.md, Activity) waits for a later pass.
-function ByDay({ entries, categories, onEdit }: ListProps) {
+function ByDay({ entries, categories, methods, onEdit }: ListProps) {
   const { i18n } = useTranslation();
   const home = useMe().homeCurrency;
   // Newest first, so a day's entries follow each other.
@@ -160,6 +168,8 @@ function ByDay({ entries, categories, onEdit }: ListProps) {
             <ul className="divide-y rounded-xl border bg-card">
               {list.map((e) => {
                 const c = categories.get(e.categoryId);
+                // Under the label: the category when the note is the label, then the method.
+                const more = [e.note && c?.name, e.methodId && methods.get(e.methodId)?.name].filter(Boolean).join(" · ");
                 return (
                   <li key={e.id}>
                     <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left">
@@ -169,7 +179,7 @@ function ByDay({ entries, categories, onEdit }: ListProps) {
                           {label(e, c)}
                           <RecurringMark entry={e} />
                         </span>
-                        {e.note && <span className="block truncate text-xs text-muted-foreground">{c?.name}</span>}
+                        {more && <span className="block truncate text-xs text-muted-foreground">{more}</span>}
                       </span>
                       <AmountWithHome entry={e} />
                     </button>

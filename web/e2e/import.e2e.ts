@@ -53,9 +53,9 @@ test("import: columns, check, duplicates, guesses, export", async ({ page, accou
   const chunks: Buffer[] = [];
   for await (const c of await file.createReadStream()) chunks.push(c as Buffer);
   const csv = Buffer.concat(chunks).toString();
-  expect(csv).toContain("2026-11-02,expense,3.50,EUR,3.50,,Food,CB 1234 BAKERY\n");
-  expect(csv).toContain("2026-11-12,expense,4.00,EUR,4.00,,Food,CB 9876 BAKERY\n");
-  expect(csv).toMatch(/2026-11-05,income,1800\.00,EUR,1800\.00,,[^,]+,SALARY\n/);
+  expect(csv).toContain("2026-11-02,expense,3.50,EUR,3.50,,Food,CB 1234 BAKERY,\n");
+  expect(csv).toContain("2026-11-12,expense,4.00,EUR,4.00,,Food,CB 9876 BAKERY,\n");
+  expect(csv).toMatch(/2026-11-05,income,1800\.00,EUR,1800\.00,,[^,]+,SALARY,\n/);
 });
 
 test("import: a line that can't be read is named", async ({ page, account: _ }) => {

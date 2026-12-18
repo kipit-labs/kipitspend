@@ -89,6 +89,9 @@ var ownRoutes = map[string]access{
 	"POST /api/imports":               member,
 	"GET /api/imports/mappings/{key}": member,
 	"GET /api/export.csv":             member,
+	"GET /api/payment-methods":        member,
+	"POST /api/payment-methods":       member,
+	"PATCH /api/payment-methods/{id}": member,
 }
 
 func path(pattern string) string {

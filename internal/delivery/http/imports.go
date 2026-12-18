@@ -46,11 +46,11 @@ func (a *API) mountImports(mux *http.ServeMux, is *imports.Service) {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="kipitspend-%s.csv"`, time.Now().Format(time.DateOnly)))
 		out := csv.NewWriter(w)
-		_ = out.Write([]string{"date", "kind", "amount", "currency", "home_amount", "rate", "category", "note"})
-		err := is.Export(r.Context(), me, func(e domain.Entry, category string) error {
+		_ = out.Write([]string{"date", "kind", "amount", "currency", "home_amount", "rate", "category", "note", "method"})
+		err := is.Export(r.Context(), me, func(e domain.Entry, category, method string) error {
 			places, _ := money.Digits(e.Currency)
 			return out.Write([]string{e.Date, string(e.Kind), money.Format(e.Amount, places), e.Currency,
-				money.Format(e.HomeAmount, home), e.Rate, category, e.Note})
+				money.Format(e.HomeAmount, home), e.Rate, category, e.Note, method})
 		})
 		out.Flush()
 		if err != nil {

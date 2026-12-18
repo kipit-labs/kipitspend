@@ -32,12 +32,13 @@ type Service struct {
 	entries    domain.EntryRepository
 	categories domain.CategoryRepository
 	budgets    domain.BudgetRepository
+	methods    domain.PaymentMethodRepository
 	clock      domain.Clock
 }
 
 func NewService(entries domain.EntryRepository, categories domain.CategoryRepository, budgets domain.BudgetRepository,
-	clock domain.Clock) *Service {
-	return &Service{entries: entries, categories: categories, budgets: budgets, clock: clock}
+	methods domain.PaymentMethodRepository, clock domain.Clock) *Service {
+	return &Service{entries: entries, categories: categories, budgets: budgets, methods: methods, clock: clock}
 }
 
 // Input is an entry as the person types it.
@@ -48,7 +49,9 @@ type Input struct {
 	Currency   string      `json:"currency"`
 	Rate       string      `json:"rate"`
 	CategoryID string      `json:"categoryId"`
-	Note       string      `json:"note"`
+	// MethodID is one of the person's payment methods, an archived one too, or "" for none.
+	MethodID string `json:"methodId"`
+	Note     string `json:"note"`
 }
 
 // Add adds a new entry of me's.
@@ -87,8 +90,8 @@ func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, 
 	return e, err
 }
 
-// Check checks in as an entry of me's in one of their categories, its home amount worked out. An archived category
-// passes only when kept, asked then, is the category of what is edited: it keeps it.
+// Check checks in as an entry of me's in one of their categories, and of their payment methods if any, its home amount
+// worked out. An archived category passes only when kept, asked then, is the category of what is edited: it keeps it.
 func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func() string) (domain.Entry, error) {
 	e, err := s.entry(me, in)
 	if err != nil {
@@ -105,13 +108,22 @@ func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func
 	case c.Archived && kept() != c.ID:
 		return domain.Entry{}, ErrCategoryArchived
 	}
+	if e.MethodID != "" {
+		_, err := s.methods.GetMethod(ctx, me.ID, e.MethodID)
+		if domain.IsKind(err, domain.ErrNotFound) {
+			return domain.Entry{}, invalid("method")
+		}
+		if err != nil {
+			return domain.Entry{}, err
+		}
+	}
 	return e, nil
 }
 
 // entry checks in and makes it an entry of me's, its home amount worked out.
 func (s *Service) entry(me domain.User, in Input) (domain.Entry, error) {
 	e := domain.Entry{Kind: in.Kind, Date: in.Date, Amount: in.Amount, Currency: in.Currency, CategoryID: in.CategoryID,
-		Note: strings.TrimSpace(in.Note)}
+		MethodID: in.MethodID, Note: strings.TrimSpace(in.Note)}
 	switch {
 	case e.Kind != domain.Expense && e.Kind != domain.Income:
 		return e, invalid("kind")

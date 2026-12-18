@@ -14,8 +14,10 @@ func TestJourneyImports(t *testing.T) {
 	adm := app.setUp(t)
 	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
 	food := byName(t, mustCategories(t, ana), "expense", "Food")
+	var card struct{ ID string }
+	want(t, "method", ana.do("POST", "/api/payment-methods", map[string]string{"name": "Card"}, &card), http.StatusCreated)
 	want(t, "add", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-11-02", "amount": 350,
-		"currency": "EUR", "categoryId": food, "note": "CB 1234 Bakery"}, nil), http.StatusCreated)
+		"currency": "EUR", "categoryId": food, "note": "CB 1234 Bakery", "methodId": card.ID}, nil), http.StatusCreated)
 
 	rows := []map[string]any{
 		{"date": "2026-11-02", "kind": "expense", "amount": 350, "note": "CB 9876 BAKERY"},
@@ -59,9 +61,9 @@ func TestJourneyImports(t *testing.T) {
 	if !strings.HasPrefix(exp.header.Get("Content-Disposition"), `attachment; filename="kipitspend-`) {
 		t.Fatalf("disposition %q", exp.header.Get("Content-Disposition"))
 	}
-	if got, w := exp.String(), "date,kind,amount,currency,home_amount,rate,category,note\n"+
-		"2026-11-02,expense,3.50,EUR,3.50,,Food,CB 1234 Bakery\n"+
-		`2026-11-03,expense,12.50,EUR,12.50,,Other,"Books, ""used"""`+"\n"; got != w {
+	if got, w := exp.String(), "date,kind,amount,currency,home_amount,rate,category,note,method\n"+
+		"2026-11-02,expense,3.50,EUR,3.50,,Food,CB 1234 Bakery,Card\n"+
+		`2026-11-03,expense,12.50,EUR,12.50,,Other,"Books, ""used""",`+"\n"; got != w {
 		t.Fatalf("export\n%s\nwant\n%s", got, w)
 	}
 	if got := adm.do("GET", "/api/export.csv", nil, nil).String(); strings.Count(got, "\n") != 1 {

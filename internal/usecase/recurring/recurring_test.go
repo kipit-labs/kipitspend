@@ -24,6 +24,7 @@ type fake struct {
 	domain.CategoryRepository
 	domain.EntryRepository
 	domain.BudgetRepository
+	domain.PaymentMethodRepository
 	ts      map[string]domain.Recurring
 	made    []domain.Entry
 	home    string
@@ -40,6 +41,13 @@ func (f *fake) GetCategory(_ context.Context, _, id string) (domain.Category, er
 		return domain.Category{ID: id, Kind: domain.Expense, Archived: true}, nil
 	}
 	return domain.Category{}, domain.ErrNotFound
+}
+
+func (f *fake) GetMethod(_ context.Context, _, id string) (domain.PaymentMethod, error) {
+	if id == "card" {
+		return domain.PaymentMethod{ID: id}, nil
+	}
+	return domain.PaymentMethod{}, domain.ErrNotFound
 }
 
 func (f *fake) ListRecurring(context.Context, string) ([]domain.Recurring, error) {
@@ -91,7 +99,7 @@ func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, ne
 func newService(now time.Time) (*Service, *fake, *clock) {
 	f := &fake{ts: map[string]domain.Recurring{}, home: "EUR"}
 	c := &clock{now}
-	return NewService(f, entries.NewService(f, f, f, c), c), f, c
+	return NewService(f, entries.NewService(f, f, f, f, c), c), f, c
 }
 
 var me = domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"}
@@ -131,6 +139,7 @@ func TestCreateRefuses(t *testing.T) {
 		"unit":         rent("2026-12-01", 1, "year"),
 		"no date":      rent("", 1, domain.Month),
 		"archived":     {Input: entries.Input{Kind: domain.Expense, Date: "2026-12-01", Amount: 1, Currency: "EUR", CategoryID: "old"}, Every: 1, Unit: domain.Day},
+		"their method": {Input: entries.Input{Kind: domain.Expense, Date: "2026-12-01", Amount: 1, Currency: "EUR", CategoryID: "rent", MethodID: "x"}, Every: 1, Unit: domain.Day},
 		"someone else": {Input: entries.Input{Kind: domain.Expense, Date: "2026-12-01", Amount: 1, Currency: "EUR", CategoryID: "x"}, Every: 1, Unit: domain.Day},
 	} {
 		var ce *domain.Error
@@ -146,8 +155,10 @@ func TestCreateRefuses(t *testing.T) {
 // A template makes every date up to the owner's today once, whoever else runs; then the next ones as days pass.
 func TestRun(t *testing.T) {
 	s, f, c := newService(time.Date(2026, 3, 30, 23, 30, 0, 0, time.UTC))
-	r, err := s.Create(ctx, me, rent("2026-01-31", 1, domain.Month))
-	if err != nil || r.AnchorDay != 31 || r.NextDate != "2026-01-31" {
+	in := rent("2026-01-31", 1, domain.Month)
+	in.MethodID = "card"
+	r, err := s.Create(ctx, me, in)
+	if err != nil || r.AnchorDay != 31 || r.MethodID != "card" || r.NextDate != "2026-01-31" {
 		t.Fatalf("created %+v, %v", r, err)
 	}
 	// In Paris it is March 31st already.
@@ -159,7 +170,7 @@ func TestRun(t *testing.T) {
 	var dates []string
 	for _, e := range f.made {
 		dates = append(dates, e.Date)
-		if e.RecurringID != r.ID || e.HomeAmount != 95000 || e.Rate != "" || e.NoteKey != "rent" {
+		if e.RecurringID != r.ID || e.HomeAmount != 95000 || e.Rate != "" || e.NoteKey != "rent" || e.MethodID != "card" {
 			t.Errorf("entry %+v", e)
 		}
 	}

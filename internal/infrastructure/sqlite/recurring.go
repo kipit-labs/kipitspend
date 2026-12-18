@@ -21,6 +21,7 @@ type recurringRow struct {
 	Currency   string
 	Rate       string `bun:",nullzero"`
 	CategoryID string
+	MethodID   string `bun:",nullzero"`
 	Note       string
 	Every      int
 	Unit       domain.Unit
@@ -32,7 +33,7 @@ type recurringRow struct {
 
 func (r recurringRow) domain() domain.Recurring {
 	return domain.Recurring{ID: r.ID, Kind: r.Kind, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate, CategoryID: r.CategoryID,
-		Note: r.Note, Every: r.Every, Unit: r.Unit, AnchorDay: r.AnchorDay, NextDate: r.NextDate, Paused: r.Paused}
+		MethodID: r.MethodID, Note: r.Note, Every: r.Every, Unit: r.Unit, AnchorDay: r.AnchorDay, NextDate: r.NextDate, Paused: r.Paused}
 }
 
 func (s *Store) ListRecurring(ctx context.Context, owner string) ([]domain.Recurring, error) {
@@ -55,11 +56,12 @@ func (s *Store) GetRecurring(ctx context.Context, owner, id string) (domain.Recu
 
 func (s *Store) PutRecurring(ctx context.Context, owner string, t domain.Recurring) error {
 	r := recurringRow{ID: t.ID, OwnerID: owner, Kind: t.Kind, Amount: t.Amount, Currency: t.Currency, Rate: t.Rate,
-		CategoryID: t.CategoryID, Note: t.Note, Every: t.Every, Unit: t.Unit, AnchorDay: t.AnchorDay, NextDate: t.NextDate,
+		CategoryID: t.CategoryID, MethodID: t.MethodID, Note: t.Note, Every: t.Every, Unit: t.Unit, AnchorDay: t.AnchorDay, NextDate: t.NextDate,
 		Paused: t.Paused, CreatedAt: now()}
 	res, err := s.db.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
 		Set("kind = excluded.kind, amount = excluded.amount, currency = excluded.currency, rate = excluded.rate").
-		Set("category_id = excluded.category_id, note = excluded.note, every = excluded.every, unit = excluded.unit").
+		Set("category_id = excluded.category_id, method_id = excluded.method_id, note = excluded.note").
+		Set("every = excluded.every, unit = excluded.unit").
 		Set("anchor_day = excluded.anchor_day, next_date = excluded.next_date, paused = excluded.paused").
 		Where("r.owner_id = excluded.owner_id").Exec(ctx)
 	return affected(res, err)

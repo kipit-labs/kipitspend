@@ -38,6 +38,8 @@
     "category": "Category",
     "date": "Date",
     "note": "Note",
+    "method": "Payment method",
+    "noMethod": "None",
     "save": "Save",
     "addAnother": "Add another",
     "added": "Entry added",
@@ -57,7 +59,8 @@
     "empty": "No entries",
     "emptyDescription": "Entries of this month that match show here.",
     "more": "Show more",
-    "recurring": "Recurring"
+    "recurring": "Recurring",
+    "method": "Method"
   },
   "totals": {
     "income": "Income",
@@ -106,6 +109,20 @@
     "archive": "Archive",
     "unarchive": "Bring back",
     "save": "Save"
+  },
+  "methods": {
+    "title": "Payment methods",
+    "hint": "The cards, accounts and cash you pay with, to pick on an entry.",
+    "name": "New payment method",
+    "newName": "New name for {{name}}",
+    "add": "Add",
+    "rename": "Rename {{name}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "archive": "Archive {{name}}",
+    "restore": "Restore {{name}}",
+    "archived_one": "{{count}} archived",
+    "archived_other": "{{count}} archived"
   },
   "icons": {
     "utensils": "Cutlery",
@@ -207,7 +224,8 @@
     "category_archived": "This category is archived: pick another one.",
     "home_currency_locked": "The home currency can only change before your first entry.",
     "invalid_category": "A category needs a name (40 characters at most), an icon and a colour.",
-    "name_taken": "You already have a category with this name.",
+    "name_taken": "You already have one with this name.",
+    "invalid_method": "A payment method needs a name of 40 characters at most.",
     "other_is_required": "The Other category can't be archived.",
     "invalid_order": "The order changed meanwhile: reload and try again.",
     "invalid_limit": "Enter a limit above zero, or none.",
@@ -274,5 +292,12 @@
     "skipped_other": "{{count}} were already there.",
     "seeActivity": "See activity",
     "another": "Import another file"
+  },
+  "settings": {
+    "homeCurrency": "Home currency",
+    "homeCurrencyHint": "Totals and budgets are in it. It can change only before your first entry.",
+    "timeZone": "Time zone",
+    "theme": "Theme",
+    "private": "Your entries, budgets and imports are visible to you only, admins included."
   }
 }
