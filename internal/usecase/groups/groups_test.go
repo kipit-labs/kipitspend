@@ -60,6 +60,14 @@ func (f *fakeRepo) SetMine(_ context.Context, _, _ string, m domain.Mine) error 
 	return nil
 }
 
+// fakeEntries is a group without entries.
+type fakeEntries struct{ domain.GroupEntryRepository }
+
+func (fakeEntries) ListGroupEntries(context.Context, string, string) ([]domain.GroupEntry, error) {
+	return nil, nil
+}
+func (fakeEntries) SetMirrors(context.Context, string, string, []domain.Entry) error { return nil }
+
 type fakeCategories struct{ domain.CategoryRepository }
 
 func (fakeCategories) GetCategory(_ context.Context, _, id string) (domain.Category, error) {
@@ -78,7 +86,8 @@ var ana = domain.User{Account: accounts.Account{ID: "ana", Name: "Ana", Language
 
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{people: []domain.Person{{ID: "ana", Name: "Ana"}, {ID: "bo", Name: "Bo"}}}
-	return NewService(f, fakeCategories{}, clock{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC)}), f
+	return NewService(Repos{Groups: f, Entries: fakeEntries{}, Categories: fakeCategories{}}, nil,
+		clock{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC)}), f
 }
 
 func field(t *testing.T, err error, code, want string) {

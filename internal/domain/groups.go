@@ -86,3 +86,60 @@ type GroupRepository interface {
 	// ListPeople are everyone of this instance not banned, by name.
 	ListPeople(ctx context.Context) ([]Person, error)
 }
+
+// GroupEntryKind is what a group's entry does to the pot.
+type GroupEntryKind string
+
+const (
+	// PutIn is money a member puts in the pot.
+	PutIn GroupEntryKind = "put_in"
+	// Spent is money spent for the group: from the pot, or paid by a member, who puts it in at once.
+	Spent GroupEntryKind = "spent"
+	// Transfer is money paid from a member, or the pot, to another member: evening up, or closing the group.
+	Transfer GroupEntryKind = "transfer"
+)
+
+// GroupEntry is one of a group's entries, Amount in the group's currency. MemberID is who put in, paid, or paid the
+// transfer ("" for the pot); ToMemberID a transfer's receiver. A spent entry has a CategoryID of the group's and
+// Shares, each For member's part: they add up to Amount.
+type GroupEntry struct {
+	ID         string         `json:"id"`
+	Kind       GroupEntryKind `json:"kind"`
+	Date       string         `json:"date"`
+	Amount     int64          `json:"amount"`
+	CategoryID string         `json:"categoryId,omitempty"`
+	Note       string         `json:"note"`
+	MemberID   string         `json:"memberId,omitempty"`
+	ToMemberID string         `json:"toMemberId,omitempty"`
+	Shares     []Share        `json:"shares,omitempty"`
+	CreatedBy  string         `json:"createdBy,omitempty"`
+	CreatedAt  time.Time      `json:"createdAt"`
+	UpdatedAt  time.Time      `json:"updatedAt"`
+}
+
+// Share is a member's part of a spent entry.
+type Share struct {
+	MemberID string `json:"memberId"`
+	Amount   int64  `json:"amount"`
+}
+
+// Mirror is an entry of a member's own that a group's entry writes: what they put in, or got back.
+type Mirror struct {
+	Owner string
+	Entry Entry
+}
+
+// GroupEntryRepository keeps the groups' entries and the entries of their members' own they write. Every method takes
+// the person asking: a group they aren't a member of is ErrNotFound.
+type GroupEntryRepository interface {
+	// ListGroupEntries are all the group's entries, newest first.
+	ListGroupEntries(ctx context.Context, user, group string) ([]GroupEntry, error)
+	GetGroupEntry(ctx context.Context, user, group, id string) (GroupEntry, error)
+	// PutGroupEntry adds e or replaces the group's entry of its id, its shares, and the members' own entries it writes
+	// with mirrors, at once; ErrNotFound when the id is another group's.
+	PutGroupEntry(ctx context.Context, user, group string, e GroupEntry, mirrors []Mirror) (GroupEntry, error)
+	// DeleteGroupEntry deletes it with its shares and the members' own entries it wrote.
+	DeleteGroupEntry(ctx context.Context, user, group, id string) error
+	// SetMirrors replaces the entries of user's own the group's entries wrote with es.
+	SetMirrors(ctx context.Context, user, group string, es []Entry) error
+}

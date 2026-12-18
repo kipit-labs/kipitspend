@@ -36,13 +36,28 @@ var (
 var kinds = []domain.GroupKind{domain.Couple, domain.Flat, domain.Trip, domain.OtherGroup}
 
 type Service struct {
-	repo       domain.GroupRepository
+	repo    domain.GroupRepository
+	entries domain.GroupEntryRepository
+	users   domain.UserRepository
+	// categories checks a person's own category; cats lists theirs (seeded the first time) and adds the Shared one.
 	categories domain.CategoryRepository
-	clock      domain.Clock
+	cats       *categories.Service
+	// ledger is the people's own entries: the rate they last used.
+	ledger domain.EntryRepository
+	clock  domain.Clock
 }
 
-func NewService(repo domain.GroupRepository, categories domain.CategoryRepository, clock domain.Clock) *Service {
-	return &Service{repo: repo, categories: categories, clock: clock}
+// Repos are the repositories the groups use.
+type Repos struct {
+	Groups     domain.GroupRepository
+	Entries    domain.GroupEntryRepository
+	Users      domain.UserRepository
+	Categories domain.CategoryRepository
+	Ledger     domain.EntryRepository
+}
+
+func NewService(r Repos, cats *categories.Service, clock domain.Clock) *Service {
+	return &Service{repo: r.Groups, entries: r.Entries, users: r.Users, categories: r.Categories, cats: cats, ledger: r.Ledger, clock: clock}
 }
 
 // Input is a group as typed. Members are the others besides the person creating it, who joins with Weight.
@@ -64,8 +79,36 @@ type MemberInput struct {
 	Weight int64  `json:"weight"`
 }
 
-func (s *Service) List(ctx context.Context, user string) ([]domain.Group, error) {
-	return s.repo.ListGroups(ctx, user)
+// Card is a group in the list: its summary's totals and where user stands.
+type Card struct {
+	domain.Group
+	In      int64 `json:"in"`
+	Spent   int64 `json:"spent"`
+	Left    int64 `json:"left"`
+	Balance int64 `json:"balance"`
+}
+
+// List is user's groups, each with its totals.
+func (s *Service) List(ctx context.Context, user string) ([]Card, error) {
+	gs, err := s.repo.ListGroups(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Card, len(gs))
+	for i, g := range gs {
+		es, err := s.entries.ListGroupEntries(ctx, user, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		sum := Summarize(g.Members, es)
+		out[i] = Card{Group: g, In: sum.In, Spent: sum.Spent, Left: sum.Left}
+		for j, m := range g.Members {
+			if m.UserID == user {
+				out[i].Balance = sum.Balances[j].Balance
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) Get(ctx context.Context, user, id string) (domain.Group, error) {
@@ -142,7 +185,19 @@ func (s *Service) Update(ctx context.Context, user, id string, c Change) (domain
 	if err := valid(g); err != nil {
 		return domain.Group{}, err
 	}
-	return g, s.repo.UpdateGroup(ctx, user, g)
+	renamed := c.Name != nil
+	if err := s.repo.UpdateGroup(ctx, user, g); err != nil || !renamed {
+		return g, err
+	}
+	// The name is in the notes of the people's own entries.
+	for _, m := range g.Members {
+		if m.UserID != "" {
+			if err := s.resync(ctx, m.UserID, g); err != nil {
+				return domain.Group{}, err
+			}
+		}
+	}
+	return g, nil
 }
 
 func (s *Service) Delete(ctx context.Context, user, id string) error {
@@ -214,7 +269,13 @@ func (s *Service) UpdateMember(ctx context.Context, user, group, id string, c Me
 		}
 		m.UserID, m.Name = *c.UserID, name
 	}
-	return m, taken(s.repo.UpdateMember(ctx, user, group, m))
+	if err := taken(s.repo.UpdateMember(ctx, user, group, m)); err != nil || c.UserID == nil {
+		return m, err
+	}
+	// What the guest put in becomes the person's own.
+	g.Members = slices.Clone(g.Members)
+	g.Members[i] = m
+	return m, s.resync(ctx, m.UserID, g)
 }
 
 func (s *Service) RemoveMember(ctx context.Context, user, group, id string) error {
@@ -254,7 +315,10 @@ func (s *Service) SetMine(ctx context.Context, me domain.User, group string, m d
 			return domain.Mine{}, entries.ErrRate
 		}
 	}
-	return m, s.repo.SetMine(ctx, me.ID, group, m)
+	if err := s.repo.SetMine(ctx, me.ID, group, m); err != nil {
+		return domain.Mine{}, err
+	}
+	return m, s.resync(ctx, me.ID, g)
 }
 
 // people are the names of everyone who can be made a member, by id.

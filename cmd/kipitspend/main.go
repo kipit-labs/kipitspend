@@ -220,8 +220,10 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	}
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
-		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st), Groups: groups.NewService(st, st, domain.SystemClock{})}
+		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st)}
 	services.Recurring = recurring.NewService(st, services.Entries, domain.SystemClock{})
+	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Users: st, Categories: st, Ledger: st},
+		services.Categories, domain.SystemClock{})
 	services.Imports = imports.NewService(st, services.Entries, services.Categories, services.Methods, domain.SystemClock{})
 	go runRecurring(ctx, services.Recurring, log)
 	app := wired{wait: acc.Wait}
