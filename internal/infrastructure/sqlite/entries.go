@@ -14,25 +14,32 @@ var _ domain.EntryRepository = (*Store)(nil)
 type entryRow struct {
 	bun.BaseModel `bun:"table:entries,alias:e"`
 
-	ID         string `bun:"id,pk"`
-	OwnerID    string
-	Kind       domain.Kind
-	Date       string
-	Amount     int64
-	Currency   string
-	Rate       string `bun:",nullzero"`
-	HomeAmount int64
-	CategoryID string
-	Note       string
-	NoteKey    string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID          string `bun:"id,pk"`
+	OwnerID     string
+	Kind        domain.Kind
+	Date        string
+	Amount      int64
+	Currency    string
+	Rate        string `bun:",nullzero"`
+	HomeAmount  int64
+	CategoryID  string
+	Note        string
+	NoteKey     string
+	RecurringID string `bun:",nullzero"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
-		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, CreatedAt: r.CreatedAt,
+		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt}
+}
+
+func newEntryRow(owner string, e domain.Entry) entryRow {
+	return entryRow{ID: e.ID, OwnerID: owner, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
+		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, RecurringID: e.RecurringID,
+		CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 }
 
 func (s *Store) GetEntry(ctx context.Context, owner, id string) (domain.Entry, error) {
@@ -42,15 +49,13 @@ func (s *Store) GetEntry(ctx context.Context, owner, id string) (domain.Entry, e
 }
 
 func (s *Store) PutEntry(ctx context.Context, owner string, e domain.Entry) (domain.Entry, error) {
-	r := entryRow{ID: e.ID, OwnerID: owner, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
-		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, CreatedAt: stamp(e.CreatedAt),
-		UpdatedAt: stamp(e.UpdatedAt)}
-	// Another person's id updates nothing: no row comes back.
+	r := newEntryRow(owner, e)
+	// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry.
 	err := s.db.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
 		Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 		Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
 		Set("note = excluded.note, note_key = excluded.note_key, updated_at = excluded.updated_at").
-		Where("e.owner_id = excluded.owner_id").Returning("created_at").Scan(ctx)
+		Where("e.owner_id = excluded.owner_id").Returning("created_at, recurring_id").Scan(ctx)
 	return r.domain(), mapErr(err)
 }
 

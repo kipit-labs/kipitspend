@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the people's time zones, whatever the image has
 
 	"github.com/kipit-labs/kipitid/accounts"
 	kipitidclient "github.com/kipit-labs/kipitid/client"
@@ -30,6 +31,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 	"github.com/kipit-labs/kipitspend/web"
 )
@@ -216,6 +218,8 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, domain.SystemClock{}),
 		Budgets: budgets.NewService(st, st)}
+	services.Recurring = recurring.NewService(st, services.Entries, domain.SystemClock{})
+	go runRecurring(ctx, services.Recurring, log)
 	app := wired{wait: acc.Wait}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
@@ -240,6 +244,24 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	mux.Handle("/", web.Handler())
 	app.handler = httpdelivery.RealIP(cfg.RealIPHeader, cfg.TrustedProxies)(httpdelivery.SecureHeaders(mux, cfg.CookieSecure))
 	return app, nil
+}
+
+// runRecurring makes the recurring entries due, now and every hour, until ctx ends.
+func runRecurring(ctx context.Context, rs *recurring.Service, log *slog.Logger) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		if made, err := rs.Run(ctx, ""); err != nil && ctx.Err() == nil {
+			log.Warn("recurring entries", "made", made, "err", err)
+		} else if made > 0 {
+			log.Info("recurring entries", "made", made)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // noSecondFactor logs, as an error, a server where admins can't open the admin pages: they need a second factor, and

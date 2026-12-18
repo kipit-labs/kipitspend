@@ -185,6 +185,8 @@
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
     "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
     "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",
-    "budget_category": "Un budget porte sur une de vos catégories de dépenses, ou sur toutes les dépenses."
+    "budget_category": "Un budget porte sur une de vos catégories de dépenses, ou sur toutes les dépenses.",
+    "invalid_recurring": "Répétez tous les 1 à 1000 jours, semaines ou mois.",
+    "invalid_time_zone": "Ce fuseau horaire est inconnu."
   }
 }

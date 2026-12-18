@@ -55,6 +55,13 @@ func (f *fakeUsers) SetHomeCurrency(_ context.Context, id, code string) error {
 	return nil
 }
 
+func (f *fakeUsers) SetTimeZone(_ context.Context, id, zone string) error {
+	u := f.users[id]
+	u.TimeZone = zone
+	f.users[id] = u
+	return f.err
+}
+
 func (f *fakeUsers) ListIdentities(_ context.Context, id string) ([]accounts.ExternalIdentity, error) {
 	if f.identities[id] {
 		return []accounts.ExternalIdentity{{UserID: id, Subject: "sub-" + id}}, f.err
@@ -124,6 +131,26 @@ func TestUpdateHomeCurrency(t *testing.T) {
 	}
 	users.err = errors.New("db down")
 	if _, err := c.UpdateMe(ctx, ana, Profile{HomeCurrency: &usd}); !errors.Is(err, users.err) {
+		t.Errorf("store down: %v", err)
+	}
+}
+
+func TestUpdateTimeZone(t *testing.T) {
+	ana := domain.User{Account: accounts.Account{ID: "ana"}}
+	users := newFake(ana)
+	c := NewService(users, true)
+	for _, bad := range []string{"", "Local", "Mars/Olympus"} {
+		if _, err := c.UpdateMe(ctx, ana, Profile{TimeZone: &bad}); !errors.Is(err, ErrTimeZone) && bad != "" {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	zone := "America/Montreal"
+	if u, err := c.UpdateMe(ctx, ana, Profile{TimeZone: &zone}); err != nil || u.TimeZone != zone || users.users["ana"].TimeZone != zone {
+		t.Fatalf("set %+v, %v", u, err)
+	}
+	users.err = errors.New("db down")
+	other := "Europe/Paris"
+	if _, err := c.UpdateMe(ctx, ana, Profile{TimeZone: &other}); !errors.Is(err, users.err) {
 		t.Errorf("store down: %v", err)
 	}
 }

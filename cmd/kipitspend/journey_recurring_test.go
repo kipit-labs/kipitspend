@@ -1,0 +1,83 @@
+package main
+
+import (
+	"net/http"
+	"testing"
+	"time"
+)
+
+// A person in Paris repeats their rent weekly from two weeks ago: opening the app makes the three dates due, once;
+// pausing and resuming skips what was missed. Another account can't touch any of it.
+func TestJourneyRecurring(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
+	want(t, "bad zone", ana.do("PATCH", "/api/me", map[string]string{"timeZone": "Mars/Olympus"}, nil), http.StatusBadRequest, "invalid_time_zone")
+	want(t, "zone", ana.do("PATCH", "/api/me", map[string]string{"timeZone": "Europe/Paris"}, nil), http.StatusOK)
+	paris, _ := time.LoadLocation("Europe/Paris")
+	today := time.Now().In(paris)
+	from := today.AddDate(0, 0, -14).Format(time.DateOnly)
+	rent := byName(t, mustCategories(t, ana), "expense", "Housing")
+
+	type template struct {
+		ID, NextDate string
+		Every        int
+		Paused       bool
+	}
+	in := map[string]any{"kind": "expense", "date": from, "amount": 20000, "currency": "EUR", "categoryId": rent, "note": "Rent",
+		"every": 1, "unit": "week"}
+	var r template
+	want(t, "create", ana.do("POST", "/api/recurring", in, &r), http.StatusCreated)
+	in["unit"] = "year"
+	want(t, "bad unit", ana.do("POST", "/api/recurring", in, nil), http.StatusBadRequest, "invalid_recurring")
+
+	var run struct{ Made int }
+	want(t, "run", ana.do("POST", "/api/recurring/run", nil, &run), http.StatusOK)
+	if run.Made != 3 {
+		t.Fatalf("made %d", run.Made)
+	}
+	want(t, "run again", ana.do("POST", "/api/recurring/run", nil, &run), http.StatusOK)
+	if run.Made != 0 {
+		t.Fatalf("made again %d", run.Made)
+	}
+	var page struct{ Entries []entry }
+	ana.do("GET", "/api/entries?q=rent", nil, &page)
+	if len(page.Entries) < 2 { // a month may hold only some of them: q searches all months
+		t.Fatalf("entries %+v", page.Entries)
+	}
+	var list []template
+	want(t, "list", ana.do("GET", "/api/recurring", nil, &list), http.StatusOK)
+	if len(list) != 1 || list[0].NextDate != today.AddDate(0, 0, 7).Format(time.DateOnly) {
+		t.Fatalf("templates %+v, today %s", list, today)
+	}
+
+	// The admin, another account.
+	want(t, "admin pauses", adm.do("PATCH", "/api/recurring/"+r.ID, map[string]bool{"paused": true}, nil), http.StatusNotFound, "not_found")
+	in["unit"], in["categoryId"] = "week", byName(t, mustCategories(t, adm), "expense", "Housing")
+	want(t, "admin replaces", adm.do("PUT", "/api/recurring/"+r.ID, in, nil), http.StatusNotFound, "not_found")
+	want(t, "admin deletes", adm.do("DELETE", "/api/recurring/"+r.ID, nil, nil), http.StatusNotFound, "not_found")
+	want(t, "admin runs", adm.do("POST", "/api/recurring/run", nil, &run), http.StatusOK)
+	adm.do("GET", "/api/recurring", nil, &list)
+	if run.Made != 0 || len(list) != 0 {
+		t.Fatalf("admin made %d, sees %+v", run.Made, list)
+	}
+
+	want(t, "pause", ana.do("PATCH", "/api/recurring/"+r.ID, map[string]bool{"paused": true}, &r), http.StatusOK)
+	if !r.Paused {
+		t.Fatal("not paused")
+	}
+	want(t, "resume", ana.do("PATCH", "/api/recurring/"+r.ID, map[string]bool{"paused": false}, &r), http.StatusOK)
+	if r.Paused || r.NextDate <= today.Format(time.DateOnly) {
+		t.Fatalf("resumed %+v", r)
+	}
+	in["categoryId"], in["every"] = rent, 2
+	want(t, "edit", ana.do("PUT", "/api/recurring/"+r.ID, in, &r), http.StatusOK)
+	if r.Every != 2 || r.NextDate != from {
+		t.Fatalf("edited %+v", r)
+	}
+	want(t, "delete", ana.do("DELETE", "/api/recurring/"+r.ID, nil, nil), http.StatusNoContent)
+	ana.do("GET", "/api/entries?q=rent", nil, &page)
+	if len(page.Entries) < 2 {
+		t.Fatalf("its entries stay: %+v", page.Entries)
+	}
+}

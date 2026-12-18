@@ -65,28 +65,16 @@ func (s *Service) Put(ctx context.Context, me domain.User, id string, in Input) 
 }
 
 func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, mayExist bool) (domain.Entry, error) {
-	e, err := s.entry(me, in)
+	e, err := s.Check(ctx, me, in, func() string {
+		if old, err := s.entries.GetEntry(ctx, me.ID, id); mayExist && err == nil {
+			return old.CategoryID
+		}
+		return ""
+	})
 	if err != nil {
 		return domain.Entry{}, err
 	}
 	e.ID = id
-	c, err := s.categories.GetCategory(ctx, me.ID, e.CategoryID)
-	switch {
-	case domain.IsKind(err, domain.ErrNotFound):
-		return domain.Entry{}, invalid("categoryId")
-	case err != nil:
-		return domain.Entry{}, err
-	case c.Kind != e.Kind:
-		return domain.Entry{}, ErrKindMismatch
-	case c.Archived:
-		// An entry that has it keeps it.
-		if !mayExist {
-			return domain.Entry{}, ErrCategoryArchived
-		}
-		if old, err := s.entries.GetEntry(ctx, me.ID, id); err != nil || old.CategoryID != c.ID {
-			return domain.Entry{}, ErrCategoryArchived
-		}
-	}
 	e.UpdatedAt = s.clock.Now()
 	e.CreatedAt = e.UpdatedAt
 	e, err = s.entries.PutEntry(ctx, me.ID, e)
@@ -97,6 +85,27 @@ func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, 
 		err = s.entries.RememberRate(ctx, me.ID, e.Currency, me.HomeCurrency, e.Rate)
 	}
 	return e, err
+}
+
+// Check checks in as an entry of me's in one of their categories, its home amount worked out. An archived category
+// passes only when kept, asked then, is the category of what is edited: it keeps it.
+func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func() string) (domain.Entry, error) {
+	e, err := s.entry(me, in)
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	c, err := s.categories.GetCategory(ctx, me.ID, e.CategoryID)
+	switch {
+	case domain.IsKind(err, domain.ErrNotFound):
+		return domain.Entry{}, invalid("categoryId")
+	case err != nil:
+		return domain.Entry{}, err
+	case c.Kind != e.Kind:
+		return domain.Entry{}, ErrKindMismatch
+	case c.Archived && kept() != c.ID:
+		return domain.Entry{}, ErrCategoryArchived
+	}
+	return e, nil
 }
 
 // entry checks in and makes it an entry of me's, its home amount worked out.
