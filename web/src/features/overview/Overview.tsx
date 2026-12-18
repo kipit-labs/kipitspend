@@ -6,7 +6,6 @@ import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
-import { Tip } from "@kipit-labs/kipitidy/tooltip";
 
 import { Meter } from "@/features/budgets/Meter";
 import { AddEntry } from "@/features/entries/AddEntry";
@@ -114,26 +113,35 @@ function Month({ data }: { data: Data }) {
           <h2 className="font-heading font-semibold">{t("overview.months")}</h2>
           {/* As tall as the card beside it, 10rem at least. */}
           <ul className="flex min-h-40 flex-1 items-end gap-3">
-            {data.months.map((m) => (
-              <li key={m.month} className="flex h-full flex-1 flex-col items-center gap-1">
+            {data.months.map((m, i) => (
+              // Hover or focus shows the month's figures at once; screen readers read them from the sr-only line.
+              <li key={m.month} tabIndex={0} className="group relative flex h-full flex-1 flex-col items-center gap-1 outline-none">
                 <span className="sr-only">
                   {t("overview.monthLine", { month: formatMonth(m.month, i18n.language), income: fmt(m.income), spent: fmt(m.expense) })}
                 </span>
-                <Tip
-                  content={t("overview.monthLine", {
-                    month: formatMonth(m.month, i18n.language),
-                    income: fmt(m.income),
-                    spent: fmt(m.expense),
-                  })}
+                <span
+                  aria-hidden
+                  className="flex w-full flex-1 items-end justify-center gap-1 rounded-md group-hover:bg-muted/60 group-focus-visible:bg-muted/60"
                 >
-                  <span aria-hidden className="flex w-full flex-1 items-end justify-center gap-1 rounded-md hover:bg-muted/60">
-                    <span className="w-3 rounded-t bg-primary" style={{ height: `${(m.income * 100) / top}%` }} />
-                    <span className="w-3 rounded-t bg-muted-foreground/40" style={{ height: `${(m.expense * 100) / top}%` }} />
-                  </span>
-                </Tip>
+                  <span className="w-3 rounded-t bg-primary" style={{ height: `${(m.income * 100) / top}%` }} />
+                  <span className="w-3 rounded-t bg-muted-foreground/40" style={{ height: `${(m.expense * 100) / top}%` }} />
+                </span>
                 <span aria-hidden className="text-xs text-muted-foreground capitalize">
                   {formatMonth(m.month, i18n.language, true)}
                 </span>
+                <div
+                  aria-hidden
+                  className={cls(
+                    "pointer-events-none absolute top-0 z-10 hidden w-max space-y-1 rounded-lg border bg-popover p-3 text-sm shadow-md group-hover:block group-focus-visible:block",
+                    // The edge months open inward, so the card stays in the chart.
+                    i < 2 ? "left-0" : i > data.months.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2",
+                  )}
+                >
+                  <p className="font-medium capitalize">{formatMonth(m.month, i18n.language)}</p>
+                  <Figure colour="bg-primary" label={t("totals.income")} value={fmt(m.income)} />
+                  <Figure colour="bg-muted-foreground/40" label={t("totals.spent")} value={fmt(m.expense)} />
+                  <Figure label={t("overview.left")} value={fmt(m.income - m.expense)} />
+                </div>
               </li>
             ))}
           </ul>
@@ -197,5 +205,16 @@ function Month({ data }: { data: Data }) {
       </section>
       <EntrySheet entry={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(undefined)} />
     </>
+  );
+}
+
+/** A line of the month card: a colour mark, a label, the amount. */
+function Figure({ colour, label, value }: { colour?: string; label: string; value: string }) {
+  return (
+    <p className="flex items-center gap-2">
+      <span className={cls("size-2.5 rounded-sm", colour ?? "invisible")} />
+      <span className="text-muted-foreground">{label}</span>
+      <span className="ml-auto pl-4 font-medium tabular-nums">{value}</span>
+    </p>
   );
 }
