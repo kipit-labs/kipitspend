@@ -44,6 +44,10 @@ test("recurring: repeat from Add, pause, edit, delete", async ({ page, account: 
   await expect(page.getByText(/^Every 2 weeks · next /)).toBeVisible();
   // −1000 a month, +1400 × 52 / 24.
   await expect(page.getByText("+€2,033.33")).toBeVisible();
+  // The overview lists what comes next.
+  await navTo(page, "Overview");
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await navTo(page, "Recurring");
 
   await page.getByRole("button", { name: /^Rent/ }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();

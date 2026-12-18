@@ -85,7 +85,9 @@
     "budgetLeft": "Budget restant",
     "daysLeft_one": "Sur {{limit}}, dernier jour",
     "daysLeft_many": "Sur {{limit}}, {{count}} jours restants",
-    "daysLeft_other": "Sur {{limit}}, {{count}} jours restants"
+    "daysLeft_other": "Sur {{limit}}, {{count}} jours restants",
+    "comingUp": "À venir",
+    "allRecurring": "Toutes les récurrentes"
   },
   "categories": {
     "new": "Nouvelle catégorie",

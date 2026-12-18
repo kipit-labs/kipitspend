@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
@@ -50,7 +51,7 @@ func (a *API) mountImports(mux *http.ServeMux, is *imports.Service) {
 		err := is.Export(r.Context(), me, func(e domain.Entry, category, method string) error {
 			places, _ := money.Digits(e.Currency)
 			return out.Write([]string{e.Date, string(e.Kind), money.Format(e.Amount, places), e.Currency,
-				money.Format(e.HomeAmount, home), e.Rate, category, e.Note, method})
+				money.Format(e.HomeAmount, home), e.Rate, cell(category), cell(e.Note), cell(method)})
 		})
 		out.Flush()
 		if err != nil {
@@ -58,4 +59,13 @@ func (a *API) mountImports(mux *http.ServeMux, is *imports.Service) {
 			a.log.Warn("export", "err", err)
 		}
 	})
+}
+
+// cell is text a person wrote, safe in a spreadsheet: one starting as a formula would (=, +, -, @, a tab or a return)
+// gets a leading ' (OWASP's CSV injection advice), which kipitspend's own import takes off again.
+func cell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }

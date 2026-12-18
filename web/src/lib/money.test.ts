@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, detectDecimal, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
+import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -72,5 +72,14 @@ describe("bank amounts", () => {
     expect(detectDecimal(["1,234.56", "12.5 €"])).toBe(".");
     expect(detectDecimal(["3,5 €"])).toBe(",");
     expect(detectDecimal(["1,234"])).toBe(".");
+  });
+});
+
+describe("amount fields", () => {
+  it("write the language's decimal mark, and read back", () => {
+    expect(formatInput(2490, 2, "fr")).toBe("24,90");
+    expect(formatInput(2490, 2, "en")).toBe("24.90");
+    expect(formatInput(500, 0, "fr")).toBe("500");
+    expect(parseAmount(formatInput(123456, 2, "fr"), 2)).toBe(123456);
   });
 });

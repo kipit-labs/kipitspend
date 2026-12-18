@@ -22,10 +22,18 @@ describe("import mapping", () => {
 
   it("reads its own export: kind column, amounts unsigned", () => {
     const header = ["date", "kind", "amount", "currency", "home_amount", "rate", "category", "note"];
-    const rows = [["2026-11-03", "income", "12.50", "EUR", "12.50", "", "Salary", "Pay"]];
+    const rows = [
+      ["2026-11-03", "income", "12.50", "EUR", "12.50", "", "Salary", "Pay"],
+      ["2026-11-04", "expense", "1.00", "EUR", "1.00", "", "Food", "'=SUM(1)"],
+    ];
     const m = guessMapping(header, rows, ",");
     expect(m.columns).toEqual(["date", "kind", "amount", "ignore", "ignore", "ignore", "ignore", "note"]);
-    expect(readRows(rows, m, 2)).toEqual({ rows: [{ date: "2026-11-03", kind: "income", amount: 1250, note: "Pay" }] });
+    expect(readRows(rows, m, 2)).toEqual({
+      rows: [
+        { date: "2026-11-03", kind: "income", amount: 1250, note: "Pay" },
+        { date: "2026-11-04", kind: "expense", amount: 100, note: "=SUM(1)" },
+      ],
+    });
   });
 
   it("signs a single amount column, and names the first bad row", () => {

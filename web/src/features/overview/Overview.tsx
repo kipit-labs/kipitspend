@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, ChartPie, Target, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
@@ -179,6 +180,8 @@ function Month({ data }: { data: Data }) {
         </section>
       </div>
 
+      {data.month === thisMonth() && <ComingUp />}
+
       <section className="space-y-3">
         <h2 className="font-heading font-semibold">{t("overview.latest")}</h2>
         {data.latest.length === 0 ? (
@@ -216,5 +219,42 @@ function Figure({ colour, label, value }: { colour?: string; label: string; valu
       <span className="text-muted-foreground">{label}</span>
       <span className="ml-auto pl-4 font-medium tabular-nums">{value}</span>
     </p>
+  );
+}
+
+/** The next dates of the active recurring entries, soonest first. */
+function ComingUp() {
+  const { t, i18n } = useTranslation();
+  const cats = byId(useCategories().data);
+  const list = useQuery({ queryKey: ["recurring"], queryFn: api.recurring });
+  const next = (list.data ?? [])
+    .filter((r) => !r.paused)
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+    .slice(0, 5);
+  if (next.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-heading font-semibold">{t("overview.comingUp")}</h2>
+        <Link to="/recurring" className="text-sm text-muted-foreground hover:text-foreground">
+          {t("overview.allRecurring")}
+        </Link>
+      </div>
+      <ul className="divide-y rounded-xl border bg-card">
+        {next.map((r) => {
+          const c = cats.get(r.categoryId);
+          return (
+            <li key={r.id} className="flex items-center gap-3 p-3">
+              <CategoryIcon category={c} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{r.note || c?.name}</span>
+                <span className="block text-xs text-muted-foreground">{formatDate(r.nextDate, i18n.language)}</span>
+              </span>
+              <Amount entry={r} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
