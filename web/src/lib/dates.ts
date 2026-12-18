@@ -37,3 +37,23 @@ export function daysLeft(month: string, todayDate = today()): number {
   if (month > now) return days;
   return days - Number(todayDate.slice(8)) + 1;
 }
+
+/** How a file writes its dates: year first, day first or month first, with "-", "/" or "." between. */
+export type DateFormat = "ymd" | "dmy" | "mdy";
+export const DATE_FORMATS: DateFormat[] = ["ymd", "dmy", "mdy"];
+
+/** s ("02/11/2026", "2026-11-02 10:00") in format as YYYY-MM-DD, or null when it isn't a real date in it. */
+export function parseDate(s: string, format: DateFormat): string | null {
+  const m = /^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})(?:[ T].*)?$/.exec(s.trim());
+  if (!m) return null;
+  const [a, b, c] = [m[1], m[2], m[3]];
+  const [y, mo, d] = format === "ymd" ? [a, b, c] : format === "dmy" ? [c, b, a] : [c, a, b];
+  if (y.length !== 4) return null;
+  const iso = `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const t = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** The formats every non-blank cell reads in: more than one when the file doesn't tell day-first from month-first. */
+export const dateFormatsOf = (cells: string[]) =>
+  DATE_FORMATS.filter((f) => cells.every((c) => c.trim() === "" || parseDate(c, f) !== null));

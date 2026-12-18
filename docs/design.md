@@ -56,7 +56,7 @@ Categories, Import / export and Settings.
   colour (the kipit palette), monthly budget (spending only), Archive. Desktop: the edit panel beside the table;
   phone: a sheet.
 - **Import / export** — Export: one button, a CSV of every entry. Import: three steps. File (a kipitidy
-  `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Ignore),
+  `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Kind (as the export writes it), Ignore),
   separator and decimal mark detected and changeable, the date format asked when it is ambiguous; Check: each row
   with its kind and guessed category (changeable), duplicates crossed out, a count, Import.
 - **Settings** — home currency, payment methods (a list), week start, language, theme, time zone; Account and

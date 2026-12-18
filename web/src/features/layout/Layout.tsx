@@ -95,7 +95,8 @@ export function Layout() {
       >
         <Outlet />
       </div>
-      <AddEntry floating />
+      {/* The import's steps end with their own buttons, where this one would sit. */}
+      {!under(path, ["/import"]) && <AddEntry floating />}
     </AppShell>
   );
 }

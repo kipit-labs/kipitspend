@@ -109,6 +109,10 @@ export type Overview = {
   latest: Entry[];
 };
 
+/** A row of a file to import, in the home currency. */
+export type ImportRow = { date: string; kind: Kind; amount: number; note: string; categoryId?: string };
+export type Checked = { duplicate: boolean; categoryId: string };
+
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 const query = (params: Record<string, string | undefined>) => {
@@ -149,6 +153,18 @@ export const api = {
   deleteRecurring: (id: string) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
   /** Makes the signed-in person's entries due by today. */
   runRecurring: () => request<{ made: number }>("/recurring/run", { method: "POST" }),
+
+  /** Each row's duplicate flag and guessed category, nothing stored. */
+  checkImport: (rows: ImportRow[]) => request<Checked[]>("/imports/check", json("POST", { rows })),
+  /** Stores the rows that aren't duplicates, all or none, and keeps mapping under headerKey. */
+  importRows: (rows: ImportRow[], headerKey: string, mapping: unknown) =>
+    request<{ imported: number; skipped: number }>("/imports", json("POST", { rows, headerKey, mapping })),
+  /** The mapping kept for a header line, null for none. */
+  importMapping: <T>(headerKey: string) =>
+    request<T>(`/imports/mappings/${encodeURIComponent(headerKey)}`).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }),
 
   categories: () => request<Category[]>("/categories"),
   createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),

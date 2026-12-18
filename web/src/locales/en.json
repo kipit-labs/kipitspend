@@ -22,10 +22,6 @@
     "install": "Install",
     "dismiss": "Hide"
   },
-  "soon": {
-    "title": "Coming soon",
-    "description": "This page arrives with the next versions of kipitspend."
-  },
   "entry": {
     "add": "Add entry",
     "edit": "Edit entry",
@@ -220,5 +216,63 @@
     "invalid_time_zone": "This time zone isn't known.",
     "too_many_rows": "An import takes 5,000 rows at most: split the file.",
     "invalid_mapping": "These columns are too many to remember."
+  },
+  "import": {
+    "export": "Export CSV",
+    "drop": "Drop a CSV file here",
+    "hint": "Your bank's export, at most 5,000 rows. Amounts are read in {{currency}}.",
+    "choose": "Choose a file",
+    "emptyFile": "This file has no rows under its header line.",
+    "columns": "Columns",
+    "separator": "Separator",
+    "separators": {
+      "comma": "Comma",
+      "semicolon": "Semicolon",
+      "tab": "Tab"
+    },
+    "decimal": "Decimal mark",
+    "decimals": {
+      "dot": "Dot (12.50)",
+      "comma": "Comma (12,50)"
+    },
+    "dateFormat": "Dates are",
+    "dateFormats": {
+      "ymd": "Year first (2026-11-02)",
+      "dmy": "Day first (02/11/2026)",
+      "mdy": "Month first (11/02/2026)"
+    },
+    "column": "Column {{n}}",
+    "roles": {
+      "date": "Date",
+      "note": "Note",
+      "amount": "Amount",
+      "out": "Amount out",
+      "in": "Amount in",
+      "kind": "Kind",
+      "ignore": "Ignore"
+    },
+    "noDate": "Pick the column with the dates.",
+    "noAmount": "Pick the amount column, or the amount out and in ones.",
+    "badCell": "Line {{line}}: the {{field}} column can't be read. Check the columns and formats.",
+    "back": "Back",
+    "next": "Next",
+    "check": "Check",
+    "count_one": "{{count}} new",
+    "count_other": "{{count}} new",
+    "duplicates_one": "{{count}} already there",
+    "duplicates_other": "{{count}} already there",
+    "duplicate": "Already there, skipped",
+    "categoryOf": "Category, line {{line}}",
+    "more_one": "Show {{count}} more",
+    "more_other": "Show {{count}} more",
+    "rowError": "Line {{line}}: {{message}}",
+    "import_one": "Import {{count}} entry",
+    "import_other": "Import {{count}} entries",
+    "done_one": "{{count}} entry imported",
+    "done_other": "{{count}} entries imported",
+    "skipped_one": "{{count}} was already there.",
+    "skipped_other": "{{count}} were already there.",
+    "seeActivity": "See activity",
+    "another": "Import another file"
   }
 }

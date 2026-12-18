@@ -17,7 +17,7 @@ import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin"
 import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
-import { Soon } from "./features/layout/Soon";
+import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
@@ -59,7 +59,7 @@ const router = createBrowserRouter([
       { path: "budgets", element: <Budgets /> },
       { path: "recurring", element: <Recurring /> },
       { path: "categories", element: <Categories /> },
-      { path: "import", element: <Soon title="nav.import" /> },
+      { path: "import", element: <Import /> },
       { path: "settings", element: <Me /> },
       {
         path: "admin",
