@@ -70,7 +70,7 @@ const LOGO='<svg viewBox="0 0 26 26" width="26" height="26"><rect x="1" y="1" wi
 function side(on,groups){const n=['◐ Overview','☰ Activity','◎ Budgets','↻ Recurring','▦ Categories'];
  return `<div class="side"><div style="display:flex;gap:8px;align-items:center;padding:4px 8px 14px">${LOGO}<b class="disp" style="font-size:16px">kipitspend</b></div>`+
  n.map(x=>`<div class="nav${x.includes(on)?' on':''}">${x}</div>`).join('')+
- (groups?`<div class="navh">Groups</div><div class="nav${on=='Lisbon'?' on':''}">✈ Lisbon, May</div><div class="nav">⌂ Flat Rue Paul</div>`:'')+
+ (groups?`<div class="navh">Groups</div><div class="nav${on=='Home'?' on':''}">♡ Mat &amp; Lea</div><div class="nav${on=='Lisbon'?' on':''}">✈ Lisbon, May</div>`:'')+
  `<div style="flex:1"></div><div class="nav${on=='Import'?' on':''}">⇅ Import / export</div><div class="nav${on=='Settings'?' on':''}">⚙ Settings</div></div>`}
 function tabs(on){return `<div class="tabbar">${[['◐','Overview'],['☰','Activity'],['◎','Budgets'],['✈','Groups'],['⋯','More']].map(([i,t])=>`<div class="${t==on?'on':''}">${i}<span>${t}</span></div>`).join('')}</div>`}
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-side]').forEach(e=>e.insertAdjacentHTML('afterbegin',side(e.dataset.side,e.dataset.groups)));document.querySelectorAll('[data-tabs]').forEach(e=>e.insertAdjacentHTML('beforeend',tabs(e.dataset.tabs)))});
@@ -225,75 +225,93 @@ document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[da
 </div>
 <p class="note">On the phone, the 5th tab "More" holds the less used pages. Account pages come from @kipit-labs/accounts, unchanged.</p>
 
-<h2 class="cap">Phase 2 · 9. Groups list and a new trip</h2>
+<h2 class="cap">Phase 2 · 9. Groups list and a new group</h2>
 <div class="row">
  <div class="m phone"><div class="ph-in">
   <div class="ph-h"><span class="disp">Groups</span><span class="btn" style="margin-left:auto;padding:5px 10px">+ New</span></div>
-  <div class="card"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">✈</span><b>Lisbon, May</b><span class="mut" style="margin-left:auto;font-size:12px">May 14–19</span></div><div class="bar" style="margin-top:10px"><i style="width:60%;background:var(--acc)"></i></div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px"><span class="mut">€1,412 booked of €2,360 planned</span><span class="inc mono">you get €427</span></div></div>
-  <div class="card" style="margin-top:10px"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">⌂</span><b>Flat Rue Paul</b><span class="mut" style="margin-left:auto;font-size:12px">ongoing</span></div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px"><span class="mut">3 members · Dec €612</span><span class="mono" style="color:var(--neg)">you owe €38.20</span></div></div>
+  <div class="card"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">♡</span><b>Mat &amp; Lea</b><span class="mut" style="margin-left:auto;font-size:12px">couple</span></div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px"><span class="mut">€50 left in the pot</span><span class="inc mono">you are €210 ahead</span></div></div>
+  <div class="card" style="margin-top:10px"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">✈</span><b>Lisbon, May</b><span class="mut" style="margin-left:auto;font-size:12px">May 14–19</span></div><div class="bar" style="margin-top:10px"><i style="width:59%;background:var(--acc)"></i></div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px"><span class="mut">€1,412 spent of €2,400</span><span class="mono" style="color:var(--neg)">you are €38 behind</span></div></div>
   <div class="mut" style="font-size:12px;margin:14px 0 6px">Ended</div>
-  <div class="card" style="opacity:.6"><div style="display:flex;gap:8px"><span>⛷</span><b>Ski Feb</b><span class="mut" style="margin-left:auto;font-size:12px">settled ✓</span></div></div>
+  <div class="card" style="opacity:.6"><div style="display:flex;gap:8px"><span>⛷</span><b>Ski Feb</b><span class="mut" style="margin-left:auto;font-size:12px">closed ✓</span></div></div>
  </div><div data-tabs="Groups"></div></div>
  <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp">Groups</div></div>
   <div class="sheet"><div class="grab"></div><b class="disp" style="font-size:18px">New group</b>
-   <div style="display:flex;gap:8px;margin-top:12px"><span class="chip on">✈ Trip</span><span class="chip">⌂ Flat</span><span class="chip">◇ Other</span></div>
-   <div class="inp" style="margin-top:10px;color:var(--fg)">Lisbon, May</div>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div class="inp">📅 May 14 – 19</div><div class="inp">EUR ▾</div></div>
-   <div class="inp mono" style="margin-top:8px">Budget (optional) €2,400</div>
-   <div class="mut" style="font-size:12px;margin:12px 0 6px">Members</div>
-   <div class="li"><span class="av" style="background:#ff4fa3">M</span>You</div>
-   <div class="li"><span class="av" style="background:#38bdf8">L</span>Lea<span class="mut" style="margin-left:auto;font-size:12px">kipitid</span></div>
-   <div class="li"><span class="av" style="background:#f5c518">T</span>Tom<span class="mut" style="margin-left:auto;font-size:12px">kipitid</span></div>
-   <div class="li"><span class="av" style="background:#52525b;color:#ddd">S</span>Sam<span class="tag" style="margin-left:auto">guest</span></div>
-   <div class="inp" style="margin-top:6px">＋ Add a friend or a guest name…</div>
-   <button class="btn" style="width:100%;margin-top:12px">Create</button></div></div>
+   <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><span class="chip on">♡ Couple</span><span class="chip">⌂ Flat</span><span class="chip">✈ Trip</span><span class="chip">◇ Other</span></div>
+   <div class="inp" style="margin-top:10px;color:var(--fg)">Mat &amp; Lea</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div class="inp">EUR ▾</div><div class="inp mono">Budget (optional)</div></div>
+   <div style="display:flex;justify-content:space-between;margin:12px 0 6px"><span class="mut" style="font-size:12px">Members and their parts</span><span class="mut" style="font-size:12px">equal ▸ custom</span></div>
+   <div class="li"><span class="av" style="background:#ff4fa3">M</span>You<span class="mono" style="margin-left:auto">3</span><span class="mut mono" style="width:44px;text-align:right">60%</span></div>
+   <div class="li"><span class="av" style="background:#38bdf8">L</span>Lea<span class="mut" style="font-size:12px;margin-left:6px">kipitid</span><span class="mono" style="margin-left:auto">2</span><span class="mut mono" style="width:44px;text-align:right">40%</span></div>
+   <div class="inp" style="margin-top:6px">＋ Add a person or a guest name…</div>
+   <div class="mut" style="font-size:11.5px;margin-top:8px">What you put in counts as your spending, in Shared ▾.</div>
+   <button class="btn" style="width:100%;margin-top:10px">Create</button></div></div>
 </div>
-<p class="note">Each group card shows where it stands for you: what you are owed, or what you owe. Friends come from this instance's kipitid people. A guest is only a name, and can be linked to an account later.</p>
+<p class="note">A group is a common pot. Each card shows what is left in it and where you stand: ahead or behind your part of what was spent. Parts are equal by default; a couple at 60/40 sets weights 3 and 2. People come from this instance's kipitid people; a guest is only a name, linked to an account later.</p>
 
-<h2 class="cap">10. Plan → booked, and 11. a group expense with its split</h2>
+<h2 class="cap">10. A group's activity, and adding to it</h2>
 <div class="row">
  <div class="m phone"><div class="ph-in">
-  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Lisbon, May</span></div>
-  <div style="text-align:center"><span class="seg"><span class="on">Plan</span><span>Expenses</span><span>Balances</span></span></div>
-  <div class="card" style="margin-top:10px;display:flex;justify-content:space-between"><div><div class="mut" style="font-size:12px">Per person</div><b class="disp mono" style="font-size:22px">€600</b></div><div style="text-align:right"><div class="mut" style="font-size:12px">Total / budget</div><b class="mono">€2,360 / 2,400</b></div></div>
-  <script>[['🏠','Airbnb Alfama','shared · €195 each','€780',1],['✈','Flights','each · €158','€632',1],['🍽','Food €35/day','each · €175','€700'],['🚗','Car to Sintra','M, L, T · €40','€120'],['🎟','Activities','each · €32','€128']].forEach(([i,n,s,a,b])=>document.write(`<div class="li"><div class="ico" style="background:var(--mut)">${i}</div><div>${n} ${b?'<span class="tag ok">booked</span>':''}<div class="mut" style="font-size:12px">${s}</div></div><div class="amt">${a}</div></div>`))</script>
-  <div style="position:absolute;left:16px;right:16px;bottom:72px;background:#26262c;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:12.5px">🍽 Food €35/day · <b style="color:var(--acc)">Mark as booked →</b> <span class="mut">who paid?</span></div>
+  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Mat &amp; Lea</span></div>
+  <div style="text-align:center"><span class="seg"><span class="on">Activity</span><span>Members</span></span></div>
+  <div class="card" style="margin-top:10px;display:flex;justify-content:space-between"><div><div class="mut" style="font-size:12px">Left in the pot</div><b class="disp mono" style="font-size:22px">€50.00</b></div><div style="text-align:right"><div class="mut" style="font-size:12px">December</div><b class="mono">€1,700 in · €1,650 out</b></div></div>
+  <div class="day"><span>Dec 18</span><span class="mono mut">−€82.40</span></div>
+  <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">🛒</div><div>Carrefour<div class="mut" style="font-size:12px">Groceries · from the pot</div></div><div class="amt">−€82.40</div></div>
+  <div class="day"><span>Dec 15</span><span class="mono mut"></span></div>
+  <div class="li"><div class="ico" style="background:rgba(255,107,107,.14)">🍽</div><div>Chez Paul<div class="mut" style="font-size:12px">Restaurants · Lea paid</div></div><div class="amt">−€64.00</div></div>
+  <div class="li"><span class="av" style="background:#38bdf8">L</span><div>Put in<div class="mut" style="font-size:12px">Lea · also the €64 she paid</div></div><div class="amt inc">+€64.00</div></div>
+  <div class="day"><span>Dec 1</span><span class="mono mut"></span></div>
+  <div class="li"><span class="av" style="background:#ff4fa3">M</span><div>Put in<div class="mut" style="font-size:12px">You · transfer</div></div><div class="amt inc">+€1,200.00</div></div>
+  <div class="fab">+</div>
  </div><div data-tabs="Groups"></div></div>
- <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp">Lisbon, May</div></div>
+ <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp">Mat &amp; Lea</div></div>
   <div class="sheet"><div class="grab"></div>
-   <div style="display:flex;justify-content:space-between;align-items:center"><span class="mut">Lisbon, May · expense</span><span class="chip" style="padding:3px 9px">EUR</span></div>
-   <div class="disp mono" style="font-size:36px;text-align:center;margin:6px 0">€120.00</div>
-   <div class="inp" style="color:var(--fg)">🚗 Car to Sintra</div>
-   <div style="display:flex;gap:8px;margin-top:10px;align-items:center;font-size:12.5px">Paid by <span class="chip on"><span class="av" style="background:#38bdf8;width:18px;height:18px;font-size:9px">L</span> Lea ▾</span></div>
-   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="mut" style="font-size:12px">Split</span><span class="seg"><span class="on">Equal</span><span>Shares</span><span>Amounts</span></span></div>
-   <script>[['#ff4fa3','M','You','€40.00',1],['#38bdf8','L','Lea','€40.00',1],['#f5c518','T','Tom','€40.00',1],['#52525b','S','Sam','—',0]].forEach(([c,l,n,a,on])=>document.write(`<div class="li"><span class="av" style="background:${c};${l=='S'?'color:#ddd':''}">${l}</span><span class="${on?'':'mut'}">${n}</span><span class="mono" style="margin-left:auto;margin-right:10px;${on?'':'color:var(--fg2)'}">${a}</span><span class="sw ${on?'':'off'}"></span></div>`))</script>
-   <div class="mut" style="font-size:11.5px;margin-top:6px">Your share €40.00 also goes to your Travel spending.</div>
+   <div style="text-align:center"><span class="seg"><span class="on">Spent</span><span>Put in</span></span></div>
+   <div class="disp mono" style="font-size:36px;text-align:center;margin:8px 0">€64.00</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">🛒 Groceries</span><span class="chip on">🍽 Restaurants</span><span class="chip">⌂ Rent</span><span class="chip">⚡ Bills</span></div>
+   <div class="inp" style="margin-top:10px;color:var(--fg)">Chez Paul</div>
+   <div class="mut" style="font-size:12px;margin:12px 0 6px">Paid</div>
+   <div style="display:flex;gap:6px"><span class="chip">◎ From the pot</span><span class="chip"><span class="av" style="background:#ff4fa3;width:18px;height:18px;font-size:9px">M</span> You</span><span class="chip on"><span class="av" style="background:#38bdf8;width:18px;height:18px;font-size:9px">L</span> Lea</span></div>
+   <div class="mut" style="font-size:11.5px;margin-top:8px">Lea paid it herself: it counts as €64 she put in.</div>
    <button class="btn" style="width:100%;margin-top:10px">Save</button></div></div>
 </div>
-<p class="note">The Plan tab shows the per-person estimate before booking. "Mark as booked" turns a line into an expense and asks who paid. The split sheet has equal, shares or exact amounts, with a switch per member. A split like €100 ÷ 3 gives €33.34 / 33.33 / 33.33, always to the same people.</p>
+<p class="note">Activity is the pot's: money put in and spent, each line saying from the pot or who paid. Spent asks the amount, a category (the group's own list), a note, and who paid; a member paying with their own card puts that amount in and spends it at once. Put in asks the amount and who.</p>
 
-<h2 class="cap">12. Balances and settling up (phone)</h2>
+<h2 class="cap">11. Members: who put in how much (desktop and phone)</h2>
+<div class="row"><div class="scroll" style="width:100%">
+ <div class="m desk" data-side="Home" data-groups="1"><div class="main">
+  <div style="display:flex;align-items:center;gap:12px"><span class="disp" style="font-size:24px">♡ Mat &amp; Lea</span><span class="seg" style="margin-left:16px"><span>Activity</span><span class="on">Members</span></span><span class="btn" style="margin-left:auto">+ Add</span></div>
+  <div class="grid3" style="margin-top:14px">
+   <div class="card"><div class="mut" style="font-size:12px">Put in · December</div><b class="disp mono" style="font-size:22px">€1,700.00</b></div>
+   <div class="card"><div class="mut" style="font-size:12px">Spent</div><b class="disp mono" style="font-size:22px">€1,650.00</b></div>
+   <div class="card"><div class="mut" style="font-size:12px">Left in the pot</div><b class="disp mono" style="font-size:22px">€50.00</b></div></div>
+  <div class="grid2">
+   <div class="card"><b>Who put in how much</b>
+    <table style="margin-top:8px"><tr><th>Member</th><th>Part</th><th class="r">Put in</th><th class="r">Their part</th><th class="r">Ahead / behind</th></tr>
+    <tr><td><span class="av" style="background:#ff4fa3">M</span> You</td><td class="mono">60%</td><td class="r mono">€1,200.00</td><td class="r mono">€990.00</td><td class="r mono inc">+€210.00</td></tr>
+    <tr><td><span class="av" style="background:#38bdf8">L</span> Lea</td><td class="mono">40%</td><td class="r mono">€500.00</td><td class="r mono">€660.00</td><td class="r mono" style="color:var(--neg)">−€160.00</td></tr></table></div>
+   <div class="card"><b>Even up</b><div class="mut" style="font-size:12px;margin-top:4px">To bring everyone to their part</div>
+    <div class="li" style="margin-top:6px"><span class="av" style="background:#38bdf8">L</span>Lea puts in<span class="mono" style="margin-left:auto">€160.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Put in ✓</span></div>
+    <div class="mut" style="font-size:12px;margin-top:10px">Closing the group instead: Lea pays you €160.00, and the €50 left goes back to you.</div></div></div>
+ </div></div></div>
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Mat &amp; Lea</span></div>
+  <div style="text-align:center"><span class="seg"><span>Activity</span><span class="on">Members</span></span></div>
+  <script>[['#ff4fa3','M','You · 60%','€1,200 of €990','+€210.00',1],['#38bdf8','L','Lea · 40%','€500 of €660','−€160.00',0]].forEach(([c,l,n,d,a,p])=>document.write(`<div class="li"><span class="av" style="background:${c}">${l}</span><div>${n}<div class="mut" style="font-size:12px">${d}</div></div><div style="margin-left:auto;width:70px;height:6px;border-radius:9px;background:var(--mut);position:relative"><i style="position:absolute;${p?'left:50%':'right:50%'};width:${parseFloat(a.replace(/[^0-9.]/g,''))/210*50}%;height:100%;border-radius:9px;background:${p?'var(--pos)':'var(--neg)'}"></i></div><span class="mono" style="width:70px;text-align:right;color:${p?'var(--pos)':'var(--neg)'}">${a}</span></div>`))</script>
+  <div style="font-weight:600;margin:14px 0 4px">Even up</div>
+  <div class="card" style="padding:4px 12px"><div class="li">Lea puts in<span class="mono" style="margin-left:auto">€160.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Put in ✓</span></div></div>
+ </div><div data-tabs="Groups"></div></div>
+</div>
+<p class="note">Each member: what they put in against their part of what was spent (spent × their weight ÷ all weights, exact to the cent). Even up proposes the put-ins that bring everyone to their part; closing a group proposes payments between members instead (at most members − 1).</p>
+
+<h2 class="cap">12. In your personal overview</h2>
 <div class="row">
  <div class="m phone"><div class="ph-in">
-  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Lisbon, May</span></div>
-  <div style="text-align:center"><span class="seg"><span>Plan</span><span>Expenses</span><span class="on">Balances</span></span></div>
-  <script>[['#ff4fa3','M','You','+€427.00',1],['#38bdf8','L','Lea','+€279.00',1],['#f5c518','T','Tom','−€353.00'],['#52525b','S','Sam · guest','−€353.00']].forEach(([c,l,n,a,p])=>document.write(`<div class="li"><span class="av" style="background:${c};${l=='S'?'color:#ddd':''}">${l}</span>${n}<div style="margin-left:auto;width:90px;height:6px;border-radius:9px;background:var(--mut);position:relative"><i style="position:absolute;${p?'left:50%':'right:50%'};width:${parseFloat(a.replace(/[^0-9.]/g,''))/427*50}%;height:100%;border-radius:9px;background:${p?'var(--pos)':'var(--neg)'}"></i></div><span class="mono" style="width:76px;text-align:right;color:${p?'var(--pos)':'var(--neg)'}">${a}</span></div>`))</script>
-  <div style="font-weight:600;margin:14px 0 4px">To settle · 3 payments</div>
-  <div class="card" style="padding:4px 12px">
-   <div class="li">Tom → You<span class="mono" style="margin-left:auto">€353.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div>
-   <div class="li">Sam → Lea<span class="mono" style="margin-left:auto">€279.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div>
-   <div class="li">Sam → You<span class="mono" style="margin-left:auto">€74.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div></div>
-  <div style="position:absolute;left:16px;right:16px;bottom:72px;background:#26262c;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:12.5px">Tom paid you €353.00? <b style="color:var(--acc);float:right">Record</b></div>
- </div><div data-tabs="Groups"></div></div>
- <div class="m phone"><div class="ph-in">
-  <div class="ph-h"><span class="disp">Overview</span></div>
-  <div class="mut" style="font-size:12px">May 2027</div>
-  <div class="disp mono" style="font-size:30px">€1,108.40 <span class="mut" style="font-size:13px;font-weight:400">spent</span></div>
-  <div style="font-weight:600;margin-top:14px">Today</div>
-  <div class="li"><div class="ico" style="background:rgba(56,189,248,.14)">🚗</div><div>Car to Sintra<div class="mut" style="font-size:12px">Travel · ✈ Lisbon · Lea paid €120</div></div><div class="amt">−€40.00</div></div>
-  <div class="li"><div class="ico" style="background:rgba(56,189,248,.14)">🏠</div><div>Airbnb Alfama<div class="mut" style="font-size:12px">Travel · ✈ Lisbon · you paid €780</div></div><div class="amt">−€195.00</div></div>
-  <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">🛒</div><div>Pingo Doce<div class="mut" style="font-size:12px">Groceries · personal</div></div><div class="amt">−€18.20</div></div>
- </div><div data-tabs="Overview"></div></div>
+  <div class="ph-h"><span class="disp">Activity</span></div>
+  <div class="day"><span>Today</span><span class="mono mut">−€18.20</span></div>
+  <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">🛒</div><div>Pingo Doce<div class="mut" style="font-size:12px">Groceries</div></div><div class="amt">−€18.20</div></div>
+  <div class="day"><span>Dec 1</span><span class="mono mut">−€1,200.00</span></div>
+  <div class="li"><div class="ico" style="background:rgba(139,92,246,.14)">♡</div><div>Mat &amp; Lea<div class="mut" style="font-size:12px">Shared · put in · open the group ›</div></div><div class="amt">−€1,200.00</div></div>
+ </div><div data-tabs="Activity"></div></div>
 </div>
-<p class="note">Balances: a bar centred on zero per member, then the fewest payments to settle (at most members − 1). "Paid ✓" records the payment and resets the balances. Right: in your personal overview a group expense counts only your share (€195 of the €780 you paid), tagged with the group.</p>
+<p class="note">What you put in a group (a transfer, or a group expense you paid yourself) is one expense of yours, in the category you picked for the group (Shared by default), read-only here: the group writes it. The pot's own expenses never reach your overview.</p>
 </body></html>
