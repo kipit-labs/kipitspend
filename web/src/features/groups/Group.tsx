@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Plus, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Plus, Settings, Wallet } from "lucide-react";
 import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
@@ -15,6 +15,7 @@ import { formatDate } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
+import { GroupSettings } from "./GroupSettings";
 import { GroupEntrySheet } from "./GroupEntrySheet";
 import { Standing } from "./Groups";
 import { Members } from "./Members";
@@ -30,6 +31,7 @@ export function Group() {
   const data = useGroupEntries(id).data;
   const [tab, setTab] = useState<Tab>("activity");
   const [sheet, setSheet] = useState<{ entry?: GroupEntry; start?: Partial<GroupEntryInput> }>();
+  const [settings, setSettings] = useState(false);
   const back = <Link to="/groups">{t("nav.groups")}</Link>;
   if (!g || !data) return <PageHeader title="" back={back} />;
   const add = () => setSheet({});
@@ -45,10 +47,15 @@ export function Group() {
         back={back}
         description={g.closedAt ? t("groups.isClosed") : undefined}
         actions={
-          <Button onClick={add} className="max-md:hidden">
-            <Plus />
-            {t("groupEntry.addShort")}
-          </Button>
+          <>
+            <Button variant="outline" size="icon" aria-label={t("groups.settings")} onClick={() => setSettings(true)}>
+              <Settings />
+            </Button>
+            <Button onClick={add} className="max-md:hidden">
+              <Plus />
+              {t("groupEntry.addShort")}
+            </Button>
+          </>
         }
       />
       <Segmented
@@ -70,6 +77,7 @@ export function Group() {
       >
         <Plus className="size-6" />
       </Button>
+      <GroupSettings group={g} open={settings} onOpenChange={setSettings} />
       <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
     </div>
   );
