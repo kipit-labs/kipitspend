@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, ChartPie, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartPie, Target, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
@@ -7,6 +7,7 @@ import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
+import { Meter } from "@/features/budgets/Meter";
 import { AddEntry } from "@/features/entries/AddEntry";
 import { EntrySheet } from "@/features/entries/EntrySheet";
 import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
@@ -14,7 +15,8 @@ import { byId, useCategories } from "@/features/entries/queries";
 import { InstallCard } from "@/features/pwa/InstallCard";
 import { api, type Entry, type Overview as Data } from "@/lib/api";
 import { authQuery, useMe } from "@/lib/auth";
-import { formatDate, formatMonth, thisMonth } from "@/lib/dates";
+import { cls } from "@/lib/cls";
+import { daysLeft, formatDate, formatMonth, thisMonth } from "@/lib/dates";
 import { CURRENCIES, formatMoney } from "@/lib/money";
 
 /** Home: a month's income, spending and what is left, the six months to it, spending by category, its latest entries. */
@@ -77,10 +79,12 @@ function Month({ data }: { data: Data }) {
   const left = now.income - now.expense;
   const change = before.expense ? Math.round(((now.expense - before.expense) * 100) / before.expense) : null;
   const spent = data.byCategory.reduce((s, c) => s + c.amount, 0);
+  const limit = (id: string) => data.budgets.find((b) => b.categoryId === id)?.monthLimit;
+  const overall = limit("");
   const top = Math.max(1, ...data.months.flatMap((m) => [m.income, m.expense]));
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={cls("grid gap-3", overall ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3")}>
         <StatCard icon={ArrowDownLeft} label={t("totals.income")} value={fmt(now.income)} />
         <StatCard
           icon={ArrowUpRight}
@@ -89,6 +93,19 @@ function Month({ data }: { data: Data }) {
           hint={change === null ? undefined : t("overview.change", { change: new Intl.NumberFormat(i18n.language, { signDisplay: "exceptZero" }).format(change) })}
         />
         <StatCard icon={Wallet} label={t("overview.left")} value={fmt(left)} tone={left < 0 ? "bad" : undefined} />
+        {!!overall && (
+          <StatCard
+            icon={Target}
+            label={t("overview.budgetLeft")}
+            value={fmt(overall - now.expense)}
+            tone={overall < now.expense ? "bad" : undefined}
+            hint={
+              daysLeft(data.month) > 0
+                ? t("overview.daysLeft", { count: daysLeft(data.month), limit: fmt(overall) })
+                : t("budgets.of", { spent: fmt(now.expense), limit: fmt(overall) })
+            }
+          />
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -128,9 +145,13 @@ function Month({ data }: { data: Data }) {
                         <span className="truncate">{c?.name}</span>
                         <span className="font-medium tabular-nums">{fmt(b.amount)}</span>
                       </div>
-                      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full" style={{ width: `${(b.amount * 100) / spent}%`, background: c?.colour }} />
-                      </div>
+                      {limit(b.categoryId) ? (
+                        <Meter spent={b.amount} limit={limit(b.categoryId)!} currency={data.currency} colour={c?.colour} />
+                      ) : (
+                        <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full" style={{ width: `${(b.amount * 100) / spent}%`, background: c?.colour }} />
+                        </div>
+                      )}
                     </div>
                   </li>
                 );

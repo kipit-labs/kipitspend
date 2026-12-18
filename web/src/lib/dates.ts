@@ -27,3 +27,13 @@ export const formatDate = (date: string, language: string, options: Intl.DateTim
 
 export const formatMonth = (month: string, language: string, short = false) =>
   new Intl.DateTimeFormat(language, short ? { month: "short" } : { month: "long", year: "numeric" }).format(local(month));
+
+/** The days of month from today on, today included: all of them for a month to come, none for one gone. */
+export function daysLeft(month: string, todayDate = today()): number {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const now = todayDate.slice(0, 7);
+  if (month < now) return 0;
+  if (month > now) return days;
+  return days - Number(todayDate.slice(8)) + 1;
+}

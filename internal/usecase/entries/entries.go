@@ -31,11 +31,13 @@ var (
 type Service struct {
 	entries    domain.EntryRepository
 	categories domain.CategoryRepository
+	budgets    domain.BudgetRepository
 	clock      domain.Clock
 }
 
-func NewService(entries domain.EntryRepository, categories domain.CategoryRepository, clock domain.Clock) *Service {
-	return &Service{entries: entries, categories: categories, clock: clock}
+func NewService(entries domain.EntryRepository, categories domain.CategoryRepository, budgets domain.BudgetRepository,
+	clock domain.Clock) *Service {
+	return &Service{entries: entries, categories: categories, budgets: budgets, clock: clock}
 }
 
 // Input is an entry as the person types it.

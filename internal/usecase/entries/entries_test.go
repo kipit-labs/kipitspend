@@ -71,6 +71,12 @@ func (f *fakeRepo) CategoryTotals(context.Context, string, string, domain.Kind) 
 	return []domain.CategoryTotal{}, nil
 }
 
+func (f *fakeRepo) ListBudgets(context.Context, string) ([]domain.Budget, error) {
+	return []domain.Budget{{MonthLimit: 100000}}, nil
+}
+
+func (f *fakeRepo) SetBudget(context.Context, string, domain.Budget) error { return nil }
+
 func (f *fakeRepo) LastRate(_ context.Context, _, from, to string) (string, error) {
 	if r, ok := f.rates[from+to]; ok {
 		return r, nil
@@ -95,7 +101,7 @@ var (
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{cs: map[string]domain.Category{"food": food, "salary": salary, "old": old},
 		es: map[string]domain.Entry{}, rates: map[string]string{}}
-	return NewService(f, f, clock{now}), f
+	return NewService(f, f, f, clock{now}), f
 }
 
 func TestAdd(t *testing.T) {
@@ -230,7 +236,7 @@ func TestOverview(t *testing.T) {
 	s, f := newService()
 	f.months = []domain.MonthTotals{{Month: "2026-01", Totals: domain.Totals{Expense: 5}}, {Month: "2026-03", Totals: domain.Totals{Income: 7}}}
 	o, err := s.Overview(ctx, me, "2026-03")
-	if err != nil || o.Currency != "EUR" || len(o.Months) != OverviewMonths {
+	if err != nil || o.Currency != "EUR" || len(o.Months) != OverviewMonths || len(o.Budgets) != 1 {
 		t.Fatalf("overview %+v, %v", o, err)
 	}
 	var months []string

@@ -81,7 +81,11 @@
     "monthLine": "{{month}} : {{income}} en entrée, {{spent}} en sortie",
     "byCategory": "Dépenses par catégorie",
     "noSpending": "Rien de dépensé ce mois-ci.",
-    "latest": "Dernières opérations"
+    "latest": "Dernières opérations",
+    "budgetLeft": "Budget restant",
+    "daysLeft_one": "Sur {{limit}}, dernier jour",
+    "daysLeft_many": "Sur {{limit}}, {{count}} jours restants",
+    "daysLeft_other": "Sur {{limit}}, {{count}} jours restants"
   },
   "categories": {
     "new": "Nouvelle catégorie",
@@ -144,6 +148,24 @@
     "undo-2": "Remboursement",
     "circle-ellipsis": "Autre"
   },
+  "budgets": {
+    "overall": "Toutes les dépenses",
+    "set": "Fixer une limite",
+    "edit": "Modifier",
+    "noOverall": "Aucune limite mensuelle sur l'ensemble des dépenses.",
+    "noLimit": "Sans limite",
+    "of": "{{spent}} sur {{limit}}",
+    "left": "Reste {{amount}}",
+    "over": "{{amount}} de trop",
+    "perDay_one": "{{amount}} par jour pour le dernier jour",
+    "perDay_many": "{{amount}} par jour pour les {{count}} jours restants",
+    "perDay_other": "{{amount}} par jour pour les {{count}} jours restants",
+    "title": "Limite mensuelle : {{name}}",
+    "description": "Le maximum à dépenser en un mois, dans votre devise principale.",
+    "limit": "Limite par mois ({{currency}})",
+    "remove": "Retirer",
+    "save": "Enregistrer"
+  },
   "errors": {
     "generic": "Une erreur est survenue",
     "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
@@ -161,6 +183,8 @@
     "invalid_category": "Une catégorie a besoin d'un nom (40 caractères au plus), d'une icône et d'une couleur.",
     "name_taken": "Vous avez déjà une catégorie de ce nom.",
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
-    "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez."
+    "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
+    "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",
+    "budget_category": "Un budget porte sur une de vos catégories de dépenses, ou sur toutes les dépenses."
   }
 }

@@ -110,3 +110,16 @@ type EntryRepository interface {
 
 // ErrUnknownCurrency is a currency code money doesn't know.
 var ErrUnknownCurrency = Coded(ErrInvalid, "unknown_currency", "unknown currency")
+
+// Budget is a monthly limit in the home currency on a spending category, or on all spending for CategoryID "".
+type Budget struct {
+	CategoryID string `json:"categoryId"`
+	MonthLimit int64  `json:"monthLimit"`
+}
+
+// BudgetRepository keeps each person's limits. Every method takes the owner.
+type BudgetRepository interface {
+	ListBudgets(ctx context.Context, owner string) ([]Budget, error)
+	// SetBudget adds or replaces the limit of b's category; a MonthLimit of 0 removes it.
+	SetBudget(ctx context.Context, owner string, b Budget) error
+}

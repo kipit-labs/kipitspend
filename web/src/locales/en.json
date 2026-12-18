@@ -81,7 +81,10 @@
     "monthLine": "{{month}}: {{income}} in, {{spent}} out",
     "byCategory": "Spending by category",
     "noSpending": "Nothing spent this month.",
-    "latest": "Latest entries"
+    "latest": "Latest entries",
+    "budgetLeft": "Budget left",
+    "daysLeft_one": "Of {{limit}}, last day",
+    "daysLeft_other": "Of {{limit}}, {{count}} days left"
   },
   "categories": {
     "new": "New category",
@@ -143,6 +146,23 @@
     "undo-2": "Refund",
     "circle-ellipsis": "Other"
   },
+  "budgets": {
+    "overall": "All spending",
+    "set": "Set a limit",
+    "edit": "Edit",
+    "noOverall": "No monthly limit on all spending.",
+    "noLimit": "Without a limit",
+    "of": "{{spent}} of {{limit}}",
+    "left": "{{amount}} left",
+    "over": "{{amount}} over",
+    "perDay_one": "{{amount}} a day for the last day",
+    "perDay_other": "{{amount}} a day for the {{count}} days left",
+    "title": "Monthly limit: {{name}}",
+    "description": "The most to spend in a month, in your home currency.",
+    "limit": "Limit a month ({{currency}})",
+    "remove": "Remove",
+    "save": "Save"
+  },
   "errors": {
     "generic": "Something went wrong",
     "network": "Can't reach the server. Check your connection.",
@@ -160,6 +180,8 @@
     "invalid_category": "A category needs a name (40 characters at most), an icon and a colour.",
     "name_taken": "You already have a category with this name.",
     "other_is_required": "The Other category can't be archived.",
-    "invalid_order": "The order changed meanwhile: reload and try again."
+    "invalid_order": "The order changed meanwhile: reload and try again.",
+    "invalid_limit": "Enter a limit above zero, or none.",
+    "budget_category": "A budget is on one of your spending categories, or on all spending."
   }
 }

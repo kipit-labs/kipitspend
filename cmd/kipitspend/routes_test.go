@@ -77,6 +77,8 @@ var ownRoutes = map[string]access{
 	"POST /api/categories":        member,
 	"PATCH /api/categories/{id}":  member,
 	"PUT /api/categories/order":   member,
+	"GET /api/budgets":            member,
+	"PUT /api/budgets":            member,
 }
 
 func path(pattern string) string {
