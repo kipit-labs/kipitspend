@@ -221,11 +221,13 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 | `import_mappings` | id, owner_id, header_key, mapping (JSON), updated_at | unique (owner_id, header_key) |
 | `rates_used` | owner_id, from_currency, to_currency, rate, used_at | the last rate per pair, to prefill |
 
-Phase 2 adds `groups` (id, name, kind, currency, starts, ends, budget, created_at), `members` (id, group_id, user_id
-or guest_name, weight, category_id and rate for the person's own entries, left_at) and `pot_entries` (id, group_id,
-kind put_in|spent, date, amount, category_id, note, member_id (NULL = from the pot), created_by, created_at,
-updated_at) and `pot_shares` (pot_entry_id, member_id, amount; they add up to the entry's amount). A person's own entry for a put-in keeps `entries.group_id` and a new `pot_entry_id`; `entries.paid_by`
-stays unused. A group's categories are `categories` rows with a `group_id` instead of an owner.
+Phase 2 adds `pots` (the groups: id, name, kind, currency, starts, ends, budget, closed_at, created_at; `groups` is
+an SQL keyword), `pot_members` (id, pot_id, user_id or NULL for a guest, name, weight, the person's own category_id
+and rate, position), `pot_categories` (a group's own expense categories), `pot_entries` (id, pot_id, kind
+put_in|spent|transfer, date, amount, category_id, note, member_id (NULL = from the pot), to_member_id, created_by,
+created_at, updated_at) and `pot_shares` (pot_entry_id, member_id, amount; they add up to the entry's amount). A
+person's own entry for a put-in keeps `entries.pot_entry_id`; `entries.group_id` and `paid_by` stay unused. Deleting
+an account keeps its members as guests by name, and deletes the groups nobody of this instance is left in.
 
 ## HTTP API
 

@@ -1,0 +1,88 @@
+package domain
+
+import (
+	"context"
+	"time"
+)
+
+// GroupKind is what a group is for; it only picks the icon.
+type GroupKind string
+
+const (
+	Couple     GroupKind = "couple"
+	Flat       GroupKind = "flat"
+	Trip       GroupKind = "trip"
+	OtherGroup GroupKind = "other"
+)
+
+// Group is a common pot: its members put money in and spend from it, in Currency. Starts, Ends ("" for none) and
+// Budget (0 for none) are optional; a closed group is over, folded away in the list.
+type Group struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Kind      GroupKind  `json:"kind"`
+	Currency  string     `json:"currency"`
+	Starts    string     `json:"starts,omitempty"`
+	Ends      string     `json:"ends,omitempty"`
+	Budget    int64      `json:"budget"`
+	ClosedAt  *time.Time `json:"closedAt,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	Members   []Member   `json:"members"`
+}
+
+// Member is a person of this instance (UserID) or a guest (UserID ""), with their part: a Weight among the members'.
+// Name is the person's current name, or the guest's.
+type Member struct {
+	ID     string `json:"id"`
+	UserID string `json:"userId,omitempty"`
+	Name   string `json:"name"`
+	Weight int64  `json:"weight"`
+}
+
+// Mine is a member's own settings for a group: the category of theirs ("" for their Shared one) and the rate to their
+// home currency ("" for none) of the entries the group writes for them.
+type Mine struct {
+	CategoryID string `json:"categoryId"`
+	Rate       string `json:"rate"`
+}
+
+// GroupCategory is one of a group's own expense categories.
+type GroupCategory struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Icon     string `json:"icon"`
+	Colour   string `json:"colour"`
+	Position int    `json:"position"`
+}
+
+// Person is someone of this instance who can be made a member.
+type Person struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GroupRepository keeps the groups. Every method takes the person asking, user: a group they aren't a member of is
+// ErrNotFound, admins included.
+type GroupRepository interface {
+	ListGroups(ctx context.Context, user string) ([]Group, error)
+	GetGroup(ctx context.Context, user, id string) (Group, error)
+	// CreateGroup adds g, its members (user among them) and its categories, and returns it as stored.
+	CreateGroup(ctx context.Context, user string, g Group, cs []GroupCategory) (Group, error)
+	// UpdateGroup saves g's name, kind, dates, budget and closed time.
+	UpdateGroup(ctx context.Context, user string, g Group) error
+	DeleteGroup(ctx context.Context, user, id string) error
+	// AddMember adds m last and returns it; ErrConflict for a person already a member.
+	AddMember(ctx context.Context, user, group string, m Member) (Member, error)
+	// UpdateMember saves m's weight, and a guest's name or the person it becomes; ErrConflict for a person already a
+	// member.
+	UpdateMember(ctx context.Context, user, group string, m Member) error
+	// RemoveMember removes a member; ErrConflict while the group's entries name them.
+	RemoveMember(ctx context.Context, user, group, member string) error
+	// LeaveGroup makes user a guest of the group by their name; a group nobody of this instance is left in goes.
+	LeaveGroup(ctx context.Context, user, group string) error
+	Mine(ctx context.Context, user, group string) (Mine, error)
+	SetMine(ctx context.Context, user, group string, m Mine) error
+	GroupCategories(ctx context.Context, user, group string) ([]GroupCategory, error)
+	// ListPeople are everyone of this instance not banned, by name.
+	ListPeople(ctx context.Context) ([]Person, error)
+}
