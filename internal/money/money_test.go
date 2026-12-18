@@ -1,0 +1,161 @@
+package money
+
+import (
+	"encoding/json"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"testing"
+)
+
+// vectors are the cases web/src/lib/money.test.ts runs too: Go and TypeScript can't drift.
+type vectors struct {
+	Currencies map[string]int `json:"currencies"`
+	Parse      []struct {
+		In     string `json:"in"`
+		Digits int    `json:"digits"`
+		Out    int64  `json:"out"`
+		Error  bool   `json:"error"`
+	} `json:"parse"`
+	Format []struct {
+		Amount int64  `json:"amount"`
+		Digits int    `json:"digits"`
+		Out    string `json:"out"`
+	} `json:"format"`
+	Rates []struct {
+		In string `json:"in"`
+		OK bool   `json:"ok"`
+	} `json:"rates"`
+	Convert []struct {
+		Amount int64  `json:"amount"`
+		From   int    `json:"from"`
+		To     int    `json:"to"`
+		Rate   string `json:"rate"`
+		Out    int64  `json:"out"`
+	} `json:"convert"`
+	Split []struct {
+		Amount  int64   `json:"amount"`
+		Weights []int64 `json:"weights"`
+		Out     []int64 `json:"out"`
+	} `json:"split"`
+}
+
+func load(t *testing.T) vectors {
+	t.Helper()
+	b, err := os.ReadFile("testdata/vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v vectors
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestCurrencies(t *testing.T) {
+	v := load(t)
+	if len(v.Currencies) != len(currencies) {
+		t.Errorf("%d currencies here, %d in the vectors", len(currencies), len(v.Currencies))
+	}
+	for code, want := range v.Currencies {
+		if got, ok := Digits(code); !ok || got != want {
+			t.Errorf("Digits(%s) = %d, %v; want %d", code, got, ok, want)
+		}
+	}
+	if _, ok := Digits("XXX"); ok {
+		t.Error("XXX is a currency")
+	}
+}
+
+func TestParse(t *testing.T) {
+	for _, c := range load(t).Parse {
+		got, err := Parse(c.In, c.Digits)
+		if c.Error != (err != nil) || (!c.Error && got != c.Out) {
+			t.Errorf("Parse(%q, %d) = %d, %v", c.In, c.Digits, got, err)
+		}
+	}
+}
+
+func TestFormat(t *testing.T) {
+	for _, c := range load(t).Format {
+		if got := Format(c.Amount, c.Digits); got != c.Out {
+			t.Errorf("Format(%d, %d) = %q, want %q", c.Amount, c.Digits, got, c.Out)
+		}
+	}
+}
+
+func TestRate(t *testing.T) {
+	for _, c := range load(t).Rates {
+		if _, err := ParseRate(c.In); (err == nil) != c.OK {
+			t.Errorf("ParseRate(%q): %v", c.In, err)
+		}
+	}
+}
+
+func TestConvert(t *testing.T) {
+	for _, c := range load(t).Convert {
+		got, err := Convert(c.Amount, c.From, c.To, c.Rate)
+		if err != nil || got != c.Out {
+			t.Errorf("Convert(%d, %d, %d, %s) = %d, %v; want %d", c.Amount, c.From, c.To, c.Rate, got, err, c.Out)
+		}
+	}
+	if _, err := Convert(100, 2, 2, "nope"); err == nil {
+		t.Error("a bad rate converts")
+	}
+}
+
+func TestSplitVectors(t *testing.T) {
+	for _, c := range load(t).Split {
+		if got := Split(c.Amount, c.Weights); !slices.Equal(got, c.Out) {
+			t.Errorf("Split(%d, %v) = %v, want %v", c.Amount, c.Weights, got, c.Out)
+		}
+	}
+}
+
+// A split never loses or adds a minor unit, gives no part to a zero weight, stays within one unit of each part's exact
+// share, and gives the same parts twice.
+func TestSplitProperties(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 20000 {
+		amount := r.Int64N(MaxAmount) + 1
+		weights := make([]int64, r.IntN(12)+1)
+		for i := range weights {
+			weights[i] = r.Int64N(5)
+		}
+		weights[r.IntN(len(weights))]++ // at least one weight
+		parts := Split(amount, weights)
+		var sum, total int64
+		for i, p := range parts {
+			sum += p
+			total += weights[i]
+			if weights[i] == 0 && p != 0 {
+				t.Fatalf("Split(%d, %v) = %v: a zero weight got %d", amount, weights, parts, p)
+			}
+		}
+		if sum != amount {
+			t.Fatalf("Split(%d, %v) = %v adds to %d", amount, weights, parts, sum)
+		}
+		for i, p := range parts {
+			// exact = amount × w / total; p is its floor or one more.
+			lo := floorMulDiv(amount, weights[i], total)
+			if p != lo && p != lo+1 {
+				t.Fatalf("Split(%d, %v)[%d] = %d, exact floor %d", amount, weights, i, p, lo)
+			}
+		}
+		if again := Split(amount, weights); !slices.Equal(again, parts) {
+			t.Fatalf("Split(%d, %v) gave %v then %v", amount, weights, parts, again)
+		}
+	}
+}
+
+// Parsing what Format wrote gives the amount back.
+func TestFormatParseRoundTrip(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	for range 5000 {
+		amount, digits := r.Int64N(MaxAmount+1), r.IntN(4)
+		if got, err := Parse(Format(amount, digits), digits); err != nil || got != amount {
+			t.Fatalf("Parse(Format(%d, %d)) = %d, %v", amount, digits, got, err)
+		}
+	}
+}
