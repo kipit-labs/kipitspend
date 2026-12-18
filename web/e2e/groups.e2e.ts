@@ -180,3 +180,40 @@ test("groups: a share link, read signed out, then revoked", async ({ page, accou
   await stranger.reload();
   await expect(stranger.getByText("This link no longer works")).toBeVisible();
 });
+
+// A family group month by month: last month's meal shows there, not in this month; settling last month leaves
+// nothing carried over into this one, where only this month's meal is owed.
+test("groups: month by month, last month settled", async ({ page, account: _ }) => {
+  const res = await page.request.post("/api/groups", {
+    data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const g: { id: string; members: { id: string }[] } = await res.json();
+  const [ana, mum] = g.members.map((m) => m.id);
+  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15).toLocaleDateString("sv");
+  for (const [date, amount, note] of [
+    [lastMonth, 3000, "Old dinner"],
+    [now.toLocaleDateString("sv"), 2000, "New lunch"],
+  ] as const) {
+    const r = await page.request.post(`/api/groups/${g.id}/entries`, { data: { kind: "spent", date, amount, memberId: ana, categoryId: cat.id, note, for: [mum] } });
+    expect(r.ok(), note).toBeTruthy();
+  }
+  await page.goto(`/groups/${g.id}`);
+  const activity = page.getByRole("list", { name: "Activity" });
+  await expect(activity.getByText("New lunch")).toBeVisible();
+  await expect(activity.getByText("Old dinner")).toBeHidden();
+  await page.getByRole("radio", { name: "Members" }).click();
+  await expect(page.getByText("€30.00 behind from before")).toBeVisible();
+
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(page.getByText("Mum: €30.00 behind")).toBeVisible();
+  await page.getByRole("button", { name: /^Settle / }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^Settle / }).click();
+  await expect(page.getByText(/is settled/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page.getByText("Mum: €20.00 behind")).toBeVisible();
+  await expect(page.getByText(/from before/)).toBeHidden();
+});

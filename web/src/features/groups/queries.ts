@@ -7,7 +7,8 @@ export const groupsQuery = { queryKey: ["groups"], queryFn: api.groups } as cons
 export const useGroups = () => useQuery(groupsQuery);
 
 export const useGroup = (id: string) => useQuery({ queryKey: ["groups", id], queryFn: () => api.group(id) });
-export const useGroupEntries = (id: string) => useQuery({ queryKey: ["groups", id, "entries"], queryFn: () => api.groupEntries(id) });
+export const useGroupEntries = (id: string, month: string) =>
+  useQuery({ queryKey: ["groups", id, "entries", month], queryFn: () => api.groupEntries(id, month), placeholderData: (prev) => prev });
 export const useGroupCategories = (id: string) =>
   useQuery({ queryKey: ["groups", id, "categories"], queryFn: () => api.groupCategories(id), staleTime: Infinity });
 export const useGroupRules = (id: string) => useQuery({ queryKey: ["groups", id, "rules"], queryFn: () => api.rules(id) });

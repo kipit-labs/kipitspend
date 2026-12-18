@@ -398,7 +398,7 @@
     "putsIn": "{{name}} met {{amount}}",
     "record": "Noter",
     "closing": "Clôture",
-    "closingHint": "Les paiements qui terminent le groupe sans rien laisser",
+    "closingHint": "Les paiements qui soldent tout à la fin de {{month}}",
     "nothingToClose": "Rien à payer.",
     "pays": "{{from}} paie {{amount}} à {{to}}",
     "potPays": "La cagnotte rend {{amount}} à {{to}}",
@@ -415,7 +415,13 @@
     "delete": "Supprimer",
     "deleteTitle": "Supprimer {{name}} ?",
     "deleteHint": "Pour tout le monde, avec tout son argent et les écritures qu'il a créées.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "carriedAhead": "{{amount}} d'avance d'avant",
+    "carriedBehind": "{{amount}} de retard d'avant",
+    "settled": "{{month}} est soldé.",
+    "settle": "Solder {{month}}",
+    "settleTitle": "Solder {{month}} ?",
+    "settleHint": "Enregistre ces paiements au dernier jour du mois (aujourd'hui pour ce mois-ci) : tout le monde est alors quitte jusque-là."
   },
   "groupEntry": {
     "add": "Ajouter à {{group}}",

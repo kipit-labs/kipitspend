@@ -382,7 +382,7 @@
     "putsIn": "{{name}} puts in {{amount}}",
     "record": "Record",
     "closing": "Closing",
-    "closingHint": "The payments that end the group with nothing left",
+    "closingHint": "The payments that settle everything as {{month}} ends",
     "nothingToClose": "Nothing to pay.",
     "pays": "{{from}} pays {{to}} {{amount}}",
     "potPays": "The pot gives {{to}} {{amount}}",
@@ -399,7 +399,13 @@
     "delete": "Delete",
     "deleteTitle": "Delete {{name}}?",
     "deleteHint": "For everyone, with all its money and the entries it wrote.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "carriedAhead": "{{amount}} ahead from before",
+    "carriedBehind": "{{amount}} behind from before",
+    "settled": "{{month}} is settled.",
+    "settle": "Settle {{month}}",
+    "settleTitle": "Settle {{month}}?",
+    "settleHint": "Records these payments on the month's last day (today for this month): everyone is then even up to it."
   },
   "groupEntry": {
     "add": "Add to {{group}}",

@@ -7,8 +7,9 @@ import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 
-import { Segmented } from "@/features/entries/parts";
+import { MonthPicker, Segmented } from "@/features/entries/parts";
 import { api, ApiError } from "@/lib/api";
+import { thisMonth } from "@/lib/dates";
 import { setTitle } from "@/lib/title";
 
 import { Activity } from "./Group";
@@ -20,7 +21,8 @@ import { RuleText } from "./Rules";
 export function SharedGroup() {
   const { t, i18n } = useTranslation();
   const token = useParams().token!;
-  const shared = useQuery({ queryKey: ["shared", token], queryFn: () => api.shared(token), retry: (n, err) => !(err instanceof ApiError) && n < 2 });
+  const [month, setMonth] = useState(thisMonth);
+  const shared = useQuery({ queryKey: ["shared", token, month], queryFn: () => api.shared(token, month), placeholderData: (prev) => prev, retry: (n, err) => !(err instanceof ApiError) && n < 2 });
   const [tab, setTab] = useState<"activity" | "members">("activity");
   const name = shared.data?.group.name;
   useEffect(() => {
@@ -56,6 +58,7 @@ export function SharedGroup() {
           ))}
         </ul>
       )}
+      <MonthPicker month={month} onChange={setMonth} />
       <Segmented
         label={t("groups.view")}
         value={tab}
@@ -65,7 +68,7 @@ export function SharedGroup() {
       {tab === "activity" ? (
         <Activity group={g} entries={entries} summary={summary} categories={categories} rules={rules} />
       ) : (
-        <Members group={g} summary={summary} />
+        <Members group={g} summary={summary} month={month} entries={entries.length} />
       )}
     </main>
   );
