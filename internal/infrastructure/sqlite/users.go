@@ -59,7 +59,7 @@ func createUser(ctx context.Context, tx bun.Tx, u domain.User) (domain.User, err
 
 // users selects into model with the groups of each user, and whether they have a second factor.
 func (s *Store) users(model any) *bun.SelectQuery {
-	return s.db.NewSelect().Model(model).ColumnExpr("?TableColumns").
+	return s.db.NewSelect().Model(model).ColumnExpr("?TableColumns, u.home_currency").
 		ColumnExpr("(u.totp_secret != '' OR EXISTS (SELECT 1 FROM passkeys WHERE user_id = u.id)) AS mfa").
 		Relation("Groups", func(q *bun.SelectQuery) *bun.SelectQuery { return q.Order("g.name") })
 }
@@ -95,6 +95,12 @@ func (s *Store) ListUsers(ctx context.Context) ([]domain.User, error) {
 func (s *Store) UpdateProfile(ctx context.Context, u domain.User) error {
 	row := newUserRow(u)
 	return affected(s.db.NewUpdate().Model(&row).Column("name", "language").WherePK().Exec(ctx))
+}
+
+func (s *Store) SetHomeCurrency(ctx context.Context, id, code string) error {
+	res, err := s.db.NewUpdate().Model((*userRow)(nil)).Set("home_currency = ?", code).Where("u.id = ?", id).
+		Where("NOT EXISTS (SELECT 1 FROM entries WHERE owner_id = u.id)").Exec(ctx)
+	return s.unchanged(ctx, res, err, id, func(u domain.User) bool { return u.HomeCurrency != code })
 }
 
 func (s *Store) SetUsername(ctx context.Context, id, name string) error {

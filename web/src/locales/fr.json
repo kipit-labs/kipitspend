@@ -32,6 +32,17 @@
     "offline": "Vous êtes hors ligne. kipitspend s'ouvre dès que la connexion revient.",
     "offlineStale": "Vous êtes hors ligne : ce que vous voyez n'est peut-être plus à jour.",
     "invalid_language": "Choisissez l'anglais ou le français.",
-    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas."
+    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas.",
+    "invalid_entry": "Le champ {{field}} de cette opération est invalide.",
+    "invalid_amount": "Saisissez un montant supérieur à zéro, sans plus de décimales que la devise n'en a.",
+    "unknown_currency": "Cette devise n'est pas prise en charge.",
+    "invalid_rate": "Saisissez un taux supérieur à zéro, avec 6 décimales au plus.",
+    "category_kind_mismatch": "Cette catégorie est pour l'autre type d'opération.",
+    "category_archived": "Cette catégorie est archivée : choisissez-en une autre.",
+    "home_currency_locked": "La devise principale ne peut changer qu'avant votre première opération.",
+    "invalid_category": "Une catégorie a besoin d'un nom (40 caractères au plus), d'une icône et d'une couleur.",
+    "name_taken": "Vous avez déjà une catégorie de ce nom.",
+    "other_is_required": "La catégorie Autre ne peut pas être archivée.",
+    "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez."
   }
 }

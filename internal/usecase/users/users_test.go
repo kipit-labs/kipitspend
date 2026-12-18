@@ -21,6 +21,7 @@ type fakeUsers struct {
 	identities map[string]bool
 	left       []string
 	deleted    []string
+	locked     bool
 	err        error
 }
 
@@ -37,6 +38,20 @@ func (f *fakeUsers) UpdateProfile(_ context.Context, u domain.User) error {
 		return f.err
 	}
 	f.users[u.ID] = u
+	return nil
+}
+
+// SetHomeCurrency refuses once locked, as the store does once there is an entry.
+func (f *fakeUsers) SetHomeCurrency(_ context.Context, id, code string) error {
+	if f.err != nil {
+		return f.err
+	}
+	u := f.users[id]
+	if f.locked && u.HomeCurrency != code {
+		return domain.ErrConflict
+	}
+	u.HomeCurrency = code
+	f.users[id] = u
 	return nil
 }
 
@@ -82,6 +97,33 @@ func TestUpdateMe(t *testing.T) {
 	}
 	users.err = errors.New("db down")
 	if _, err := c.UpdateMe(ctx, u, Profile{Name: &name}); !errors.Is(err, users.err) {
+		t.Errorf("store down: %v", err)
+	}
+}
+
+// The home currency is kipitspend's own, even for an account linked to kipitid; it changes until the first entry.
+func TestUpdateHomeCurrency(t *testing.T) {
+	ana := domain.User{Account: accounts.Account{ID: "ana", Name: "Ana"}, HomeCurrency: "EUR"}
+	users := newFake(ana)
+	users.identities["ana"] = true
+	c := NewService(users, true)
+	bad, usd, eur := "XYZ", "USD", "EUR"
+	if _, err := c.UpdateMe(ctx, ana, Profile{HomeCurrency: &bad}); !errors.Is(err, domain.ErrUnknownCurrency) {
+		t.Errorf("unknown: %v", err)
+	}
+	u, err := c.UpdateMe(ctx, ana, Profile{HomeCurrency: &usd})
+	if err != nil || u.HomeCurrency != "USD" || users.users["ana"].HomeCurrency != "USD" {
+		t.Fatalf("changed = %+v, %v", u, err)
+	}
+	users.locked = true
+	if _, err := c.UpdateMe(ctx, u, Profile{HomeCurrency: &eur}); !errors.Is(err, ErrHomeCurrencyLocked) {
+		t.Errorf("locked: %v", err)
+	}
+	if _, err := c.UpdateMe(ctx, u, Profile{HomeCurrency: &usd}); err != nil {
+		t.Errorf("unchanged while locked: %v", err)
+	}
+	users.err = errors.New("db down")
+	if _, err := c.UpdateMe(ctx, ana, Profile{HomeCurrency: &usd}); !errors.Is(err, users.err) {
 		t.Errorf("store down: %v", err)
 	}
 }

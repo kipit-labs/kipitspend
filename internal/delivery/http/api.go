@@ -16,6 +16,8 @@ import (
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
+	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 )
 
@@ -28,6 +30,9 @@ type Services struct {
 	// Accounts is the accounts module's service; Users kipitspend's own of the accounts.
 	Accounts *accounts.Service[domain.User]
 	Users    *users.Service
+	// Categories and Entries are the money's.
+	Categories *categories.Service
+	Entries    *entries.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -59,6 +64,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 		mux.HandleFunc("POST "+client.PokePath, s.Poke)
 	}
 	a.mountAccounts(mux, s)
+	a.mountMoney(mux, s.Categories, s.Entries)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})
