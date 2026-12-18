@@ -69,9 +69,15 @@ func TestShareLinks(t *testing.T) {
 	if _, err := s.AddEntry(ctx, "ana", "g", EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 500, MemberID: "m-ana"}); err != nil {
 		t.Fatal(err)
 	}
-	v, err := s.Shared(ctx, l.Token)
+	v, err := s.Shared(ctx, l.Token, "")
 	if err != nil || v.Group.Name != "Home" || len(v.Entries) != 1 || v.Summary.In != 500 || !v.ExpiresAt.Equal(l.ExpiresAt) {
 		t.Fatalf("shared %+v, %v", v, err)
+	}
+	if v, err := s.Shared(ctx, l.Token, "2026-12"); err != nil || len(v.Entries) != 0 || v.Summary.In != 0 {
+		t.Fatalf("december, before it: %+v, %v", v, err)
+	}
+	if _, err := s.Shared(ctx, l.Token, "2027-13"); err == nil {
+		t.Fatal("a bad month read")
 	}
 	for _, m := range v.Group.Members {
 		if m.UserID != "" {
@@ -85,7 +91,7 @@ func TestShareLinks(t *testing.T) {
 		t.Fatal("the stored group lost its ids")
 	}
 	for _, bad := range []string{"", "x", strings.Repeat("A", 43), l.Token + "A"} {
-		if _, err := s.Shared(ctx, bad); !errors.Is(err, domain.ErrNotFound) {
+		if _, err := s.Shared(ctx, bad, ""); !errors.Is(err, domain.ErrNotFound) {
 			t.Errorf("token %q: %v", bad, err)
 		}
 	}
@@ -96,7 +102,7 @@ func TestShareLinks(t *testing.T) {
 	if err := s.DeleteLink(ctx, "ana", "g", l.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Shared(ctx, l.Token); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.Shared(ctx, l.Token, ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("revoked: %v", err)
 	}
 	for range MaxLinks - 1 {

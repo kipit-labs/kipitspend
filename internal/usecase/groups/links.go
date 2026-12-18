@@ -69,8 +69,12 @@ func (s *Service) DeleteLink(ctx context.Context, user, group, id string) error 
 	return s.links.DeleteLink(ctx, user, group, id)
 }
 
-// Shared is the group of a live link's token, without anyone's account id; ErrNotFound for any other token.
-func (s *Service) Shared(ctx context.Context, token string) (View, error) {
+// Shared is the group of a live link's token, without anyone's account id, all of it for month "" else the month's
+// (MonthOf); ErrNotFound for any other token.
+func (s *Service) Shared(ctx context.Context, token, month string) (View, error) {
+	if month != "" && !isMonth(month) {
+		return View{}, invalid("month")
+	}
 	sh, err := s.links.Shared(ctx, hash(token), s.clock.Now())
 	if err != nil {
 		return View{}, err
@@ -84,7 +88,11 @@ func (s *Service) Shared(ctx context.Context, token string) (View, error) {
 	for i := range es {
 		es[i].CreatedBy = ""
 	}
-	return View{Group: g, Categories: sh.Categories, Rules: sh.Rules, Entries: es, Summary: Summarize(g.Members, es), ExpiresAt: sh.ExpiresAt}, nil
+	sum := Summarize(g.Members, es)
+	if month != "" {
+		es, sum = MonthOf(g.Members, es, month)
+	}
+	return View{Group: g, Categories: sh.Categories, Rules: sh.Rules, Entries: es, Summary: sum, ExpiresAt: sh.ExpiresAt}, nil
 }
 
 func hash(token string) []byte {

@@ -3,12 +3,14 @@ package groups
 import "github.com/kipit-labs/kipitspend/internal/domain"
 
 // Balance is where a member stands: what they put in (put in, paid for the group, paid to another; less what they
-// got back) against their Part of what was spent. Balance = PutIn − Part: ahead above zero, behind below.
+// got back) against their Part of what was spent. Balance = PutIn − Part: ahead above zero, behind below. In a
+// month's summary, PutIn and Part are the month's, and Balance = Carried (the balance as the month starts) + PutIn − Part.
 type Balance struct {
 	MemberID string `json:"memberId"`
 	PutIn    int64  `json:"putIn"`
 	Part     int64  `json:"part"`
 	Balance  int64  `json:"balance"`
+	Carried  int64  `json:"carried"`
 }
 
 // Payment is money to move between members; From or To "" is the pot.

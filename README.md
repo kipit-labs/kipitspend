@@ -166,13 +166,14 @@ catalogs.
 | GET | `/api/groups/{id}/categories` | session | The group's spending categories. |
 | POST | `/api/groups/{id}/members` | session | Adds a member. |
 | PATCH DELETE | `/api/groups/{id}/members/{member}` | session | `{weight?, name?, userId?}` (a guest's name, or the person a guest is); removes one no entry names (`member_used`). |
-| GET POST | `/api/groups/{id}/entries` | session | The entries and the summary (in, spent, left, balances, even up, closing payments); `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. |
+| GET POST | `/api/groups/{id}/entries` | session | The entries and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. |
 | PUT DELETE | `/api/groups/{id}/entries/{entry}` | session | Replaces; deletes. Each writes the payers' and receivers' own entries, which `/api/entries` won't change (`from_group`). |
+| POST | `/api/groups/{id}/settle` | session | `{month}`: records the month's closing payments, on its last day (today for the current month), and answers the month as `entries?month=` does. |
 | GET POST | `/api/groups/{id}/rules` | session | The group's rules; adds `{name, brackets: [{upTo, bp}], default?}`: what those an expense is for owe, as tax brackets (`upTo` in minor units, 0 for the last, open one; `bp` basis points). |
 | PUT DELETE | `/api/groups/{id}/rules/{rule}` | session | Replaces; deletes (the entries it shared keep their shares). |
 | GET POST | `/api/groups/{id}/links` | session | The group's live share links; `{days}` (1 to 365) makes one and answers its `token`, shown this once. |
 | DELETE | `/api/groups/{id}/links/{link}` | session | Revokes it. |
-| GET | `/api/shared/{token}` | the token | The group of a live link, read-only: members (no account ids), categories, rules, entries, summary; `404` for any other token. |
+| GET | `/api/shared/{token}` | the token | The group of a live link, read-only (`?month=` as for the entries): members (no account ids), categories, rules, entries, summary; `404` for any other token. |
 | GET PUT | `/api/groups/{id}/mine` | session | `{categoryId, rate}`: the category of yours your part goes to (`""` for Shared) and the rate for a group in another currency (`""` for the last one used). |
 
 Passwords: 10 characters minimum, 72 bytes maximum (bcrypt).
