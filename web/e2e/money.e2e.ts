@@ -84,8 +84,11 @@ test("categories: add, reorder, archive", async ({ page, account: _ }) => {
   const heard = page.getByRole("status").filter({ hasText: /Pets/ });
   await page.keyboard.press("Space");
   await expect(heard).toHaveText(/position 11 of 11/);
-  await page.keyboard.press("ArrowUp");
-  await expect(heard).toHaveText("Pets moved to position 10 of 11.");
+  // dnd-kit listens for the arrows a moment after the pick-up: a press before that is lost, so press again.
+  await expect(async () => {
+    await page.keyboard.press("ArrowUp");
+    await expect(heard).toHaveText("Pets moved to position 10 of 11.", { timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(heard).toHaveText("Pets dropped at position 10 of 11.");
   await expect(list.getByRole("listitem").nth(-2)).toHaveText("Pets");
@@ -95,8 +98,10 @@ test("categories: add, reorder, archive", async ({ page, account: _ }) => {
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   for (const step of [0.25, 0.5, 0.75, 1]) await page.mouse.move(from.x + from.width / 2, from.y + (top.y + 4 - from.y) * step);
+  const saved = page.waitForResponse((r) => r.url().endsWith("/categories/order") && r.ok());
   await page.mouse.up();
   await expect(list.getByRole("listitem").first()).toHaveText("Pets");
+  await saved;
   await page.reload();
   await expect(list.getByRole("listitem").first()).toHaveText("Pets");
 
