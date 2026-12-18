@@ -24,18 +24,19 @@ type potRow struct {
 	Starts    string `bun:",nullzero"`
 	Ends      string `bun:",nullzero"`
 	Budget    int64
+	Monthly   bool
 	ClosedAt  *time.Time
 	CreatedAt time.Time
 }
 
 func newPotRow(g domain.Group) potRow {
 	return potRow{ID: g.ID, Name: g.Name, Kind: g.Kind, Currency: g.Currency, Starts: g.Starts, Ends: g.Ends, Budget: g.Budget,
-		ClosedAt: tsp(g.ClosedAt), CreatedAt: stamp(g.CreatedAt)}
+		Monthly: g.Monthly, ClosedAt: tsp(g.ClosedAt), CreatedAt: stamp(g.CreatedAt)}
 }
 
 func (r potRow) domain(members []domain.Member) domain.Group {
 	return domain.Group{ID: r.ID, Name: r.Name, Kind: r.Kind, Currency: r.Currency, Starts: r.Starts, Ends: r.Ends, Budget: r.Budget,
-		ClosedAt: r.ClosedAt, CreatedAt: r.CreatedAt, Members: members}
+		Monthly: r.Monthly, ClosedAt: r.ClosedAt, CreatedAt: r.CreatedAt, Members: members}
 }
 
 type potMemberRow struct {
@@ -166,7 +167,7 @@ func (s *Store) UpdateGroup(ctx context.Context, user string, g domain.Group) er
 		return err
 	}
 	r := newPotRow(g)
-	return affected(s.db.NewUpdate().Model(&r).Column("name", "kind", "starts", "ends", "budget", "closed_at").
+	return affected(s.db.NewUpdate().Model(&r).Column("name", "kind", "starts", "ends", "budget", "monthly", "closed_at").
 		Where("id = ?", g.ID).Exec(ctx))
 }
 

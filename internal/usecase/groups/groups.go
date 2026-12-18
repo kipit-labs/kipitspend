@@ -62,7 +62,8 @@ func NewService(r Repos, cats *categories.Service, clock domain.Clock) *Service 
 	return &Service{repo: r.Groups, entries: r.Entries, users: r.Users, categories: r.Categories, cats: cats, ledger: r.Ledger, links: r.Links, clock: clock}
 }
 
-// Input is a group as typed. Members are the others besides the person creating it, who joins with Weight.
+// Input is a group as typed. Members are the others besides the person creating it, who joins with Weight. Monthly
+// nil is month by month for any group but a trip.
 type Input struct {
 	Name     string           `json:"name"`
 	Kind     domain.GroupKind `json:"kind"`
@@ -72,6 +73,7 @@ type Input struct {
 	Budget   int64            `json:"budget"`
 	Weight   int64            `json:"weight"`
 	Members  []MemberInput    `json:"members"`
+	Monthly  *bool            `json:"monthly"`
 }
 
 // MemberInput is a person of this instance (UserID) or a guest (Name), and their part; a zero Weight is 1.
@@ -126,7 +128,8 @@ func (s *Service) Categories(ctx context.Context, user, id string) ([]domain.Gro
 // Create makes a group of me's with the members of in, me first, and the group's categories in me's language.
 func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.Group, error) {
 	g := domain.Group{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Currency: in.Currency, Starts: in.Starts, Ends: in.Ends,
-		Budget: in.Budget, CreatedAt: s.clock.Now()}
+		Budget: in.Budget, Monthly: in.Kind != domain.Trip, CreatedAt: s.clock.Now()}
+	set(&g.Monthly, in.Monthly)
 	if err := valid(g); err != nil {
 		return domain.Group{}, err
 	}
@@ -156,12 +159,13 @@ func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.
 
 // Change is what Update changes; nil fields stay. The currency stays what it was made with.
 type Change struct {
-	Name   *string           `json:"name"`
-	Kind   *domain.GroupKind `json:"kind"`
-	Starts *string           `json:"starts"`
-	Ends   *string           `json:"ends"`
-	Budget *int64            `json:"budget"`
-	Closed *bool             `json:"closed"`
+	Name    *string           `json:"name"`
+	Kind    *domain.GroupKind `json:"kind"`
+	Starts  *string           `json:"starts"`
+	Ends    *string           `json:"ends"`
+	Budget  *int64            `json:"budget"`
+	Closed  *bool             `json:"closed"`
+	Monthly *bool             `json:"monthly"`
 }
 
 func (s *Service) Update(ctx context.Context, user, id string, c Change) (domain.Group, error) {
@@ -175,6 +179,7 @@ func (s *Service) Update(ctx context.Context, user, id string, c Change) (domain
 	set(&g.Starts, c.Starts)
 	set(&g.Ends, c.Ends)
 	set(&g.Budget, c.Budget)
+	set(&g.Monthly, c.Monthly)
 	if c.Closed != nil {
 		switch {
 		case !*c.Closed:

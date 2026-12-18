@@ -88,3 +88,28 @@ func TestSettle(t *testing.T) {
 		}
 	}
 }
+
+// A trip isn't read month by month unless asked; other groups are unless asked not to; it changes any time.
+func TestMonthly(t *testing.T) {
+	s, f := newService()
+	no := false
+	for _, c := range []struct {
+		in   Input
+		want bool
+	}{
+		{Input{Name: "Lisbon", Kind: domain.Trip, Currency: "EUR"}, false},
+		{Input{Name: "Family", Kind: domain.OtherGroup, Currency: "EUR"}, true},
+		{Input{Name: "Flat", Kind: domain.Flat, Currency: "EUR", Monthly: &no}, false},
+	} {
+		g, err := s.Create(ctx, ana, c.in)
+		if err != nil || g.Monthly != c.want {
+			t.Errorf("%s: monthly %v, %v", c.in.Name, g.Monthly, err)
+		}
+	}
+	yes := true
+	f.g.ID = "g" // the fake keeps the group as given, without its id
+	g, err := s.Update(ctx, "ana", "g", Change{Monthly: &yes})
+	if err != nil || !g.Monthly {
+		t.Fatalf("turned on: %+v, %v", g, err)
+	}
+}

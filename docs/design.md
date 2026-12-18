@@ -168,7 +168,8 @@ splits and no plan lines.
   entries, what came in and was spent, each member's put in and part that month, what they carried over from before
   it, and their balance, even up and closing payments as it ends; later entries don't count. "Settle {month}" records
   its closing payments on its last day (today for the current month): the month is settled when none are left, a
-  state worked out, not stored. A share link reads month by month too.
+  state worked out, not stored. A share link reads month by month too. A group setting turns it on or off (on for
+  any group but a trip by default): off, the group reads from its start as one list, as before.
 - Visibility: members only, admins included, and the share links they make; a guest has no login in phase 2. A person who leaves, or deletes their
   account, becomes a guest by name in the group's history.
 
