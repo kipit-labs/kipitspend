@@ -131,7 +131,7 @@ web/                       React app (src/features/<area>, src/lib); web/embed.g
 JSON over HTTP with a session cookie (`kipitspend_session`, `__Host-kipitspend_session` over HTTPS). Mutations from
 another origin are refused. Amounts are integers in minor units with their currency (`{"amount": 1230, "currency":
 "EUR"}`), rates decimal strings, dates `YYYY-MM-DD`. Everything below `/api/overview` is the signed-in person's own:
-another person's entry, category, budget, template, mapping or payment method answers `404 not_found`, admins
+another person's entry, category, budget, template, mapping, payment method or a group they aren't in answers `404 not_found`, admins
 included. Errors answer `{"error": "...", "code": "...", "params": {...}}`; the app shows `errors.<code>` from its
 catalogs.
 
@@ -159,6 +159,16 @@ catalogs.
 | GET | `/api/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
 | GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
 | PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
+| GET | `/api/people` | session | Who can be made a member of a group: `{id, name}`. |
+| GET POST | `/api/groups` | session | Your groups with their totals and where you stand; `{name, kind, currency, starts?, ends?, budget, weight, members}` makes one, you first. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId}` or a guest's `{name}`, with a `weight` (1–100). |
+| GET PATCH DELETE | `/api/groups/{id}` | session | A group of yours; `{name?, kind?, starts?, ends?, budget?, closed?}`; deletes it for everyone. |
+| POST | `/api/groups/{id}/leave` | session | Leaves it; your entries for it stay, unlinked. A group nobody is left in goes. |
+| GET | `/api/groups/{id}/categories` | session | The group's spending categories. |
+| POST | `/api/groups/{id}/members` | session | Adds a member. |
+| PATCH DELETE | `/api/groups/{id}/members/{member}` | session | `{weight?, name?, userId?}` (a guest's name, or the person a guest is); removes one no entry names (`member_used`). |
+| GET POST | `/api/groups/{id}/entries` | session | The entries and the summary (in, spent, left, balances, even up, closing payments); `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty), `transfer`. |
+| PUT DELETE | `/api/groups/{id}/entries/{entry}` | session | Replaces; deletes. Each writes the payers' and receivers' own entries, which `/api/entries` won't change (`from_group`). |
+| GET PUT | `/api/groups/{id}/mine` | session | `{categoryId, rate}`: the category of yours your part goes to (`""` for Shared) and the rate for a group in another currency (`""` for the last one used). |
 
 Passwords: 10 characters minimum, 72 bytes maximum (bcrypt).
 

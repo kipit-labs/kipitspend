@@ -382,7 +382,21 @@
     "closingHint": "The payments that end the group with nothing left",
     "nothingToClose": "Nothing to pay.",
     "pays": "{{from}} pays {{to}} {{amount}}",
-    "potPays": "The pot gives {{to}} {{amount}}"
+    "potPays": "The pot gives {{to}} {{amount}}",
+    "settings": "Group settings",
+    "closeIt": "Closed: nothing more is added",
+    "yours": "Yours",
+    "myCategory": "Your category for it",
+    "sharedCategory": "Shared",
+    "myRate": "Your rate, 1 {{from}} in {{to}}",
+    "myRateHint": "Empty: the last rate you used.",
+    "leave": "Leave",
+    "leaveTitle": "Leave {{name}}?",
+    "leaveHint": "Your own entries for it stay, no longer linked. If nobody is left, the group goes.",
+    "delete": "Delete",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "For everyone, with all its money and the entries it wrote.",
+    "cancel": "Cancel"
   },
   "groupEntry": {
     "add": "Add to {{group}}",

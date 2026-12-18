@@ -60,3 +60,45 @@ test("groups: a trip's pot, evened up and closed", async ({ page, account: _, ph
   await page.getByRole("link", { name: "Groups" }).first().click();
   await expect(page.getByRole("list", { name: "Groups" }).getByText("Lisbon")).toBeVisible();
 });
+
+// What a person pays for a group shows in their own activity and leads to the group; there they change parts and
+// members, rename it, then leave it.
+test("groups: settings, and own entries lead to the group", async ({ page, account: _ }) => {
+  const res = await page.request.post("/api/groups", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Ben", weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const g: { id: string; members: { id: string; name: string }[] } = await res.json();
+  const ana = g.members.find((m) => m.name === "Ana")!.id;
+  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
+  const spent = await page.request.post(`/api/groups/${g.id}/entries`, {
+    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: cat.id, note: "Rent" },
+  });
+  expect(spent.ok(), "entry").toBeTruthy();
+
+  await navTo(page, "Activity");
+  await page.getByRole("button", { name: /Flat · Rent/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "Flat", level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Group settings" }).click();
+  const dialog = page.getByRole("dialog");
+  const part = dialog.getByLabel("Part of Ben");
+  await part.fill("3");
+  const saved = page.waitForResponse((r) => r.url().includes("/members/") && r.request().method() === "PATCH");
+  await part.blur();
+  expect((await saved).ok()).toBeTruthy();
+  await dialog.getByLabel("A guest's name").fill("Cleo");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remove Cleo" }).click();
+  await expect(dialog.getByText("Cleo")).toBeHidden();
+  await dialog.getByLabel("Name", { exact: true }).fill("Our flat");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Our flat", level: 1 })).toBeVisible();
+  await page.getByRole("radio", { name: "Members" }).click();
+  await expect(page.getByText("Ben · 75%")).toBeVisible();
+
+  await page.getByRole("button", { name: "Group settings" }).click();
+  await dialog.getByRole("button", { name: "Leave" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByText("No group yet")).toBeVisible();
+});

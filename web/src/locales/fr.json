@@ -398,7 +398,21 @@
     "closingHint": "Les paiements qui terminent le groupe sans rien laisser",
     "nothingToClose": "Rien à payer.",
     "pays": "{{from}} paie {{amount}} à {{to}}",
-    "potPays": "La cagnotte rend {{amount}} à {{to}}"
+    "potPays": "La cagnotte rend {{amount}} à {{to}}",
+    "settings": "Réglages du groupe",
+    "closeIt": "Clos : plus rien ne s'ajoute",
+    "yours": "Les vôtres",
+    "myCategory": "Votre catégorie pour lui",
+    "sharedCategory": "Commun",
+    "myRate": "Votre taux, 1 {{from}} en {{to}}",
+    "myRateHint": "Vide : le dernier taux utilisé.",
+    "leave": "Quitter",
+    "leaveTitle": "Quitter {{name}} ?",
+    "leaveHint": "Vos propres écritures restent, sans lien. S'il ne reste personne, le groupe disparaît.",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer {{name}} ?",
+    "deleteHint": "Pour tout le monde, avec tout son argent et les écritures qu'il a créées.",
+    "cancel": "Annuler"
   },
   "groupEntry": {
     "add": "Ajouter à {{group}}",
