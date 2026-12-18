@@ -58,12 +58,13 @@ function Fields({ category, kind, close }: { category?: Category; kind: Kind; cl
   const edit = { name: v.name, icon: v.icon, colour: v.colour };
   return (
     <form
-      className="space-y-4 px-4"
+      className="flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(edit);
       }}
     >
+      <div className="space-y-4 px-4 pb-4">
       <FloatingInput
         label={t("categories.name")}
         required
@@ -110,7 +111,8 @@ function Fields({ category, kind, close }: { category?: Category; kind: Kind; cl
           ))}
         </div>
       </fieldset>
-      <ResponsiveSheetFooter className="px-0">
+      </div>
+      <ResponsiveSheetFooter>
         {category && !category.other && (
           <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate({ ...edit, archived: !v.archived })}>
             {t(v.archived ? "categories.unarchive" : "categories.archive")}
