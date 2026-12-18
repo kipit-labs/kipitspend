@@ -13,7 +13,8 @@
     "categories": "Catégories",
     "import": "Import et export",
     "settings": "Réglages",
-    "admin": "Membres et invitations"
+    "admin": "Membres et invitations",
+    "groups": "Groupes"
   },
   "install": {
     "title": "Installer kipitspend",
@@ -329,5 +330,101 @@
     "moved": "{{name}} déplacée en position {{position}} sur {{total}}.",
     "dropped": "{{name}} posée en position {{position}} sur {{total}}.",
     "cancelled": "Déplacement de {{name}} annulé."
+  },
+  "groups": {
+    "hint": "Des cagnottes communes : un couple, une colocation, des amis en voyage.",
+    "new": "Nouveau groupe",
+    "newHint": "Une cagnotte où ses membres mettent de l'argent et dépensent.",
+    "none": "Aucun groupe",
+    "noneHint": "Créez-en un pour un couple, une colocation ou un voyage : chacun note ce qu'il met et ce qu'il dépense.",
+    "closed": "Clos",
+    "isClosed": "Clos",
+    "kinds": {
+      "couple": "Couple",
+      "flat": "Coloc",
+      "trip": "Voyage",
+      "other": "Autre"
+    },
+    "spentOf": "{{spent}} dépensés sur {{budget}}",
+    "leftInPot": "{{amount}} restent dans la cagnotte",
+    "standing": {
+      "you": {
+        "ahead": "Vous avez {{amount}} d'avance",
+        "behind": "Il vous manque {{amount}}",
+        "even": "Vous êtes à jour"
+      },
+      "their": {
+        "ahead": "{{name}} : {{amount}} d'avance",
+        "behind": "{{name}} : il manque {{amount}}",
+        "even": "{{name}} : à jour"
+      }
+    },
+    "partOf": "Part de {{name}}",
+    "kind": "Type",
+    "name": "Nom",
+    "currency": "Devise",
+    "budget": "Budget (facultatif)",
+    "dated": "Dates",
+    "starts": "Du",
+    "ends": "Au",
+    "members": "Membres et leurs parts",
+    "you": "Vous",
+    "guest": "invité",
+    "removeMember": "Retirer {{name}}",
+    "addPerson": "Ajouter une personne",
+    "guestName": "Le nom d'un invité",
+    "addGuest": "Ajouter",
+    "ownHint": "Ce que vous mettez compte dans vos dépenses, dans votre catégorie Commun.",
+    "create": "Créer",
+    "view": "Vue",
+    "tabs": {
+      "activity": "Activité",
+      "members": "Membres"
+    },
+    "left": "Reste dans la cagnotte",
+    "in": "Mis",
+    "spent": "Dépensé",
+    "ofBudget": "sur {{budget}}",
+    "noEntries": "Rien pour l'instant",
+    "noEntriesHint": "Notez ce que vous mettez, ce que vous dépensez, et qui a payé.",
+    "whoPutIn": "Qui a mis combien",
+    "putInOfPart": "A mis {{putIn}}, part {{part}}",
+    "evenUp": "Équilibrer",
+    "evenUpHint": "Pour que chacun soit à sa part",
+    "allEven": "Chacun est à sa part.",
+    "putsIn": "{{name}} met {{amount}}",
+    "record": "Noter",
+    "closing": "Clôture",
+    "closingHint": "Les paiements qui terminent le groupe sans rien laisser",
+    "nothingToClose": "Rien à payer.",
+    "pays": "{{from}} paie {{amount}} à {{to}}",
+    "potPays": "La cagnotte rend {{amount}} à {{to}}"
+  },
+  "groupEntry": {
+    "add": "Ajouter à {{group}}",
+    "edit": "Modifier dans {{group}}",
+    "addShort": "Ajouter",
+    "description": "De l'argent dépensé pour le groupe ou mis dedans.",
+    "kind": "Type",
+    "kinds": {
+      "spent": "Dépense",
+      "put_in": "Mis",
+      "transfer": "Remboursement"
+    },
+    "amount": "Montant ({{currency}})",
+    "category": "Catégorie",
+    "who": {
+      "spent": "Payé",
+      "put_in": "Qui",
+      "transfer": "De"
+    },
+    "pot": "Par la cagnotte",
+    "to": "À",
+    "for": "Pour",
+    "forMember": "Pour {{name}}",
+    "forNobody": "Elle doit être pour quelqu'un.",
+    "ownHint": "Cela compte comme {{amount}} que vous mettez, et dans vos dépenses.",
+    "paidBy": "{{name}} a payé",
+    "fromPot": "par la cagnotte"
   }
 }

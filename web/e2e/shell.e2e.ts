@@ -1,19 +1,19 @@
 import { expect, home, mainNav, navTo, test } from "./fixtures";
 
-// From 768px a sidebar (icons only until 1024px); on phones a tab bar with Overview, Activity and Budgets, the other
+// From 768px a sidebar (icons only until 1024px); on phones a tab bar with Overview, Activity, Budgets and Groups, the other
 // pages under More. Each page names the tab and takes the focus to its heading.
 test("the shell leads to every page in both layouts", async ({ page, account: _, phone }) => {
   await expect(home(page)).toBeVisible();
   await expect(page).toHaveTitle("Overview · kipitspend");
   const tabs = mainNav(page).getByRole("link");
   if (phone) {
-    await expect(tabs).toHaveText(["Overview", "Activity", "Budgets"]);
+    await expect(tabs).toHaveText(["Overview", "Activity", "Budgets", "Groups"]);
     await expect(mainNav(page).getByRole("button", { name: "More" })).toBeVisible();
   } else {
-    await expect(tabs).toHaveText(["Overview", "Activity", "Budgets", "Recurring", "Categories", "Import and export", "Settings"]);
+    await expect(tabs).toHaveText(["Overview", "Activity", "Budgets", "Groups", "Recurring", "Categories", "Import and export", "Settings"]);
   }
 
-  for (const name of ["Activity", "Budgets", "Recurring", "Categories", "Import and export"]) {
+  for (const name of ["Activity", "Budgets", "Groups", "Recurring", "Categories", "Import and export"]) {
     await navTo(page, name);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeFocused();
     await expect(page).toHaveTitle(`${name} · kipitspend`);
@@ -27,7 +27,7 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
 
 // Nothing pushes a page wider than the screen: no sideways scrolling.
 test("pages fit the screen", async ({ page, account: _ }) => {
-  for (const path of ["/", "/activity", "/budgets", "/recurring", "/categories", "/import", "/settings"]) {
+  for (const path of ["/", "/activity", "/budgets", "/groups", "/recurring", "/categories", "/import", "/settings"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

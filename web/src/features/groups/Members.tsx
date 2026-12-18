@@ -1,0 +1,110 @@
+import { useTranslation } from "react-i18next";
+import { Button } from "@kipit-labs/kipitidy/button";
+
+import type { Group, GroupEntryInput, Payment, Summary } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { cls } from "@/lib/cls";
+import { today } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
+
+import { Standing } from "./Groups";
+
+/** Who put in how much against their part, the put-ins that even everyone up, and the payments that close the group. */
+export function Members({ group: g, summary: s, onRecord }: { group: Group; summary: Summary; onRecord: (e: Partial<GroupEntryInput>) => void }) {
+  const { t, i18n } = useTranslation();
+  const me = useMe();
+  const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
+  const total = g.members.reduce((n, m) => n + m.weight, 0);
+  const top = Math.max(1, ...s.balances.map((b) => Math.abs(b.balance)));
+  // Sentences name everyone, "you" included: "You puts in" wouldn't read.
+  const name = (id: string) => g.members.find((m) => m.id === id)?.name ?? "";
+  const isMe = (id: string) => g.members.find((m) => m.id === id)?.userId === me.id;
+  const pays = (p: Payment) =>
+    !p.from
+      ? t("groups.potPays", { to: name(p.to), amount: fmt(p.amount) })
+      : !p.to
+        ? t("groups.putsIn", { name: name(p.from), amount: fmt(p.amount) })
+        : t("groups.pays", { from: name(p.from), to: name(p.to), amount: fmt(p.amount) });
+  const record = (p: Payment): Partial<GroupEntryInput> =>
+    p.to ? { kind: "transfer", amount: p.amount, memberId: p.from || undefined, toMemberId: p.to, date: today() } : { kind: "put_in", amount: p.amount, memberId: p.from, date: today() };
+  return (
+    <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+      <section aria-labelledby="who-put-in" className="space-y-3 rounded-xl border bg-card p-4">
+        <h2 id="who-put-in" className="font-heading font-semibold">
+          {t("groups.whoPutIn")}
+        </h2>
+        <ul aria-labelledby="who-put-in" className="divide-y">
+          {g.members.map((m, i) => {
+            const b = s.balances[i];
+            return (
+              <li key={m.id} className="flex items-center gap-3 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    {name(m.id)} <span className="text-sm text-muted-foreground">· {Math.round((m.weight / total) * 100)}%</span>
+                    {!m.userId && <span className="ml-2 text-xs text-muted-foreground">{t("groups.guest")}</span>}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">{t("groups.putInOfPart", { putIn: fmt(b.putIn), part: fmt(b.part) })}</span>
+                </span>
+                <span aria-hidden className="relative hidden h-1.5 w-24 rounded-full bg-muted sm:block">
+                  <i
+                    className={cls("absolute h-full rounded-full", b.balance >= 0 ? "left-1/2 bg-primary" : "right-1/2 bg-destructive")}
+                    style={{ width: `${(Math.abs(b.balance) / top) * 50}%` }}
+                  />
+                </span>
+                <Standing balance={b.balance} currency={g.currency} name={isMe(m.id) ? undefined : name(m.id)} />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="space-y-6">
+        <section aria-labelledby="even-up" className="space-y-3 rounded-xl border bg-card p-4">
+          <div>
+            <h2 id="even-up" className="font-heading font-semibold">
+              {t("groups.evenUp")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("groups.evenUpHint")}</p>
+          </div>
+          {s.evenUp.length === 0 ? (
+            <p className="text-sm">{t("groups.allEven")}</p>
+          ) : (
+            <ul aria-labelledby="even-up" className="divide-y">
+              {s.evenUp.map((p) => (
+                <li key={p.from} className="flex items-center gap-2 py-2">
+                  <span className="flex-1 text-sm">{t("groups.putsIn", { name: name(p.from), amount: fmt(p.amount) })}</span>
+                  <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
+                    {t("groups.record")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="closing" className="space-y-3 rounded-xl border bg-card p-4">
+          <div>
+            <h2 id="closing" className="font-heading font-semibold">
+              {t("groups.closing")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("groups.closingHint")}</p>
+          </div>
+          {s.close.length === 0 ? (
+            <p className="text-sm">{t("groups.nothingToClose")}</p>
+          ) : (
+            <ul aria-labelledby="closing" className="divide-y">
+              {s.close.map((p) => (
+                <li key={`${p.from}-${p.to}`} className="flex items-center gap-2 py-2">
+                  <span className="flex-1 text-sm">{pays(p)}</span>
+                  <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
+                    {t("groups.record")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

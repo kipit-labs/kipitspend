@@ -1,0 +1,246 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createElement, useState } from "react";
+import { enGB, fr } from "react-day-picker/locale";
+import { useTranslation } from "react-i18next";
+import { Button } from "@kipit-labs/kipitidy/button";
+import { DateField } from "@kipit-labs/kipitidy/date-field";
+import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
+import {
+  ResponsiveSheet,
+  ResponsiveSheetContent,
+  ResponsiveSheetDescription,
+  ResponsiveSheetFooter,
+  ResponsiveSheetHeader,
+  ResponsiveSheetTitle,
+} from "@kipit-labs/kipitidy/responsive-sheet";
+import { Switch } from "@kipit-labs/kipitidy/switch";
+
+import { Segmented } from "@/features/entries/parts";
+import { api, type Group, type GroupEntry, type GroupEntryInput, type GroupEntryKind } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { cls } from "@/lib/cls";
+import { today } from "@/lib/dates";
+import { categoryIcon } from "@/lib/icons";
+import { digits, formatInput, formatMoney, parseAmount, split } from "@/lib/money";
+
+import { refreshGroup, useGroupCategories } from "./queries";
+
+type Props = {
+  group: Group;
+  /** The entry edited, or what a new one starts from (e.g. a payment to record). */
+  entry?: GroupEntry;
+  start?: Partial<GroupEntryInput>;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+};
+
+/** Adds an entry to a group, or edits one: spent (from the pot or paid by a member, for some or all), put in, or a
+ * payment from one member to another. */
+export function GroupEntrySheet({ group, entry, start, open, onOpenChange }: Props) {
+  const { t } = useTranslation();
+  return (
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
+      <ResponsiveSheetContent>
+        <ResponsiveSheetHeader>
+          <ResponsiveSheetTitle>{t(entry ? "groupEntry.edit" : "groupEntry.add", { group: group.name })}</ResponsiveSheetTitle>
+          <ResponsiveSheetDescription className="sr-only">{t("groupEntry.description")}</ResponsiveSheetDescription>
+        </ResponsiveSheetHeader>
+        {open && <Fields group={group} entry={entry} start={start} close={() => onOpenChange(false)} />}
+      </ResponsiveSheetContent>
+    </ResponsiveSheet>
+  );
+}
+
+/** "" is the pot. */
+const POT = "";
+
+function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const me = useMe();
+  const mine = g.members.find((m) => m.userId === me.id);
+  const categories = useGroupCategories(g.id).data ?? [];
+  const from = entry ?? start;
+  const places = digits(g.currency);
+  const [kind, setKind] = useState<GroupEntryKind>(from?.kind ?? "spent");
+  const [amount, setAmount] = useState(from?.amount ? formatInput(from.amount, places, i18n.language) : "");
+  const [categoryId, setCategoryId] = useState(from?.categoryId ?? "");
+  const [note, setNote] = useState(from?.note ?? "");
+  const [date, setDate] = useState(from?.date ?? today());
+  const [member, setMember] = useState(from?.memberId ?? (kind === "put_in" ? (mine?.id ?? "") : POT));
+  const [to, setTo] = useState(from?.toMemberId ?? "");
+  const [off, setOff] = useState<string[]>(() =>
+    entry?.shares ? g.members.filter((m) => !entry.shares!.some((s) => s.memberId === m.id)).map((m) => m.id) : [],
+  );
+  const [tried, setTried] = useState(false);
+  const value = parseAmount(amount, places);
+  const category = categories.some((c) => c.id === categoryId) ? categoryId : (categories[0]?.id ?? "");
+  const on = g.members.filter((m) => !off.includes(m.id));
+  const shares = value ? split(value, on.map((m) => m.weight)) : [];
+  const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
+  const payer = g.members.find((m) => m.id === member);
+
+  const input = (): GroupEntryInput => ({
+    kind,
+    date,
+    amount: value!,
+    note,
+    categoryId: kind === "spent" ? category : undefined,
+    memberId: member || undefined,
+    toMemberId: kind === "transfer" ? to : undefined,
+    for: kind === "spent" && off.length ? on.map((m) => m.id) : undefined,
+  });
+  const save = useMutation({
+    mutationFn: (e: GroupEntryInput) => (entry ? api.putGroupEntry(g.id, entry.id, e) : api.addGroupEntry(g.id, e)),
+    onSuccess: () => {
+      refreshGroup(qc);
+      close();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deleteGroupEntry(g.id, entry!.id),
+    onSuccess: () => {
+      refreshGroup(qc);
+      close();
+    },
+  });
+  const valid = value && date && (kind !== "spent" || (category && on.length)) && (kind !== "put_in" || member) && (kind !== "transfer" || (to && to !== member));
+
+  const chip = (id: string, label: string, current: string, set: (id: string) => void) => (
+    <button
+      key={id || "pot"}
+      type="button"
+      role="radio"
+      aria-checked={current === id}
+      onClick={() => set(id)}
+      className={cls(
+        "rounded-full border px-3 py-1.5 text-sm transition-colors",
+        current === id ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted",
+      )}
+    >
+      {label}
+    </button>
+  );
+  const nameOf = (id: string) => (id === mine?.id ? t("groups.you") : (g.members.find((m) => m.id === id)?.name ?? ""));
+
+  return (
+    <form
+      className="flex flex-col"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (valid) save.mutate(input());
+      }}
+    >
+      <div className="space-y-4 px-4 pb-4">
+        {kind !== "transfer" && (
+          <Segmented
+            label={t("groupEntry.kind")}
+            value={kind}
+            options={(["spent", "put_in"] as const).map((k) => ({ value: k, label: t(`groupEntry.kinds.${k}`) }))}
+            onChange={(k) => {
+              setKind(k);
+              setMember(k === "put_in" ? (mine?.id ?? "") : POT);
+            }}
+            className="w-full grid-cols-2"
+          />
+        )}
+        <FloatingInput
+          label={t("groupEntry.amount", { currency: g.currency })}
+          inputMode="decimal"
+          autoComplete="off"
+          autoFocus
+          required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          aria-invalid={tried && !value}
+          description={tried && !value ? t("errors.invalid_amount") : undefined}
+          inputClassName="text-2xl font-semibold tabular-nums"
+        />
+
+        {kind === "spent" && (
+          <div role="radiogroup" aria-label={t("groupEntry.category")} className="flex flex-wrap gap-2">
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={c.id === category}
+                onClick={() => setCategoryId(c.id)}
+                className={cls(
+                  "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                  c.id === category ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted",
+                )}
+              >
+                {createElement(categoryIcon(c.icon), { className: "size-4", style: { color: c.colour }, "aria-hidden": true })}
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <DateField label={t("entry.date")} value={date} locale={i18n.language === "fr" ? fr : enGB} onChange={setDate} />
+          <FloatingInput label={t("entry.note")} maxLength={200} autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+
+        <div className="space-y-2">
+          <p id="who" className="text-sm text-muted-foreground">
+            {t(`groupEntry.who.${kind}`)}
+          </p>
+          <div role="radiogroup" aria-labelledby="who" className="flex flex-wrap gap-2">
+            {kind !== "put_in" && chip(POT, t("groupEntry.pot"), member, setMember)}
+            {g.members.map((m) => chip(m.id, nameOf(m.id), member, setMember))}
+          </div>
+        </div>
+        {kind === "transfer" && (
+          <div className="space-y-2">
+            <p id="to" className="text-sm text-muted-foreground">
+              {t("groupEntry.to")}
+            </p>
+            <div role="radiogroup" aria-labelledby="to" className="flex flex-wrap gap-2">
+              {g.members.filter((m) => m.id !== member).map((m) => chip(m.id, nameOf(m.id), to, setTo))}
+            </div>
+          </div>
+        )}
+
+        {kind === "spent" && (
+          <fieldset>
+            <legend className="mb-2 text-sm text-muted-foreground">{t("groupEntry.for")}</legend>
+            <ul className="divide-y rounded-lg border">
+              {g.members.map((m) => {
+                const i = on.indexOf(m);
+                return (
+                  <li key={m.id} className="flex items-center gap-3 px-3 py-2">
+                    <span className={cls("flex-1 text-sm", i < 0 && "text-muted-foreground")}>{nameOf(m.id)}</span>
+                    <span className="text-sm tabular-nums">{i >= 0 && shares[i] !== undefined ? fmt(shares[i]) : "—"}</span>
+                    <Switch
+                      aria-label={t("groupEntry.forMember", { name: nameOf(m.id) })}
+                      checked={i >= 0}
+                      onCheckedChange={(c) => setOff(c ? off.filter((x) => x !== m.id) : [...off, m.id])}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            {tried && !on.length && <p className="mt-1 text-sm text-destructive">{t("groupEntry.forNobody")}</p>}
+          </fieldset>
+        )}
+
+        {payer?.userId === me.id && value ? (
+          <p className="text-sm text-muted-foreground">{t("groupEntry.ownHint", { amount: fmt(value) })}</p>
+        ) : null}
+      </div>
+      <ResponsiveSheetFooter>
+        {entry && (
+          <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            {t("entry.delete")}
+          </Button>
+        )}
+        <Button type="submit" disabled={save.isPending}>
+          {t("entry.save")}
+        </Button>
+      </ResponsiveSheetFooter>
+    </form>
+  );
+}

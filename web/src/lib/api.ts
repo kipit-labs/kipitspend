@@ -80,6 +80,9 @@ export type Entry = EntryInput & {
   homeAmount: number;
   /** The template that made it. */
   recurringId?: string;
+  /** The group's entry that wrote it, and its group: read-only, it changes in the group. */
+  groupEntryId?: string;
+  groupId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -117,6 +120,82 @@ export type Overview = {
 /** A row of a file to import, in the home currency. */
 export type ImportRow = { date: string; kind: Kind; amount: number; note: string; categoryId?: string };
 export type Checked = { duplicate: boolean; categoryId: string };
+
+/** Someone of this instance who can be made a member of a group. */
+export type Person = { id: string; name: string };
+
+export type GroupKind = "couple" | "flat" | "trip" | "other";
+
+/** A person of this instance (userId), or a guest; their part is weight among the members'. */
+export type Member = { id: string; userId?: string; name: string; weight: number };
+
+/** A common pot its members put money into and spend from, in currency. */
+export type Group = {
+  id: string;
+  name: string;
+  kind: GroupKind;
+  currency: string;
+  starts?: string;
+  ends?: string;
+  /** 0 for none. */
+  budget: number;
+  closedAt?: string;
+  createdAt: string;
+  members: Member[];
+};
+
+/** A group in the list: what came in, was spent and is left, and where the person stands (above 0: ahead). */
+export type GroupCard = Group & { in: number; spent: number; left: number; balance: number };
+
+export type MemberInput = { userId?: string; name?: string; weight?: number };
+
+/** A new group: the person making it joins with weight; members are the others. */
+export type GroupInput = Pick<Group, "name" | "kind" | "currency" | "starts" | "ends" | "budget"> & {
+  weight: number;
+  members: MemberInput[];
+};
+
+export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "starts" | "ends" | "budget">> & { closed?: boolean };
+
+/** One of a group's own spending categories. */
+export type GroupCategory = Pick<Category, "id" | "name" | "icon" | "colour" | "position">;
+
+export type GroupEntryKind = "put_in" | "spent" | "transfer";
+
+/** A group's entry as typed: memberId is who put in, paid, or paid a transfer ("" for the pot); for, the members a
+ * spent entry is for (all when empty). */
+export type GroupEntryInput = {
+  kind: GroupEntryKind;
+  date: string;
+  amount: number;
+  categoryId?: string;
+  note: string;
+  memberId?: string;
+  toMemberId?: string;
+  for?: string[];
+};
+
+export type Share = { memberId: string; amount: number };
+
+export type GroupEntry = Omit<GroupEntryInput, "for"> & {
+  id: string;
+  /** A spent entry's members' parts. */
+  shares?: Share[];
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Where a member stands: put in against their part of what was spent; balance above 0 is ahead. */
+export type Balance = { memberId: string; putIn: number; part: number; balance: number };
+
+/** Money to move; from or to "" is the pot. */
+export type Payment = { from: string; to: string; amount: number };
+
+export type Summary = { in: number; spent: number; left: number; balances: Balance[]; evenUp: Payment[]; close: Payment[] };
+
+/** The person's own settings for a group: the category ("" for their Shared one) and rate of the entries it writes. */
+export type Mine = { categoryId: string; rate: string };
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
@@ -175,6 +254,24 @@ export const api = {
   createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),
   updateCategory: (id: string, c: CategoryEdit) => request<Category>(`/categories/${id}`, json("PATCH", c)),
   orderCategories: (kind: Kind, ids: string[]) => request<void>("/categories/order", json("PUT", { kind, ids })),
+
+  people: () => request<Person[]>("/people"),
+  groups: () => request<GroupCard[]>("/groups"),
+  group: (id: string) => request<Group>(`/groups/${id}`),
+  createGroup: (g: GroupInput) => request<Group>("/groups", json("POST", g)),
+  updateGroup: (id: string, g: GroupEdit) => request<Group>(`/groups/${id}`, json("PATCH", g)),
+  deleteGroup: (id: string) => request<void>(`/groups/${id}`, { method: "DELETE" }),
+  leaveGroup: (id: string) => request<void>(`/groups/${id}/leave`, { method: "POST" }),
+  groupCategories: (id: string) => request<GroupCategory[]>(`/groups/${id}/categories`),
+  addMember: (id: string, m: MemberInput) => request<Member>(`/groups/${id}/members`, json("POST", m)),
+  updateMember: (id: string, member: string, m: MemberInput) => request<Member>(`/groups/${id}/members/${member}`, json("PATCH", m)),
+  removeMember: (id: string, member: string) => request<void>(`/groups/${id}/members/${member}`, { method: "DELETE" }),
+  groupEntries: (id: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/entries`),
+  addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries`, json("POST", e)),
+  putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries/${entry}`, json("PUT", e)),
+  deleteGroupEntry: (id: string, entry: string) => request<void>(`/groups/${id}/entries/${entry}`, { method: "DELETE" }),
+  mine: (id: string) => request<Mine>(`/groups/${id}/mine`),
+  setMine: (id: string, m: Mine) => request<Mine>(`/groups/${id}/mine`, json("PUT", m)),
 
   methods: () => request<PaymentMethod[]>("/payment-methods"),
   createMethod: (name: string) => request<PaymentMethod>("/payment-methods", json("POST", { name })),

@@ -13,7 +13,8 @@
     "categories": "Categories",
     "import": "Import and export",
     "settings": "Settings",
-    "admin": "Members and invites"
+    "admin": "Members and invites",
+    "groups": "Groups"
   },
   "install": {
     "title": "Install kipitspend",
@@ -313,5 +314,101 @@
     "moved": "{{name}} moved to position {{position}} of {{total}}.",
     "dropped": "{{name}} dropped at position {{position}} of {{total}}.",
     "cancelled": "Moving {{name}} cancelled."
+  },
+  "groups": {
+    "hint": "Common pots: a couple, a flat, friends on a trip.",
+    "new": "New group",
+    "newHint": "A pot its members put money into and spend from.",
+    "none": "No group yet",
+    "noneHint": "Make one for a couple, a flat or a trip: everyone notes what they put in and spend.",
+    "closed": "Closed",
+    "isClosed": "Closed",
+    "kinds": {
+      "couple": "Couple",
+      "flat": "Flat",
+      "trip": "Trip",
+      "other": "Other"
+    },
+    "spentOf": "{{spent}} spent of {{budget}}",
+    "leftInPot": "{{amount}} left in the pot",
+    "standing": {
+      "you": {
+        "ahead": "You are {{amount}} ahead",
+        "behind": "You are {{amount}} behind",
+        "even": "You are even"
+      },
+      "their": {
+        "ahead": "{{name}}: {{amount}} ahead",
+        "behind": "{{name}}: {{amount}} behind",
+        "even": "{{name}}: even"
+      }
+    },
+    "partOf": "Part of {{name}}",
+    "kind": "Kind",
+    "name": "Name",
+    "currency": "Currency",
+    "budget": "Budget (optional)",
+    "dated": "Dates",
+    "starts": "From",
+    "ends": "To",
+    "members": "Members and their parts",
+    "you": "You",
+    "guest": "guest",
+    "removeMember": "Remove {{name}}",
+    "addPerson": "Add a person",
+    "guestName": "A guest's name",
+    "addGuest": "Add",
+    "ownHint": "What you put in counts as your spending, in your Shared category.",
+    "create": "Create",
+    "view": "View",
+    "tabs": {
+      "activity": "Activity",
+      "members": "Members"
+    },
+    "left": "Left in the pot",
+    "in": "Put in",
+    "spent": "Spent",
+    "ofBudget": "of {{budget}}",
+    "noEntries": "Nothing yet",
+    "noEntriesHint": "Note what you put in and what you spend, and who paid.",
+    "whoPutIn": "Who put in how much",
+    "putInOfPart": "Put in {{putIn}}, part {{part}}",
+    "evenUp": "Even up",
+    "evenUpHint": "To bring everyone to their part",
+    "allEven": "Everyone is at their part.",
+    "putsIn": "{{name}} puts in {{amount}}",
+    "record": "Record",
+    "closing": "Closing",
+    "closingHint": "The payments that end the group with nothing left",
+    "nothingToClose": "Nothing to pay.",
+    "pays": "{{from}} pays {{to}} {{amount}}",
+    "potPays": "The pot gives {{to}} {{amount}}"
+  },
+  "groupEntry": {
+    "add": "Add to {{group}}",
+    "edit": "Edit in {{group}}",
+    "addShort": "Add",
+    "description": "Money spent for the group or put in it.",
+    "kind": "Kind",
+    "kinds": {
+      "spent": "Spent",
+      "put_in": "Put in",
+      "transfer": "Paid back"
+    },
+    "amount": "Amount ({{currency}})",
+    "category": "Category",
+    "who": {
+      "spent": "Paid",
+      "put_in": "Who",
+      "transfer": "From"
+    },
+    "pot": "From the pot",
+    "to": "To",
+    "for": "For",
+    "forMember": "For {{name}}",
+    "forNobody": "It needs to be for someone.",
+    "ownHint": "It counts as {{amount}} you put in, and as your spending.",
+    "paidBy": "{{name}} paid",
+    "fromPot": "from the pot"
   }
 }
