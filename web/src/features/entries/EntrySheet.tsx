@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createElement, useState } from "react";
+import { enGB, fr } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
+import { DateField } from "@kipit-labs/kipitidy/date-field";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import {
@@ -20,7 +22,7 @@ import { useMe } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { categoryIcon } from "@/lib/icons";
-import { convert, CURRENCIES, digits, formatMoney, formatPlain, parseAmount } from "@/lib/money";
+import { convert, CURRENCIES, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
 
 import { Segmented } from "./parts";
@@ -84,7 +86,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
     const blank = { repeat: !!repeat, every: "1", unit: "month" as Unit };
     const from = entry ?? (template && { ...template, date: template.nextDate });
     return from
-      ? { ...blank, ...from, amount: formatPlain(from.amount, digits(from.currency)), rate: from.rate ?? null, repeat: !!template,
+      ? { ...blank, ...from, amount: formatInput(from.amount, digits(from.currency), i18n.language), rate: from.rate ?? null, repeat: !!template,
           every: String(template?.every ?? 1), methodId: from.methodId ?? "" }
       : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", methodId: "", date: today(), note: "" };
   });
@@ -252,12 +254,11 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <FloatingInput
+        <DateField
           label={t(v.repeat ? (template ? "recurring.next" : "recurring.from") : "entry.date")}
-          type="date"
-          required
           value={v.date}
-          onChange={(e) => setV({ ...v, date: e.target.value })}
+          locale={i18n.language === "fr" ? fr : enGB}
+          onChange={(date) => setV({ ...v, date })}
         />
         <FloatingInput
           label={t("entry.note")}

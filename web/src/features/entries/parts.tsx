@@ -10,7 +10,7 @@ import { categoryIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
 /** An entry's amount as the person typed it, signed by its kind; income in the app's colour. */
-export function Amount({ entry, className }: { entry: Entry; className?: string }) {
+export function Amount({ entry, className }: { entry: Pick<Entry, "kind" | "amount" | "currency">; className?: string }) {
   const { i18n } = useTranslation();
   const sign = entry.kind === "income" ? "+" : "−";
   return (

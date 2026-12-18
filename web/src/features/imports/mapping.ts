@@ -92,7 +92,8 @@ export function readRows(
     }
     if (amount === null) return { row: n + 1, field: "amount" };
     const note = m.columns.flatMap((role, i) => (role === "note" ? [(r[i] ?? "").trim()] : [])).join(" ");
-    out.push({ date, kind, amount: Math.abs(amount), note: note.trim() });
+    // kipitspend's export quotes a note a spreadsheet would run as a formula ('=…): read it back as written.
+    out.push({ date, kind, amount: Math.abs(amount), note: note.trim().replace(/^'(?=[=+\-@])/, "") });
   }
   return { rows: out };
 }

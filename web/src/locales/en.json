@@ -84,7 +84,9 @@
     "latest": "Latest entries",
     "budgetLeft": "Budget left",
     "daysLeft_one": "Of {{limit}}, last day",
-    "daysLeft_other": "Of {{limit}}, {{count}} days left"
+    "daysLeft_other": "Of {{limit}}, {{count}} days left",
+    "comingUp": "Coming up",
+    "allRecurring": "All recurring"
   },
   "categories": {
     "new": "New category",

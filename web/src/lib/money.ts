@@ -40,6 +40,12 @@ export function formatPlain(amount: number, places: number): string {
   return `${s.slice(0, -places)}.${s.slice(-places)}`;
 }
 
+/** formatPlain with the language's decimal mark, for an amount field: "12,30" in French. parseAmount reads both. */
+export function formatInput(amount: number, places: number, language: string): string {
+  const mark = new Intl.NumberFormat(language).formatToParts(0.5).find((p) => p.type === "decimal")?.value ?? ".";
+  return formatPlain(amount, places).replace(".", mark);
+}
+
 /** The amount in the language's currency format, "12,30 €": Intl gets the decimal as a string, never a float. */
 export function formatMoney(amount: number, currency: string, language: string, options: Intl.NumberFormatOptions = {}): string {
   const plain = formatPlain(amount, digits(currency));

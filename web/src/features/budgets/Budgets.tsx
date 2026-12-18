@@ -18,7 +18,7 @@ import { useCategories } from "@/features/entries/queries";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { daysLeft, formatMonth, thisMonth } from "@/lib/dates";
-import { digits, formatMoney, formatPlain, parseAmount } from "@/lib/money";
+import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 
 import { Meter } from "./Meter";
 
@@ -120,10 +120,10 @@ function LimitSheet({ editing, onClose }: { editing?: Editing; onClose: () => vo
 }
 
 function LimitFields({ editing, close }: { editing: Editing; close: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const home = useMe().homeCurrency;
-  const [text, setText] = useState(editing.limit ? formatPlain(editing.limit, digits(home)) : "");
+  const [text, setText] = useState(editing.limit ? formatInput(editing.limit, digits(home), i18n.language) : "");
   const [tried, setTried] = useState(false);
   const amount = parseAmount(text, digits(home));
   const save = useMutation({
