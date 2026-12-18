@@ -1,0 +1,243 @@
+package recurring
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+)
+
+var ctx = context.Background()
+
+type clock struct{ t time.Time }
+
+func (c *clock) Now() time.Time { return c.t }
+
+// fake is the store in memory: one owner's categories, templates and the entries they made.
+type fake struct {
+	domain.CategoryRepository
+	domain.EntryRepository
+	domain.BudgetRepository
+	ts      map[string]domain.Recurring
+	made    []domain.Entry
+	home    string
+	zone    string
+	stolen  bool // the next MakeRecurring finds the template moved by another run
+	failPut error
+}
+
+func (f *fake) GetCategory(_ context.Context, _, id string) (domain.Category, error) {
+	switch id {
+	case "rent":
+		return domain.Category{ID: id, Kind: domain.Expense}, nil
+	case "old":
+		return domain.Category{ID: id, Kind: domain.Expense, Archived: true}, nil
+	}
+	return domain.Category{}, domain.ErrNotFound
+}
+
+func (f *fake) ListRecurring(context.Context, string) ([]domain.Recurring, error) {
+	var out []domain.Recurring
+	for _, r := range f.ts {
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func (f *fake) GetRecurring(_ context.Context, _, id string) (domain.Recurring, error) {
+	if r, ok := f.ts[id]; ok {
+		return r, nil
+	}
+	return domain.Recurring{}, domain.ErrNotFound
+}
+
+func (f *fake) PutRecurring(_ context.Context, _ string, r domain.Recurring) error {
+	f.ts[r.ID] = r
+	return f.failPut
+}
+
+func (f *fake) DeleteRecurring(_ context.Context, _, id string) error {
+	delete(f.ts, id)
+	return nil
+}
+
+func (f *fake) DueRecurring(_ context.Context, _, date string) ([]domain.Due, error) {
+	var out []domain.Due
+	for _, r := range f.ts {
+		if !r.Paused && r.NextDate <= date {
+			out = append(out, domain.Due{Recurring: r, Owner: "me", HomeCurrency: f.home, TimeZone: f.zone})
+		}
+	}
+	return out, nil
+}
+
+func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, next string) (bool, error) {
+	if f.stolen || f.ts[d.ID].NextDate != d.NextDate {
+		return false, nil
+	}
+	f.made = append(f.made, e)
+	r := f.ts[d.ID]
+	r.NextDate = next
+	f.ts[d.ID] = r
+	return true, nil
+}
+
+func newService(now time.Time) (*Service, *fake, *clock) {
+	f := &fake{ts: map[string]domain.Recurring{}, home: "EUR"}
+	c := &clock{now}
+	return NewService(f, entries.NewService(f, f, f, c), c), f, c
+}
+
+var me = domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"}
+
+func rent(date string, every int, unit domain.Unit) Input {
+	return Input{Input: entries.Input{Kind: domain.Expense, Date: date, Amount: 95000, Currency: "EUR", CategoryID: "rent",
+		Note: "Rent"}, Every: every, Unit: unit}
+}
+
+func TestNext(t *testing.T) {
+	for _, c := range []struct {
+		date   string
+		every  int
+		unit   domain.Unit
+		anchor int
+		want   string
+	}{
+		{"2026-12-30", 3, domain.Day, 30, "2027-01-02"},
+		{"2026-12-28", 2, domain.Week, 28, "2027-01-11"},
+		{"2026-01-31", 1, domain.Month, 31, "2026-02-28"},
+		{"2026-02-28", 1, domain.Month, 31, "2026-03-31"},
+		{"2024-01-31", 1, domain.Month, 31, "2024-02-29"},
+		{"2026-11-30", 3, domain.Month, 30, "2027-02-28"},
+		{"2026-12-15", 12, domain.Month, 15, "2027-12-15"},
+	} {
+		if got := Next(c.date, c.every, c.unit, c.anchor); got != c.want {
+			t.Errorf("Next(%s, %d %s, %d) = %s, want %s", c.date, c.every, c.unit, c.anchor, got, c.want)
+		}
+	}
+}
+
+func TestCreateRefuses(t *testing.T) {
+	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	for name, in := range map[string]Input{
+		"every 0":      rent("2026-12-01", 0, domain.Month),
+		"every 1001":   rent("2026-12-01", 1001, domain.Month),
+		"unit":         rent("2026-12-01", 1, "year"),
+		"no date":      rent("", 1, domain.Month),
+		"archived":     {Input: entries.Input{Kind: domain.Expense, Date: "2026-12-01", Amount: 1, Currency: "EUR", CategoryID: "old"}, Every: 1, Unit: domain.Day},
+		"someone else": {Input: entries.Input{Kind: domain.Expense, Date: "2026-12-01", Amount: 1, Currency: "EUR", CategoryID: "x"}, Every: 1, Unit: domain.Day},
+	} {
+		var ce *domain.Error
+		if _, err := s.Create(ctx, me, in); !errors.As(err, &ce) || !domain.IsKind(err, domain.ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(f.ts) != 0 {
+		t.Fatalf("stored %+v", f.ts)
+	}
+}
+
+// A template makes every date up to the owner's today once, whoever else runs; then the next ones as days pass.
+func TestRun(t *testing.T) {
+	s, f, c := newService(time.Date(2026, 3, 30, 23, 30, 0, 0, time.UTC))
+	r, err := s.Create(ctx, me, rent("2026-01-31", 1, domain.Month))
+	if err != nil || r.AnchorDay != 31 || r.NextDate != "2026-01-31" {
+		t.Fatalf("created %+v, %v", r, err)
+	}
+	// In Paris it is March 31st already.
+	f.zone = "Europe/Paris"
+	made, err := s.Run(ctx, "me")
+	if err != nil || made != 3 {
+		t.Fatalf("made %d, %v", made, err)
+	}
+	var dates []string
+	for _, e := range f.made {
+		dates = append(dates, e.Date)
+		if e.RecurringID != r.ID || e.HomeAmount != 95000 || e.Rate != "" || e.NoteKey != "rent" {
+			t.Errorf("entry %+v", e)
+		}
+	}
+	if !slices.Equal(dates, []string{"2026-01-31", "2026-02-28", "2026-03-31"}) || f.ts[r.ID].NextDate != "2026-04-30" {
+		t.Fatalf("dates %v", dates)
+	}
+	if made, _ := s.Run(ctx, "me"); made != 0 {
+		t.Fatalf("second run made %d", made)
+	}
+	c.t = c.t.AddDate(0, 1, 0)
+	f.stolen = true
+	if made, err := s.Run(ctx, ""); made != 0 || err != nil {
+		t.Fatalf("another run moved it: %d, %v", made, err)
+	}
+}
+
+// A template in another currency converts at its rate into the home currency; one that can't is skipped, told.
+func TestRunConverts(t *testing.T) {
+	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	in := rent("2026-12-18", 1, domain.Week)
+	in.Currency, in.Rate, in.Amount = "USD", "0.9", 1000
+	if _, err := s.Create(ctx, me, in); err != nil {
+		t.Fatal(err)
+	}
+	if made, err := s.Run(ctx, ""); made != 1 || err != nil || f.made[0].HomeAmount != 900 || f.made[0].Rate != "0.9" {
+		t.Fatalf("made %d %+v, %v", made, f.made, err)
+	}
+	f.home = "USD" // changed since: the template now is in it
+	for id, r := range f.ts {
+		r.NextDate = "2026-12-18"
+		f.ts[id] = r
+	}
+	if made, _ := s.Run(ctx, ""); made != 1 || f.made[1].HomeAmount != 1000 || f.made[1].Rate != "" {
+		t.Fatalf("in the home currency now: %+v", f.made[1])
+	}
+	f.home = "GBP"
+	for id, r := range f.ts {
+		r.NextDate, r.Rate = "2026-12-18", ""
+		f.ts[id] = r
+	}
+	if made, err := s.Run(ctx, ""); made != 0 || err == nil {
+		t.Fatalf("no rate: %d, %v", made, err)
+	}
+}
+
+// Paused, a template makes nothing; resumed, it starts after today, without the dates missed.
+func TestPause(t *testing.T) {
+	s, f, c := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	r, _ := s.Create(ctx, me, rent("2026-12-20", 1, domain.Week))
+	if r, _ = s.Pause(ctx, me, r.ID, true); !r.Paused {
+		t.Fatal("not paused")
+	}
+	c.t = time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	if made, _ := s.Run(ctx, ""); made != 0 {
+		t.Fatalf("paused made %d", made)
+	}
+	if r, _ = s.Pause(ctx, me, r.ID, false); r.Paused || r.NextDate != "2027-01-17" {
+		t.Fatalf("resumed %+v", r)
+	}
+	if _, err := s.Pause(ctx, me, "nope", true); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("no such: %v", err)
+	}
+
+	// Replace keeps the template's archived category, sets the next date.
+	r.CategoryID = "old"
+	f.ts[r.ID] = r
+	in := rent("2027-02-01", 1, domain.Month)
+	in.CategoryID = "old"
+	if r, err := s.Replace(ctx, me, r.ID, in); err != nil || r.NextDate != "2027-02-01" || r.AnchorDay != 1 || r.Unit != domain.Month {
+		t.Fatalf("replaced %+v, %v", r, err)
+	}
+	if _, err := s.Replace(ctx, me, "nope", in); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("no such: %v", err)
+	}
+	if err := s.Delete(ctx, "me", r.ID); err != nil || len(f.ts) != 0 {
+		t.Fatalf("deleted: %v", err)
+	}
+	if list, _ := s.List(ctx, "me"); len(list) != 0 {
+		t.Fatalf("listed %v", list)
+	}
+}

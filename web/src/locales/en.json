@@ -182,6 +182,8 @@
     "other_is_required": "The Other category can't be archived.",
     "invalid_order": "The order changed meanwhile: reload and try again.",
     "invalid_limit": "Enter a limit above zero, or none.",
-    "budget_category": "A budget is on one of your spending categories, or on all spending."
+    "budget_category": "A budget is on one of your spending categories, or on all spending.",
+    "invalid_recurring": "Repeat every 1 to 1000 days, weeks or months.",
+    "invalid_time_zone": "This time zone isn't known."
   }
 }

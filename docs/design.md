@@ -229,21 +229,21 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET POST PATCH | `/api/categories[/{id}]` | list (archived included), create, edit (name, icon, colour, archived) |
 | PUT | `/api/categories/order` | `{kind, ids}` |
 | GET PUT | `/api/budgets` | every limit; replace one `{categoryId \| null, monthLimit \| null}` |
-| GET POST PATCH DELETE | `/api/recurring[/{id}]` | templates |
+| GET POST PUT PATCH DELETE | `/api/recurring[/{id}]` | templates: POST and PUT take an entry (its `date` the next one) with `every` and `unit`; PATCH `{paused}` |
 | POST | `/api/recurring/run` | makes the due entries now; `{made}` |
 | GET | `/api/rates/last?from=&to=` | the last rate used for that pair, or `404` |
 | GET PUT | `/api/imports/mappings/{headerKey}` | a remembered mapping |
 | POST | `/api/imports/check` | `{rows}` → each row's duplicate flag and guessed category, without storing |
 | POST | `/api/imports` | `{rows, mapping, headerKey}` → `{imported, skipped}`; one transaction |
 | GET | `/api/export.csv` | every entry |
-| PATCH | `/api/me` | the accounts module's profile, plus `homeCurrency` (time zone and week start later) |
+| PATCH | `/api/me` | the accounts module's profile, plus `homeCurrency` and `timeZone` (the app sends the browser's; week start later) |
 | GET POST PATCH | `/api/payment-methods[/{id}]` | |
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 | GET | `/healthz` | `200` once the database is open |
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
-`other_is_required`, `invalid_order`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
+`other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
 
 ## Rules of the domain
 

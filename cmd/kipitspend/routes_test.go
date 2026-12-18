@@ -79,6 +79,12 @@ var ownRoutes = map[string]access{
 	"PUT /api/categories/order":   member,
 	"GET /api/budgets":            member,
 	"PUT /api/budgets":            member,
+	"GET /api/recurring":          member,
+	"POST /api/recurring":         member,
+	"PUT /api/recurring/{id}":     member,
+	"PATCH /api/recurring/{id}":   member,
+	"DELETE /api/recurring/{id}":  member,
+	"POST /api/recurring/run":     member,
 }
 
 func path(pattern string) string {

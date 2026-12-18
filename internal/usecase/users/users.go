@@ -5,6 +5,7 @@ package users
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/kipit-labs/kipitid/accounts"
@@ -16,6 +17,7 @@ import (
 var (
 	ErrInvalidLanguage    = domain.Coded(domain.ErrInvalid, "invalid_language", "language must be en or fr")
 	ErrProfileAtProvider  = domain.Coded(domain.ErrForbidden, "profile_at_provider", "edit your profile at the sign-in provider")
+	ErrTimeZone           = domain.Coded(domain.ErrInvalid, "invalid_time_zone", "a time zone is an IANA name, such as Europe/Paris")
 	ErrHomeCurrencyLocked = domain.Coded(domain.ErrConflict, "home_currency_locked", "the home currency changes only before the first entry")
 )
 
@@ -36,6 +38,8 @@ type Profile struct {
 	Language *string `json:"language"`
 	// HomeCurrency is kipitspend's own, never the provider's.
 	HomeCurrency *string `json:"homeCurrency"`
+	// TimeZone is the IANA zone the person's today is in; the app sends the browser's.
+	TimeZone *string `json:"timeZone"`
 }
 
 func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (domain.User, error) {
@@ -50,6 +54,15 @@ func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (doma
 			return domain.User{}, err
 		}
 		me.HomeCurrency = *p.HomeCurrency
+	}
+	if p.TimeZone != nil && *p.TimeZone != me.TimeZone {
+		if _, err := time.LoadLocation(*p.TimeZone); err != nil || *p.TimeZone == "" || *p.TimeZone == "Local" {
+			return domain.User{}, ErrTimeZone
+		}
+		if err := s.users.SetTimeZone(ctx, me.ID, *p.TimeZone); err != nil {
+			return domain.User{}, err
+		}
+		me.TimeZone = *p.TimeZone
 	}
 	if p.Name == nil && p.Language == nil {
 		return me, nil

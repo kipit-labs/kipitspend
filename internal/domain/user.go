@@ -18,6 +18,8 @@ type User struct {
 	KipitidBanned     bool       `json:"-"`
 	// HomeCurrency is the ISO 4217 code totals are in.
 	HomeCurrency string `json:"homeCurrency"`
+	// TimeZone is the IANA zone the user's today is in, "" until the app tells it.
+	TimeZone string `json:"timeZone"`
 }
 
 // UserRepository keeps what is kipitspend's own of the accounts; the rest is the accounts module's Repo.
@@ -28,6 +30,7 @@ type UserRepository interface {
 	UpdateProfile(ctx context.Context, u User) error
 	// SetHomeCurrency changes the user's home currency; ErrConflict once they have an entry.
 	SetHomeCurrency(ctx context.Context, id, code string) error
+	SetTimeZone(ctx context.Context, id, zone string) error
 	// ListIdentities are the user's identities at the sign-in provider.
 	ListIdentities(ctx context.Context, userID string) ([]accounts.ExternalIdentity, error)
 	// LeaveUser deletes everything of the user's as deleting the account does, but what kipitid owns: their user

@@ -29,18 +29,20 @@ type Category struct {
 // Entry is an expense or an income: Amount (positive, minor units) in Currency as typed, and HomeAmount, the same in
 // the owner's home currency (Amount × Rate, Rate "" in the home currency).
 type Entry struct {
-	ID         string    `json:"id"`
-	Kind       Kind      `json:"kind"`
-	Date       string    `json:"date"`
-	Amount     int64     `json:"amount"`
-	Currency   string    `json:"currency"`
-	Rate       string    `json:"rate,omitempty"`
-	HomeAmount int64     `json:"homeAmount"`
-	CategoryID string    `json:"categoryId"`
-	Note       string    `json:"note"`
-	NoteKey    string    `json:"-"`
-	CreatedAt  time.Time `json:"createdAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	ID         string `json:"id"`
+	Kind       Kind   `json:"kind"`
+	Date       string `json:"date"`
+	Amount     int64  `json:"amount"`
+	Currency   string `json:"currency"`
+	Rate       string `json:"rate,omitempty"`
+	HomeAmount int64  `json:"homeAmount"`
+	CategoryID string `json:"categoryId"`
+	Note       string `json:"note"`
+	NoteKey    string `json:"-"`
+	// RecurringID is the template that made the entry, "" for none.
+	RecurringID string    `json:"recurringId,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 // EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys; Before is
