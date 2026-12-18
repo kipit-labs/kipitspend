@@ -1,0 +1,37 @@
+{
+  "common": {
+    "retry": "Réessayer"
+  },
+  "nav": {
+    "main": "Principal",
+    "more": "Plus",
+    "skip": "Aller au contenu",
+    "overview": "Aperçu",
+    "activity": "Activité",
+    "budgets": "Budgets",
+    "recurring": "Récurrents",
+    "categories": "Catégories",
+    "import": "Import et export",
+    "settings": "Réglages",
+    "admin": "Membres et invitations"
+  },
+  "install": {
+    "title": "Installer kipitspend",
+    "description": "Ouvrez-le depuis votre écran d'accueil ou votre dock, comme une app.",
+    "ios": "Dans Safari, touchez Partager, puis Sur l'écran d'accueil.",
+    "install": "Installer",
+    "dismiss": "Masquer"
+  },
+  "soon": {
+    "title": "Bientôt",
+    "description": "Cette page arrive avec les prochaines versions de kipitspend."
+  },
+  "errors": {
+    "generic": "Une erreur est survenue",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "offline": "Vous êtes hors ligne. kipitspend s'ouvre dès que la connexion revient.",
+    "offlineStale": "Vous êtes hors ligne : ce que vous voyez n'est peut-être plus à jour.",
+    "invalid_language": "Choisissez l'anglais ou le français.",
+    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas."
+  }
+}
