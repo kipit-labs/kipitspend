@@ -44,6 +44,7 @@ type Service struct {
 	cats       *categories.Service
 	// ledger is the people's own entries: the rate they last used.
 	ledger domain.EntryRepository
+	links  domain.LinkRepository
 	clock  domain.Clock
 }
 
@@ -54,10 +55,11 @@ type Repos struct {
 	Users      domain.UserRepository
 	Categories domain.CategoryRepository
 	Ledger     domain.EntryRepository
+	Links      domain.LinkRepository
 }
 
 func NewService(r Repos, cats *categories.Service, clock domain.Clock) *Service {
-	return &Service{repo: r.Groups, entries: r.Entries, users: r.Users, categories: r.Categories, cats: cats, ledger: r.Ledger, clock: clock}
+	return &Service{repo: r.Groups, entries: r.Entries, users: r.Users, categories: r.Categories, cats: cats, ledger: r.Ledger, links: r.Links, clock: clock}
 }
 
 // Input is a group as typed. Members are the others besides the person creating it, who joins with Weight.

@@ -232,6 +232,7 @@
     "invalid_member": "This member has an invalid {{field}}.",
     "member_taken": "This person is already a member.",
     "member_used": "The group's entries name this member: they can't be removed.",
+    "invalid_link": "A share link lasts 1 to 365 days, and a group has 20 at most.",
     "invalid_rule": "A rule needs a name and 1 to 10 brackets going up, each from 0 to 100 %, the last one with no limit.",
     "rule_needs_payer": "An expense shared by a rule needs a member who paid it.",
     "invalid_group_entry": "This group entry has an invalid {{field}}.",

@@ -24,12 +24,14 @@ type world struct {
 	domain.UserRepository
 	domain.CategoryRepository
 	domain.EntryRepository
+	domain.LinkRepository
 	g     domain.Group
 	mine  map[string]domain.Mine
 	users map[string]domain.User
 	cats  map[string][]domain.Category
 	es    []domain.GroupEntry
 	rules []domain.Rule
+	links []storedLink
 	own   map[string]domain.Entry // by group entry id + owner
 	rates map[string]string       // by owner
 	fail  string
@@ -121,7 +123,7 @@ func newWorld() (*Service, *world) {
 		{ID: "m-ana", UserID: "ana", Weight: 3}, {ID: "m-bo", UserID: "bo", Weight: 2}, {ID: "m-sam", Name: "Sam", Weight: 1}}},
 		mine: map[string]domain.Mine{}, users: map[string]domain.User{"ana": ana, "bo": bo}, cats: map[string][]domain.Category{},
 		own: map[string]domain.Entry{}, rates: map[string]string{}}
-	r := Repos{Groups: w, Entries: w, Users: w, Categories: w, Ledger: w}
+	r := Repos{Groups: w, Entries: w, Users: w, Categories: w, Ledger: w, Links: w}
 	return NewService(r, categories.NewService(w), clock{time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)}), w
 }
 

@@ -1,0 +1,99 @@
+package groups
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"slices"
+	"time"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
+)
+
+const (
+	// MaxLinkDays is how long a share link lasts at most.
+	MaxLinkDays = 365
+	// MaxLinks is how many live share links a group has at most.
+	MaxLinks = 20
+)
+
+// ErrLink names the field in params.field.
+var ErrLink = domain.Coded(domain.ErrInvalid, "invalid_link", "a share link lasts 1 to 365 days, 20 of them at most")
+
+// LinkInput is how many days a new link lasts.
+type LinkInput struct {
+	Days int `json:"days"`
+}
+
+// NewLink is a link just made, with its token: the only time it is shown.
+type NewLink struct {
+	domain.ShareLink
+	Token string `json:"token"`
+}
+
+// View is what a share link shows.
+type View struct {
+	Group      domain.Group           `json:"group"`
+	Categories []domain.GroupCategory `json:"categories"`
+	Rules      []domain.Rule          `json:"rules"`
+	Entries    []domain.GroupEntry    `json:"entries"`
+	Summary    Summary                `json:"summary"`
+	ExpiresAt  time.Time              `json:"expiresAt"`
+}
+
+// CreateLink makes a link to the group for in.Days, with a token of 32 random bytes kept only as its SHA-256.
+func (s *Service) CreateLink(ctx context.Context, user, group string, in LinkInput) (NewLink, error) {
+	if in.Days < 1 || in.Days > MaxLinkDays {
+		return NewLink{}, linkErr("days")
+	}
+	live, err := s.Links(ctx, user, group)
+	if err != nil {
+		return NewLink{}, err
+	}
+	if len(live) >= MaxLinks {
+		return NewLink{}, linkErr("links")
+	}
+	now := s.clock.Now()
+	l := NewLink{ShareLink: domain.ShareLink{ID: ids.New(), CreatedBy: user, CreatedAt: now, ExpiresAt: now.AddDate(0, 0, in.Days)},
+		Token: rand.Text() + rand.Text()} // at least 2 × 128 random bits
+	return l, s.links.CreateLink(ctx, user, group, l.ShareLink, hash(l.Token))
+}
+
+// Links are the group's live links.
+func (s *Service) Links(ctx context.Context, user, group string) ([]domain.ShareLink, error) {
+	return s.links.Links(ctx, user, group, s.clock.Now())
+}
+
+func (s *Service) DeleteLink(ctx context.Context, user, group, id string) error {
+	return s.links.DeleteLink(ctx, user, group, id)
+}
+
+// Shared is the group of a live link's token, without anyone's account id; ErrNotFound for any other token.
+func (s *Service) Shared(ctx context.Context, token string) (View, error) {
+	sh, err := s.links.Shared(ctx, hash(token), s.clock.Now())
+	if err != nil {
+		return View{}, err
+	}
+	g := sh.Group
+	g.Members = slices.Clone(g.Members)
+	for i := range g.Members {
+		g.Members[i].UserID = ""
+	}
+	es := slices.Clone(sh.Entries)
+	for i := range es {
+		es[i].CreatedBy = ""
+	}
+	return View{Group: g, Categories: sh.Categories, Rules: sh.Rules, Entries: es, Summary: Summarize(g.Members, es), ExpiresAt: sh.ExpiresAt}, nil
+}
+
+func hash(token string) []byte {
+	h := sha256.Sum256([]byte(token))
+	return h[:]
+}
+
+func linkErr(field string) error {
+	err := *ErrLink
+	err.Params = map[string]any{"field": field}
+	return &err
+}

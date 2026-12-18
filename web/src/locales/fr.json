@@ -242,6 +242,7 @@
     "invalid_member": "Le champ {{field}} de ce membre est invalide.",
     "member_taken": "Cette personne est déjà membre.",
     "member_used": "Des opérations du groupe nomment ce membre : il ne peut pas être retiré.",
+    "invalid_link": "Un lien de partage dure de 1 à 365 jours, et un groupe en a 20 au plus.",
     "invalid_rule": "Une règle a besoin d'un nom et de 1 à 10 tranches croissantes, chacune de 0 à 100 %, la dernière sans plafond.",
     "rule_needs_payer": "Une dépense partagée par une règle a besoin d'un membre qui l'a payée.",
     "invalid_group_entry": "Le champ {{field}} de cette opération du groupe est invalide.",

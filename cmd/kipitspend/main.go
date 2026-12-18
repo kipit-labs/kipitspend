@@ -222,7 +222,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
 		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st)}
 	services.Recurring = recurring.NewService(st, services.Entries, domain.SystemClock{})
-	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Users: st, Categories: st, Ledger: st},
+	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st, Users: st, Categories: st, Ledger: st},
 		services.Categories, domain.SystemClock{})
 	services.Imports = imports.NewService(st, services.Entries, services.Categories, services.Methods, domain.SystemClock{})
 	go runRecurring(ctx, services.Recurring, log)

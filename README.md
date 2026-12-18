@@ -170,6 +170,9 @@ catalogs.
 | PUT DELETE | `/api/groups/{id}/entries/{entry}` | session | Replaces; deletes. Each writes the payers' and receivers' own entries, which `/api/entries` won't change (`from_group`). |
 | GET POST | `/api/groups/{id}/rules` | session | The group's rules; adds `{name, brackets: [{upTo, bp}], default?}`: what those an expense is for owe, as tax brackets (`upTo` in minor units, 0 for the last, open one; `bp` basis points). |
 | PUT DELETE | `/api/groups/{id}/rules/{rule}` | session | Replaces; deletes (the entries it shared keep their shares). |
+| GET POST | `/api/groups/{id}/links` | session | The group's live share links; `{days}` (1 to 365) makes one and answers its `token`, shown this once. |
+| DELETE | `/api/groups/{id}/links/{link}` | session | Revokes it. |
+| GET | `/api/shared/{token}` | the token | The group of a live link, read-only: members (no account ids), categories, rules, entries, summary; `404` for any other token. |
 | GET PUT | `/api/groups/{id}/mine` | session | `{categoryId, rate}`: the category of yours your part goes to (`""` for Shared) and the rate for a group in another currency (`""` for the last one used). |
 
 Passwords: 10 characters minimum, 72 bytes maximum (bcrypt).
