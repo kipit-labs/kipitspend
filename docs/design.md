@@ -163,7 +163,8 @@ internal/
     budgets/         limits and what is left
     recurring/       templates and the due-entry job
     imports/         mappings, duplicates, category guess, export
-    users/           kipitspend's own profile rules (home currency, time zone, week start, payment methods)
+    methods/         payment methods: add, rename, archive
+    users/           kipitspend's own profile rules (home currency, time zone, week start)
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
     security/        bcrypt and TOTP sealing for accounts, as kipitchat
@@ -202,7 +203,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, … | as kipitchat | the accounts module's tables; kipitspend's columns: `home_currency`, `time_zone`, `week_start` |
 | `settings` | key, value | instance values made on first start |
-| `payment_methods` | id, owner_id, name, position, archived | |
+| `payment_methods` | id, owner_id, name, name_key, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
 | `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
 | `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |
 | `budgets` | id, owner_id, category_id (NULL = overall), month_limit | unique (owner_id, category_id) |
@@ -279,7 +280,7 @@ in a process of its own):
 - **At rest:** at most 25 MiB RSS after start-up.
 - **A big history:** 100 000 entries for one person (20 years of a busy life): the overview answers under 50 ms and
   the server stays under 40 MiB RSS; `TestOverviewHeap` holds 10 000 in every test run.
-- **An import:** 5 000 rows checked and stored at most 16 MiB of heap above rest.
+- **An import:** 5 000 rows checked and stored take at most 16 MiB of RSS above rest.
 - **Client:** the Activity page with 10 000 entries scrolled to the end stays under 60 MB of JS heap (Playwright,
   Chromium), as kipitchat's channel test; the list is paged and virtualized.
 - No library goes in for a few lines: the CSV parser, money and date formatting are our own small code with tests.

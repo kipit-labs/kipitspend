@@ -29,6 +29,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
+	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 )
@@ -72,10 +73,11 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 		t.Fatal(err)
 	}
 	t.Cleanup(acc.Wait)
-	es := entries.NewService(st, st, st, domain.SystemClock{})
+	es := entries.NewService(st, st, st, st, domain.SystemClock{})
 	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Categories: categories.NewService(st), Entries: es,
 		Budgets: budgets.NewService(st, st), Recurring: recurring.NewService(st, es, domain.SystemClock{}),
-		Imports: imports.NewService(st, es, categories.NewService(st), domain.SystemClock{})}, cfg, log)
+		Imports: imports.NewService(st, es, categories.NewService(st), methods.NewService(st), domain.SystemClock{}),
+		Methods: methods.NewService(st)}, cfg, log)
 	apis.Store(a, wired{st, acc})
 	return a
 }

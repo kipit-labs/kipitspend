@@ -70,6 +70,8 @@ export type EntryInput = {
   currency: string;
   rate?: string;
   categoryId: string;
+  /** One of the person's payment methods, none when absent. */
+  methodId?: string;
   note: string;
 };
 
@@ -81,6 +83,9 @@ export type Entry = EntryInput & {
   createdAt: string;
   updatedAt: string;
 };
+
+/** How a person pays: a card, cash, an account. Archived, it leaves the choices but stays on its entries. */
+export type PaymentMethod = { id: string; name: string; position: number; archived: boolean };
 
 export type Unit = "day" | "week" | "month";
 
@@ -170,4 +175,9 @@ export const api = {
   createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),
   updateCategory: (id: string, c: CategoryEdit) => request<Category>(`/categories/${id}`, json("PATCH", c)),
   orderCategories: (kind: Kind, ids: string[]) => request<void>("/categories/order", json("PUT", { kind, ids })),
+
+  methods: () => request<PaymentMethod[]>("/payment-methods"),
+  createMethod: (name: string) => request<PaymentMethod>("/payment-methods", json("POST", { name })),
+  updateMethod: (id: string, m: Partial<Pick<PaymentMethod, "name" | "archived">>) =>
+    request<PaymentMethod>(`/payment-methods/${id}`, json("PATCH", m)),
 };

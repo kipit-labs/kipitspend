@@ -24,7 +24,7 @@ import { convert, CURRENCIES, digits, formatMoney, formatPlain, parseAmount } fr
 import { cls } from "@/lib/cls";
 
 import { Segmented } from "./parts";
-import { refreshEntries, useCategories } from "./queries";
+import { refreshEntries, useCategories, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
 
@@ -65,6 +65,8 @@ type Form = {
   currency: string;
   rate: string | null;
   categoryId: string;
+  /** "" for none. */
+  methodId: string;
   date: string;
   note: string;
   repeat: boolean;
@@ -77,13 +79,14 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
   const qc = useQueryClient();
   const home = useMe().homeCurrency;
   const categories = useCategories().data ?? [];
+  const methods = useMethods().data ?? [];
   const [v, setV] = useState<Form>(() => {
     const blank = { repeat: !!repeat, every: "1", unit: "month" as Unit };
     const from = entry ?? (template && { ...template, date: template.nextDate });
     return from
       ? { ...blank, ...from, amount: formatPlain(from.amount, digits(from.currency)), rate: from.rate ?? null, repeat: !!template,
-          every: String(template?.every ?? 1) }
-      : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", date: today(), note: "" };
+          every: String(template?.every ?? 1), methodId: from.methodId ?? "" }
+      : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", methodId: "", date: today(), note: "" };
   });
   const editing = entry ?? template;
   const every = /^\d{1,4}$/.test(v.every) && Number(v.every) >= 1 && Number(v.every) <= 1000 ? Number(v.every) : null;
@@ -93,6 +96,8 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
   const categoryId = choices.some((c) => c.id === v.categoryId)
     ? v.categoryId
     : (choices.find((c) => c.id === localStorage.getItem(lastCategory(v.kind))) ?? choices[0])?.id ?? "";
+  // Active methods, and the archived one the edited entry has: shown only when there is an active one.
+  const methodChoices = methods.filter((m) => !m.archived || m.id === editing?.methodId);
 
   const foreign = v.currency !== home;
   const lastRate = useQuery({
@@ -111,6 +116,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
     currency: v.currency,
     rate: foreign ? rate : undefined,
     categoryId,
+    methodId: v.methodId || undefined,
     note: v.note,
   });
 
@@ -260,6 +266,15 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
           onChange={(e) => setV({ ...v, note: e.target.value })}
         />
       </div>
+
+      {methods.some((m) => !m.archived) && (
+        <FloatingSelect
+          label={t("entry.method")}
+          value={v.methodId || "none"}
+          onValueChange={(m) => setV({ ...v, methodId: m === "none" ? "" : m })}
+          options={[{ value: "none", label: t("entry.noMethod") }, ...methodChoices.map((m) => ({ value: m.id, label: m.name }))]}
+        />
+      )}
 
       {!editing && !repeat && (
         <CheckboxField label={t("recurring.repeat")} checked={v.repeat} onCheckedChange={(repeat) => setV({ ...v, repeat })} />

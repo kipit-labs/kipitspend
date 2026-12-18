@@ -20,6 +20,7 @@ type Recurring struct {
 	Currency   string `json:"currency"`
 	Rate       string `json:"rate,omitempty"`
 	CategoryID string `json:"categoryId"`
+	MethodID   string `json:"methodId,omitempty"`
 	Note       string `json:"note"`
 	Every      int    `json:"every"`
 	Unit       Unit   `json:"unit"`

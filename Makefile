@@ -2,12 +2,12 @@ BIN := bin/kipitspend
 VERSION ?= $(shell cat VERSION 2>/dev/null || echo dev)
 export CGO_ENABLED := 0
 # Only goes up: raise it when coverage does.
-COVERAGE_FLOOR := 93.8
+COVERAGE_FLOOR := 93.9
 GOLANGCI_LINT_VERSION := v2.15.0
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 DEV_ENV := KIPITSPEND_ADDR=:8080 KIPITSPEND_DATA_DIR=./data KIPITSPEND_LOG_LEVEL=debug KIPITSPEND_APP_URL=http://localhost:5173
 
-.PHONY: all build ui ui-stub dev-api dev-web test cover e2e lint docker clean
+.PHONY: all build ui ui-stub dev-api dev-web test cover e2e bench-memory lint docker clean
 
 all: build
 
@@ -45,6 +45,11 @@ e2e: build
 	docker run --rm --network host --add-host localhost:::1 --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e E2E_PORT \
 		-v $(CURDIR):$(CURDIR) -w $(CURDIR)/web mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble \
 		node_modules/.bin/playwright test $(ARGS)
+
+# The server's memory (docs/design.md, Memory budgets): the whole server in a process of its own at rest, importing
+# 5 000 rows, then with 100 000 entries. Linux (/proc).
+bench-memory: ui-stub
+	KIPITSPEND_BENCH_MEMORY=1 go test -count=1 -v -run '^TestServerMemory$$' ./cmd/kipitspend
 
 # gofmt, vet, the layer rules and file length (.golangci.yml), oxlint, types.
 lint: ui-stub

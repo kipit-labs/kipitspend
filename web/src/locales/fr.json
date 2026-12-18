@@ -38,6 +38,8 @@
     "category": "Catégorie",
     "date": "Date",
     "note": "Note",
+    "method": "Moyen de paiement",
+    "noMethod": "Aucun",
     "save": "Enregistrer",
     "addAnother": "En ajouter une autre",
     "added": "Opération ajoutée",
@@ -57,7 +59,8 @@
     "empty": "Aucune opération",
     "emptyDescription": "Les opérations du mois qui correspondent s'affichent ici.",
     "more": "Afficher plus",
-    "recurring": "Récurrente"
+    "recurring": "Récurrente",
+    "method": "Moyen"
   },
   "totals": {
     "income": "Revenus",
@@ -108,6 +111,21 @@
     "archive": "Archiver",
     "unarchive": "Rétablir",
     "save": "Enregistrer"
+  },
+  "methods": {
+    "title": "Moyens de paiement",
+    "hint": "Les cartes, comptes et espèces avec lesquels vous payez, à choisir sur une opération.",
+    "name": "Nouveau moyen de paiement",
+    "newName": "Nouveau nom pour {{name}}",
+    "add": "Ajouter",
+    "rename": "Renommer {{name}}",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "archive": "Archiver {{name}}",
+    "restore": "Rétablir {{name}}",
+    "archived_one": "{{count}} archivé",
+    "archived_many": "{{count}} archivés",
+    "archived_other": "{{count}} archivés"
   },
   "icons": {
     "utensils": "Couverts",
@@ -216,7 +234,8 @@
     "category_archived": "Cette catégorie est archivée : choisissez-en une autre.",
     "home_currency_locked": "La devise principale ne peut changer qu'avant votre première opération.",
     "invalid_category": "Une catégorie a besoin d'un nom (40 caractères au plus), d'une icône et d'une couleur.",
-    "name_taken": "Vous avez déjà une catégorie de ce nom.",
+    "name_taken": "Ce nom est déjà pris.",
+    "invalid_method": "Un moyen de paiement a besoin d'un nom de 40 caractères au plus.",
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
     "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
     "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",
@@ -289,5 +308,12 @@
     "skipped_other": "{{count}} étaient déjà présentes.",
     "seeActivity": "Voir l'activité",
     "another": "Importer un autre fichier"
+  },
+  "settings": {
+    "homeCurrency": "Devise principale",
+    "homeCurrencyHint": "Les totaux et les budgets sont dans cette devise. Elle ne peut changer qu'avant votre première opération.",
+    "timeZone": "Fuseau horaire",
+    "theme": "Thème",
+    "private": "Vos opérations, budgets et imports ne sont visibles que par vous, administrateurs compris."
   }
 }

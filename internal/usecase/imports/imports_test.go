@@ -13,6 +13,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
 )
 
 var ctx = context.Background()
@@ -25,6 +26,7 @@ func (clock) Now() time.Time { return time.Date(2026, 12, 18, 12, 0, 0, 0, time.
 type fake struct {
 	domain.EntryRepository
 	domain.BudgetRepository
+	domain.PaymentMethodRepository
 	cs       []domain.Category
 	es       []domain.Entry
 	mappings map[string]string
@@ -55,6 +57,10 @@ func (f *fake) CreateCategory(context.Context, string, domain.Category) (domain.
 }
 func (f *fake) UpdateCategory(context.Context, string, domain.Category) error { return nil }
 func (f *fake) OrderCategories(context.Context, string, []string) error       { return nil }
+
+func (f *fake) ListMethods(context.Context, string) ([]domain.PaymentMethod, error) {
+	return []domain.PaymentMethod{{ID: "card", Name: "Card"}}, f.err("ListMethods")
+}
 
 func (f *fake) EntryKeys(_ context.Context, _, from, to string) ([]domain.EntryKey, error) {
 	var out []domain.EntryKey
@@ -112,14 +118,14 @@ func newService() (*Service, *fake) {
 		{ID: "other", Kind: domain.Expense, Other: true}, {ID: "in-other", Kind: domain.Income, Other: true},
 	}}
 	f.es = []domain.Entry{
-		{Date: "2026-11-02", Kind: domain.Expense, Amount: 350, NoteKey: "coffee", CategoryID: "food"},
+		{Date: "2026-11-02", Kind: domain.Expense, Amount: 350, NoteKey: "coffee", CategoryID: "food", MethodID: "card"},
 		{Date: "2026-11-03", Kind: domain.Expense, Amount: 350, NoteKey: "coffee", CategoryID: "food"},
 		{Date: "2026-11-01", Kind: domain.Expense, Amount: 999, NoteKey: "cb 1234 market", CategoryID: "food"},
 		{Date: "2026-11-05", Kind: domain.Expense, Amount: 500, NoteKey: "cb 5678 market", CategoryID: "shops"},
 		{Date: "2026-11-06", Kind: domain.Expense, Amount: 500, NoteKey: "flowers", CategoryID: "old"},
 	}
-	es := entries.NewService(f, f, f, clock{})
-	return NewService(f, es, categories.NewService(f), clock{}), f
+	es := entries.NewService(f, f, f, f, clock{})
+	return NewService(f, es, categories.NewService(f), methods.NewService(f), clock{}), f
 }
 
 // Duplicates are counted: two coffees against one entry are a duplicate and a new one. Bank numbers in notes don't
@@ -185,21 +191,24 @@ func TestImport(t *testing.T) {
 	if m, err := s.Mapping(ctx, "me", "nope"); !errors.Is(err, domain.ErrNotFound) || m != "" {
 		t.Fatalf("no mapping: %q, %v", m, err)
 	}
-	var names []string
-	if err := s.Export(ctx, me, func(_ domain.Entry, c string) error { names = append(names, c); return nil }); err != nil || len(names) != 7 {
-		t.Fatalf("export %v, %v", names, err)
+	var names, ms []string
+	if err := s.Export(ctx, me, func(_ domain.Entry, c, m string) error {
+		names, ms = append(names, c), append(ms, m)
+		return nil
+	}); err != nil || len(names) != 7 || ms[0] != "Card" || ms[1] != "" {
+		t.Fatalf("export %v %v, %v", names, ms, err)
 	}
 }
 
 // A failing store fails the call, nothing half done.
 func TestStoreFails(t *testing.T) {
 	row := []Row{{Date: "2026-11-20", Kind: domain.Expense, Amount: 1, CategoryID: "food"}}
-	for _, m := range []string{"EntryKeys", "EachNoteCategory", "AddEntries", "ListCategories"} {
+	for _, m := range []string{"EntryKeys", "EachNoteCategory", "AddEntries", "ListCategories", "ListMethods"} {
 		s, f := newService()
 		f.fail = m
 		_, cerr := s.Check(ctx, me, row)
 		_, _, ierr := s.Import(ctx, me, row, "", "")
-		eerr := s.Export(ctx, me, func(domain.Entry, string) error { return nil })
+		eerr := s.Export(ctx, me, func(domain.Entry, string, string) error { return nil })
 		if !errors.Is(cerr, errDisk) && !errors.Is(ierr, errDisk) && !errors.Is(eerr, errDisk) || ierr != nil && len(f.es) != 5 {
 			t.Fatalf("%s: %v, %v, %v; %d entries", m, cerr, ierr, eerr, len(f.es))
 		}

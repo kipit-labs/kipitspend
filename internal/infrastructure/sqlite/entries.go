@@ -26,20 +26,21 @@ type entryRow struct {
 	Note        string
 	NoteKey     string
 	RecurringID string `bun:",nullzero"`
+	MethodID    string `bun:",nullzero"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
-		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, CreatedAt: r.CreatedAt,
-		UpdatedAt: r.UpdatedAt}
+		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, MethodID: r.MethodID,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func newEntryRow(owner string, e domain.Entry) entryRow {
 	return entryRow{ID: e.ID, OwnerID: owner, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
 		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, RecurringID: e.RecurringID,
-		CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
+		MethodID: e.MethodID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 }
 
 func (s *Store) GetEntry(ctx context.Context, owner, id string) (domain.Entry, error) {
@@ -54,7 +55,8 @@ func (s *Store) PutEntry(ctx context.Context, owner string, e domain.Entry) (dom
 	err := s.db.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
 		Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 		Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
-		Set("note = excluded.note, note_key = excluded.note_key, updated_at = excluded.updated_at").
+		Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
+		Set("updated_at = excluded.updated_at").
 		Where("e.owner_id = excluded.owner_id").Returning("created_at, recurring_id").Scan(ctx)
 	return r.domain(), mapErr(err)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
 )
 
 const (
@@ -46,11 +47,13 @@ type Service struct {
 	repo       domain.ImportRepository
 	entries    *entries.Service
 	categories *categories.Service
+	methods    *methods.Service
 	clock      domain.Clock
 }
 
-func NewService(repo domain.ImportRepository, es *entries.Service, cs *categories.Service, clock domain.Clock) *Service {
-	return &Service{repo: repo, entries: es, categories: cs, clock: clock}
+func NewService(repo domain.ImportRepository, es *entries.Service, cs *categories.Service, ms *methods.Service,
+	clock domain.Clock) *Service {
+	return &Service{repo: repo, entries: es, categories: cs, methods: ms, clock: clock}
 }
 
 // Check tells, for each row, whether it is a duplicate and the category of the latest entry with the same note, else
@@ -198,15 +201,24 @@ func (s *Service) Mapping(ctx context.Context, owner, headerKey string) (string,
 	return m, err
 }
 
-// Export calls fn with every entry of the owner's, oldest first, and the names of their categories.
-func (s *Service) Export(ctx context.Context, me domain.User, fn func(e domain.Entry, category string) error) error {
+// Export calls fn with every entry of the owner's, oldest first, and the names of their categories and payment
+// methods ("" for none).
+func (s *Service) Export(ctx context.Context, me domain.User, fn func(e domain.Entry, category, method string) error) error {
 	cs, err := s.categories.List(ctx, me.ID, me.Language)
 	if err != nil {
 		return err
 	}
+	ms, err := s.methods.List(ctx, me.ID)
+	if err != nil {
+		return err
+	}
+	// Ids are ULIDs: a category's and a method's never meet.
 	names := map[string]string{}
 	for _, c := range cs {
 		names[c.ID] = c.Name
 	}
-	return s.repo.EachEntry(ctx, me.ID, func(e domain.Entry) error { return fn(e, names[e.CategoryID]) })
+	for _, m := range ms {
+		names[m.ID] = m.Name
+	}
+	return s.repo.EachEntry(ctx, me.ID, func(e domain.Entry) error { return fn(e, names[e.CategoryID], names[e.MethodID]) })
 }

@@ -69,7 +69,8 @@ func (s *Service) put(ctx context.Context, me domain.User, r domain.Recurring, i
 	if err != nil {
 		return domain.Recurring{}, err
 	}
-	r.Kind, r.Amount, r.Currency, r.Rate, r.CategoryID, r.Note = e.Kind, e.Amount, e.Currency, e.Rate, e.CategoryID, e.Note
+	r.Kind, r.Amount, r.Currency, r.Rate, r.CategoryID, r.MethodID, r.Note = e.Kind, e.Amount, e.Currency, e.Rate, e.CategoryID,
+		e.MethodID, e.Note
 	r.Every, r.Unit, r.NextDate = in.Every, in.Unit, e.Date
 	r.AnchorDay = dayOf(e.Date)
 	return r, s.repo.PutRecurring(ctx, me.ID, r)
@@ -134,7 +135,7 @@ func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
 	for made < MaxRun && d.NextDate <= today {
 		at := s.clock.Now()
 		e := domain.Entry{ID: ids.New(), Kind: d.Kind, Date: d.NextDate, Amount: d.Amount, Currency: d.Currency, Rate: rate,
-			HomeAmount: home, CategoryID: d.CategoryID, Note: d.Note, NoteKey: entries.NoteKey(d.Note), RecurringID: d.ID,
+			HomeAmount: home, CategoryID: d.CategoryID, MethodID: d.MethodID, Note: d.Note, NoteKey: entries.NoteKey(d.Note), RecurringID: d.ID,
 			CreatedAt: at, UpdatedAt: at}
 		next := Next(d.NextDate, d.Every, d.Unit, d.AnchorDay)
 		moved, err := s.repo.MakeRecurring(ctx, d, e, next)
