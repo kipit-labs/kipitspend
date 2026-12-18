@@ -172,6 +172,7 @@ test("groups: a share link, read signed out, then revoked", async ({ page, accou
   await expect(stranger.getByRole("button", { name: /Dinner/ })).toHaveCount(0);
   await stranger.getByRole("radio", { name: "Members" }).click();
   await expect(stranger.getByText("Mum: €40.00 behind")).toBeVisible();
+  await expect(stranger.getByText("guest", { exact: true })).toHaveCount(0); // no account ids here: nobody is told apart
   await expect(stranger.getByRole("button", { name: "Record" })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: /Revoke the link/ }).click();
