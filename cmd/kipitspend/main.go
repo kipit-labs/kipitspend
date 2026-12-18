@@ -31,6 +31,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 	"github.com/kipit-labs/kipitspend/web"
@@ -219,6 +220,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, domain.SystemClock{}),
 		Budgets: budgets.NewService(st, st)}
 	services.Recurring = recurring.NewService(st, services.Entries, domain.SystemClock{})
+	services.Imports = imports.NewService(st, services.Entries, services.Categories, domain.SystemClock{})
 	go runRecurring(ctx, services.Recurring, log)
 	app := wired{wait: acc.Wait}
 	if puller != nil {

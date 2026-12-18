@@ -1,0 +1,212 @@
+// Package imports brings a bank's CSV in: rows the web app parsed and mapped, checked for duplicates and given a
+// category, then stored all at once; and the export of every entry.
+package imports
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
+	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+)
+
+const (
+	// MaxRows is the most rows one call takes.
+	MaxRows = 5000
+	// MaxMapping is the longest mapping kept, and MaxHeaderKey the longest header key, in bytes.
+	MaxMapping   = 8 << 10
+	MaxHeaderKey = 2 << 10
+)
+
+var (
+	ErrTooMany = domain.Coded(domain.ErrInvalid, "too_many_rows", "an import takes 5000 rows at most")
+	ErrMapping = domain.Coded(domain.ErrInvalid, "invalid_mapping", "a mapping is 8 KiB at most, its header key 2 KiB")
+)
+
+// Row is a row of the file as the web app mapped it, in the home currency.
+type Row struct {
+	Date       string      `json:"date"`
+	Kind       domain.Kind `json:"kind"`
+	Amount     int64       `json:"amount"`
+	Note       string      `json:"note"`
+	CategoryID string      `json:"categoryId"`
+}
+
+// Checked is what the server says of a row: whether an entry has it already, and the category it guesses.
+type Checked struct {
+	Duplicate  bool   `json:"duplicate"`
+	CategoryID string `json:"categoryId"`
+}
+
+type Service struct {
+	repo       domain.ImportRepository
+	entries    *entries.Service
+	categories *categories.Service
+	clock      domain.Clock
+}
+
+func NewService(repo domain.ImportRepository, es *entries.Service, cs *categories.Service, clock domain.Clock) *Service {
+	return &Service{repo: repo, entries: es, categories: cs, clock: clock}
+}
+
+// Check tells, for each row, whether it is a duplicate and the category of the latest entry with the same note, else
+// the kind's Other.
+func (s *Service) Check(ctx context.Context, me domain.User, rows []Row) ([]Checked, error) {
+	if len(rows) > MaxRows {
+		return nil, ErrTooMany
+	}
+	dups, err := s.duplicates(ctx, me.ID, rows)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := s.categories.List(ctx, me.ID, me.Language)
+	if err != nil {
+		return nil, err
+	}
+	usable := map[string]bool{}
+	other := map[domain.Kind]string{}
+	for _, c := range cs {
+		usable[c.ID] = !c.Archived
+		if c.Other {
+			other[c.Kind] = c.ID
+		}
+	}
+	// Later entries overwrite earlier ones: the latest wins.
+	guess := map[string]string{}
+	err = s.repo.EachNoteCategory(ctx, me.ID, func(kind domain.Kind, noteKey, category string) {
+		if usable[category] {
+			guess[string(kind)+"\x00"+matchKey(noteKey)] = category
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Checked, len(rows))
+	for i, r := range rows {
+		out[i] = Checked{Duplicate: dups[i], CategoryID: other[r.Kind]}
+		if c, ok := guess[string(r.Kind)+"\x00"+matchKey(r.Note)]; ok {
+			out[i].CategoryID = c
+		}
+	}
+	return out, nil
+}
+
+// Import stores the rows that aren't duplicates, all or none, and keeps the mapping under headerKey ("" for none).
+// A bad row refuses the whole call, its number (from 1) in params.row.
+func (s *Service) Import(ctx context.Context, me domain.User, rows []Row, headerKey, mapping string) (imported, skipped int, err error) {
+	if len(rows) > MaxRows {
+		return 0, 0, ErrTooMany
+	}
+	if len(mapping) > MaxMapping || len(headerKey) > MaxHeaderKey {
+		return 0, 0, ErrMapping
+	}
+	dups, err := s.duplicates(ctx, me.ID, rows)
+	if err != nil {
+		return 0, 0, err
+	}
+	at := s.clock.Now()
+	var add []domain.Entry
+	for i, r := range rows {
+		e, err := s.entries.Check(ctx, me, entries.Input{Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: me.HomeCurrency,
+			CategoryID: r.CategoryID, Note: r.Note}, func() string { return "" })
+		if err != nil {
+			return 0, 0, atRow(err, i+1)
+		}
+		if dups[i] {
+			continue
+		}
+		e.ID, e.CreatedAt, e.UpdatedAt = ids.New(), at, at
+		add = append(add, e)
+	}
+	if err := s.repo.AddEntries(ctx, me.ID, add); err != nil {
+		return 0, 0, err
+	}
+	if headerKey != "" {
+		err = s.repo.SetMapping(ctx, me.ID, headerKey, mapping)
+	}
+	return len(add), len(rows) - len(add), err
+}
+
+// duplicates tells which rows the owner's entries have already, counted: two identical rows in the file against one
+// entry are one duplicate and one new.
+func (s *Service) duplicates(ctx context.Context, owner string, rows []Row) ([]bool, error) {
+	out := make([]bool, len(rows))
+	from, to := "", ""
+	for _, r := range rows {
+		if _, err := time.Parse(time.DateOnly, r.Date); err != nil {
+			continue
+		}
+		if from == "" || r.Date < from {
+			from = r.Date
+		}
+		to = max(to, r.Date)
+	}
+	if from == "" {
+		return out, nil
+	}
+	keys, err := s.repo.EntryKeys(ctx, owner, from, to)
+	if err != nil {
+		return nil, err
+	}
+	have := map[domain.EntryKey]int{}
+	for _, k := range keys {
+		k.NoteKey = matchKey(k.NoteKey)
+		have[k]++
+	}
+	for i, r := range rows {
+		k := domain.EntryKey{Date: r.Date, Kind: r.Kind, Amount: r.Amount, NoteKey: matchKey(r.Note)}
+		if have[k] > 0 {
+			have[k]--
+			out[i] = true
+		}
+	}
+	return out, nil
+}
+
+var digits = regexp.MustCompile(`[0-9]+`)
+
+// matchKey is a note as imports compare it: its key with each run of digits as one mark, so a bank's card numbers
+// and references don't tell the same shop apart.
+func matchKey(note string) string {
+	return digits.ReplaceAllString(entries.NoteKey(note), "#")
+}
+
+// atRow is err with the row it came from in its params.
+func atRow(err error, row int) error {
+	var ce *domain.Error
+	if !errors.As(err, &ce) {
+		return err
+	}
+	c := *ce
+	c.Params = map[string]any{"row": row}
+	for k, v := range ce.Params {
+		c.Params[k] = v
+	}
+	return &c
+}
+
+// Mapping is the mapping kept for headerKey, ErrNotFound for none.
+func (s *Service) Mapping(ctx context.Context, owner, headerKey string) (string, error) {
+	m, err := s.repo.Mapping(ctx, owner, headerKey)
+	if err == nil && m == "" {
+		err = domain.ErrNotFound
+	}
+	return m, err
+}
+
+// Export calls fn with every entry of the owner's, oldest first, and the names of their categories.
+func (s *Service) Export(ctx context.Context, me domain.User, fn func(e domain.Entry, category string) error) error {
+	cs, err := s.categories.List(ctx, me.ID, me.Language)
+	if err != nil {
+		return err
+	}
+	names := map[string]string{}
+	for _, c := range cs {
+		names[c.ID] = c.Name
+	}
+	return s.repo.EachEntry(ctx, me.ID, func(e domain.Entry) error { return fn(e, names[e.CategoryID]) })
+}

@@ -217,6 +217,8 @@
     "invalid_limit": "Enter a limit above zero, or none.",
     "budget_category": "A budget is on one of your spending categories, or on all spending.",
     "invalid_recurring": "Repeat every 1 to 1000 days, weeks or months.",
-    "invalid_time_zone": "This time zone isn't known."
+    "invalid_time_zone": "This time zone isn't known.",
+    "too_many_rows": "An import takes 5,000 rows at most: split the file.",
+    "invalid_mapping": "These columns are too many to remember."
   }
 }

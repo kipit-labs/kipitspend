@@ -28,9 +28,14 @@ func (a *API) reply(w http.ResponseWriter, status int, v any, err error) {
 	}
 }
 
-// decode reads r's JSON body into v; false after answering a bad one.
+// decode reads r's JSON body, 64 KiB at most, into v; false after answering a bad one.
 func (a *API) decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(v); err != nil {
+	return a.decodeMax(w, r, v, 64<<10)
+}
+
+// decodeMax is decode for a body of at most limit bytes.
+func (a *API) decodeMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v); err != nil {
 		a.fail(w, fmt.Errorf("%w: %w", domain.ErrInvalid, err))
 		return false
 	}
