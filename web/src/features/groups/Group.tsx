@@ -1,0 +1,156 @@
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Plus, Wallet } from "lucide-react";
+import { createElement, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router";
+import { Button } from "@kipit-labs/kipitidy/button";
+import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
+import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { StatCard } from "@kipit-labs/kipitidy/stat-card";
+
+import { Segmented } from "@/features/entries/parts";
+import type { Group as GroupT, GroupEntry, GroupEntryInput, Summary } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { cls } from "@/lib/cls";
+import { formatDate } from "@/lib/dates";
+import { categoryIcon } from "@/lib/icons";
+import { formatMoney } from "@/lib/money";
+
+import { GroupEntrySheet } from "./GroupEntrySheet";
+import { Standing } from "./Groups";
+import { Members } from "./Members";
+import { kindIcon, membersById, useGroup, useGroupCategories, useGroupEntries } from "./queries";
+
+type Tab = "activity" | "members";
+
+/** A group: what came in and went out, and its members. */
+export function Group() {
+  const { t } = useTranslation();
+  const id = useParams().id!;
+  const g = useGroup(id).data;
+  const data = useGroupEntries(id).data;
+  const [tab, setTab] = useState<Tab>("activity");
+  const [sheet, setSheet] = useState<{ entry?: GroupEntry; start?: Partial<GroupEntryInput> }>();
+  const back = <Link to="/groups">{t("nav.groups")}</Link>;
+  if (!g || !data) return <PageHeader title="" back={back} />;
+  const add = () => setSheet({});
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
+            {createElement(kindIcon[g.kind], { className: "size-6 text-muted-foreground", "aria-hidden": true })}
+            {g.name}
+          </span>
+        }
+        back={back}
+        description={g.closedAt ? t("groups.isClosed") : undefined}
+        actions={
+          <Button onClick={add} className="max-md:hidden">
+            <Plus />
+            {t("groupEntry.addShort")}
+          </Button>
+        }
+      />
+      <Segmented
+        label={t("groups.view")}
+        value={tab}
+        options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
+        onChange={setTab}
+      />
+      {tab === "activity" ? (
+        <Activity group={g} entries={data.entries} summary={data.summary} onEdit={(entry) => setSheet({ entry })} />
+      ) : (
+        <Members group={g} summary={data.summary} onRecord={(start) => setSheet({ start })} />
+      )}
+      <Button
+        size="icon"
+        aria-label={t("groupEntry.add", { group: g.name })}
+        onClick={add}
+        className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
+      >
+        <Plus className="size-6" />
+      </Button>
+      <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
+    </div>
+  );
+}
+
+function Activity({ group: g, entries, summary: s, onEdit }: { group: GroupT; entries: GroupEntry[]; summary: Summary; onEdit: (e: GroupEntry) => void }) {
+  const { t, i18n } = useTranslation();
+  const me = useMe();
+  const categories = new Map((useGroupCategories(g.id).data ?? []).map((c) => [c.id, c]));
+  const members = membersById(g.members);
+  const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
+  const mine = g.members.findIndex((m) => m.userId === me.id);
+  const name = (id?: string) => (!id ? t("groupEntry.pot") : g.members[mine]?.id === id ? t("groups.you") : (members.get(id)?.name ?? ""));
+  const days = new Map<string, GroupEntry[]>();
+  for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard icon={Wallet} label={t("groups.left")} value={fmt(s.left)} tone={s.left < 0 ? "bad" : undefined} />
+        <StatCard icon={ArrowDownLeft} label={t("groups.in")} value={fmt(s.in)} />
+        <StatCard
+          icon={ArrowUpRight}
+          label={t("groups.spent")}
+          value={fmt(s.spent)}
+          hint={g.budget > 0 ? t("groups.ofBudget", { budget: fmt(g.budget) }) : undefined}
+          tone={g.budget > 0 && s.spent > g.budget ? "bad" : undefined}
+        />
+      </div>
+      {mine >= 0 && (
+        <p className="text-sm">
+          <Standing balance={s.balances[mine].balance} currency={g.currency} />
+        </p>
+      )}
+      {entries.length === 0 ? (
+        <EmptyState icon={HandCoins} title={t("groups.noEntries")} description={t("groups.noEntriesHint")} />
+      ) : (
+        <ul aria-label={t("groups.tabs.activity")} className="space-y-4">
+          {[...days].map(([day, es]) => (
+            <li key={day}>
+              <h2 className="mb-1 text-sm font-medium text-muted-foreground">{formatDate(day, i18n.language, { weekday: "short", day: "numeric", month: "short" })}</h2>
+              <ul className="divide-y rounded-xl border bg-card">
+                {es.map((e) => {
+                  const c = e.categoryId ? categories.get(e.categoryId) : undefined;
+                  const title =
+                    e.kind === "spent" ? e.note || c?.name || t("groupEntry.kinds.spent") : e.note || t(`groupEntry.kinds.${e.kind}`);
+                  const detail =
+                    e.kind === "spent"
+                      ? [c?.name, e.memberId ? t("groupEntry.paidBy", { name: name(e.memberId) }) : t("groupEntry.fromPot")]
+                      : e.kind === "put_in"
+                        ? [name(e.memberId)]
+                        : [`${name(e.memberId)} → ${name(e.toMemberId)}`];
+                  return (
+                    <li key={e.id}>
+                      <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50">
+                        <span
+                          aria-hidden
+                          className="grid size-8 shrink-0 place-items-center rounded-full"
+                          style={{ background: `color-mix(in oklab, ${c?.colour ?? "#a3e635"} 18%, transparent)` }}
+                        >
+                          {createElement(e.kind === "spent" ? categoryIcon(c?.icon ?? "") : e.kind === "put_in" ? HandCoins : ArrowRightLeft, {
+                            className: "size-4",
+                            style: { color: c?.colour },
+                          })}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{title}</span>
+                          <span className="block truncate text-sm text-muted-foreground">{detail.filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <span className={cls("font-medium whitespace-nowrap tabular-nums", e.kind === "put_in" && "text-primary")}>
+                          {e.kind === "spent" ? "−" : e.kind === "put_in" ? "+" : ""}
+                          {fmt(e.amount)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

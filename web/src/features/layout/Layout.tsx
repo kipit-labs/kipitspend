@@ -1,4 +1,4 @@
-import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target } from "lucide-react";
+import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target, Users } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
@@ -13,13 +13,14 @@ import { useOnline } from "@/lib/online";
 import { setTitle } from "@/lib/title";
 
 /** Each nav entry with the paths that are its pages; a path matches itself and what is under it. `tab: false` entries
- * sit under More on phones. Groups (phase 2) takes the fourth tab when it comes. */
+ * sit under More on phones. */
 const groups = [
   {
     items: [
       { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/"] },
       { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },
       { href: "/budgets", icon: Target, label: "nav.budgets", paths: ["/budgets"] },
+      { href: "/groups", icon: Users, label: "nav.groups", paths: ["/groups"] },
       { href: "/recurring", icon: Repeat, label: "nav.recurring", paths: ["/recurring"], tab: false },
       { href: "/categories", icon: Shapes, label: "nav.categories", paths: ["/categories"], tab: false },
     ],
@@ -38,7 +39,7 @@ const under = (path: string, paths: string[]) =>
 
 /**
  * The signed-in app: an icon rail from md, a full sidebar from lg, a bottom tab bar on phones (Overview, Activity,
- * Budgets, the rest under More).
+ * Budgets, Groups, the rest under More).
  */
 export function Layout() {
   const { t } = useTranslation();
@@ -95,8 +96,8 @@ export function Layout() {
       >
         <Outlet />
       </div>
-      {/* The import's steps end with their own buttons, where this one would sit. */}
-      {!under(path, ["/import"]) && <AddEntry floating />}
+      {/* The import's steps end with their own buttons, where this one would sit; a group adds to itself. */}
+      {!under(path, ["/import"]) && !path.startsWith("/groups/") && <AddEntry floating />}
     </AppShell>
   );
 }
