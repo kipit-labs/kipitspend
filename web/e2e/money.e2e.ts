@@ -77,8 +77,28 @@ test("categories: add, reorder, archive", async ({ page, account: _ }) => {
 
   const list = page.getByRole("tabpanel").getByRole("list").first();
   await expect(list.getByRole("listitem").last()).toHaveText("Pets");
-  await page.getByRole("button", { name: "Move Pets up" }).click();
+  // From the keyboard: Space picks it up, the arrow moves it, Space drops it.
+  const handle = page.getByRole("button", { name: "Move Pets" });
+  await handle.focus();
+  // What a screen reader hears says when each step has landed.
+  const heard = page.getByRole("status").filter({ hasText: /Pets/ });
+  await page.keyboard.press("Space");
+  await expect(heard).toHaveText(/position 11 of 11/);
+  await page.keyboard.press("ArrowUp");
+  await expect(heard).toHaveText("Pets moved to position 10 of 11.");
+  await page.keyboard.press("Space");
+  await expect(heard).toHaveText("Pets dropped at position 10 of 11.");
   await expect(list.getByRole("listitem").nth(-2)).toHaveText("Pets");
+  // Dragged by its handle to the top, it stays there once saved.
+  const top = (await list.getByRole("listitem").first().boundingBox())!;
+  const from = (await handle.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  for (const step of [0.25, 0.5, 0.75, 1]) await page.mouse.move(from.x + from.width / 2, from.y + (top.y + 4 - from.y) * step);
+  await page.mouse.up();
+  await expect(list.getByRole("listitem").first()).toHaveText("Pets");
+  await page.reload();
+  await expect(list.getByRole("listitem").first()).toHaveText("Pets");
 
   await page.getByRole("button", { name: "Edit Pets" }).click();
   await dialog.getByRole("button", { name: "Archive" }).click();

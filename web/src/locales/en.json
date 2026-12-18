@@ -99,8 +99,6 @@
       "expense": "Spending",
       "income": "Income"
     },
-    "up": "Move {{name}} up",
-    "down": "Move {{name}} down",
     "edit": "Edit {{name}}",
     "archived_one": "{{count}} archived",
     "archived_other": "{{count}} archived",
@@ -110,7 +108,8 @@
     "colourN": "Colour {{n}}",
     "archive": "Archive",
     "unarchive": "Bring back",
-    "save": "Save"
+    "save": "Save",
+    "move": "Move {{name}}"
   },
   "methods": {
     "title": "Payment methods",
@@ -301,5 +300,12 @@
     "timeZone": "Time zone",
     "theme": "Theme",
     "private": "Your entries, budgets and imports are visible to you only, admins included."
+  },
+  "sortable": {
+    "instructions": "To move it, press Space, then the up and down arrows; Space again to drop it, Escape to cancel.",
+    "picked": "Picked up {{name}}, position {{position}} of {{total}}.",
+    "moved": "{{name}} moved to position {{position}} of {{total}}.",
+    "dropped": "{{name}} dropped at position {{position}} of {{total}}.",
+    "cancelled": "Moving {{name}} cancelled."
   }
 }

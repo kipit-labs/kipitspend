@@ -100,8 +100,6 @@
       "expense": "Dépenses",
       "income": "Revenus"
     },
-    "up": "Monter {{name}}",
-    "down": "Descendre {{name}}",
     "edit": "Modifier {{name}}",
     "archived_one": "{{count}} archivée",
     "archived_many": "{{count}} archivées",
@@ -112,7 +110,8 @@
     "colourN": "Couleur {{n}}",
     "archive": "Archiver",
     "unarchive": "Rétablir",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "move": "Déplacer {{name}}"
   },
   "methods": {
     "title": "Moyens de paiement",
@@ -317,5 +316,12 @@
     "timeZone": "Fuseau horaire",
     "theme": "Thème",
     "private": "Vos opérations, budgets et imports ne sont visibles que par vous, administrateurs compris."
+  },
+  "sortable": {
+    "instructions": "Pour la déplacer, appuyez sur Espace, puis sur les flèches haut et bas ; Espace à nouveau pour la poser, Échap pour annuler.",
+    "picked": "{{name}} prise, position {{position}} sur {{total}}.",
+    "moved": "{{name}} déplacée en position {{position}} sur {{total}}.",
+    "dropped": "{{name}} posée en position {{position}} sur {{total}}.",
+    "cancelled": "Déplacement de {{name}} annulé."
   }
 }

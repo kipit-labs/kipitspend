@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { SortableList } from "@kipit-labs/kipitidy/sortable-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kipit-labs/kipitidy/tabs";
 
 import { CategoryIcon } from "@/features/entries/parts";
@@ -52,49 +53,49 @@ export function Categories() {
   );
 }
 
-// shortcut: moved by buttons, one step at a time; drag to reorder (docs/design.md, Categories) waits for a later pass.
+/** Active categories, reordered by dragging their handle (or Space and the arrows). */
 function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit: (c: Category) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const order = useMutation({
     mutationFn: (ids: string[]) => api.orderCategories(kind, ids),
+    // Shown in the new order at once; the server's list replaces it once saved, or puts it back on an error.
+    onMutate: (ids) =>
+      qc.setQueryData<Category[]>(categoriesQuery.queryKey, (all = []) => {
+        const at = new Map(ids.map((id, i) => [id, i]));
+        const mine = all.filter((c) => at.has(c.id)).sort((x, y) => at.get(x.id)! - at.get(y.id)!);
+        return [...all.filter((c) => !at.has(c.id)), ...mine];
+      }),
     onSettled: () => qc.invalidateQueries({ queryKey: categoriesQuery.queryKey }),
   });
-  const move = (i: number, by: number) => {
-    const ids = list.map((c) => c.id);
-    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
-    order.mutate(ids);
-  };
   return (
-    <ul className="divide-y rounded-xl border bg-card">
-      {list.map((c, i) => (
-        <li key={c.id} className="flex items-center gap-3 p-3">
+    <SortableList
+      items={list}
+      getId={(c) => c.id}
+      itemLabel={(c) => c.name}
+      onReorder={(ids) => order.mutate(ids)}
+      label={t(`categories.kinds.${kind}`)}
+      handleLabel={(name) => t("categories.move", { name })}
+      messages={{
+        instructions: t("sortable.instructions"),
+        picked: (name, position, total) => t("sortable.picked", { name, position, total }),
+        moved: (name, position, total) => t("sortable.moved", { name, position, total }),
+        dropped: (name, position, total) => t("sortable.dropped", { name, position, total }),
+        cancelled: (name) => t("sortable.cancelled", { name }),
+      }}
+      className="divide-y rounded-xl border bg-card"
+      itemClassName="first:rounded-t-xl last:rounded-b-xl"
+      renderItem={(c, handle) => (
+        <div className="flex items-center gap-3 p-3">
+          {handle}
           <CategoryIcon category={c} />
           <span className="flex-1 truncate">{c.name}</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("categories.up", { name: c.name })}
-            disabled={i === 0 || order.isPending}
-            onClick={() => move(i, -1)}
-          >
-            <ArrowUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("categories.down", { name: c.name })}
-            disabled={i === list.length - 1 || order.isPending}
-            onClick={() => move(i, 1)}
-          >
-            <ArrowDown />
-          </Button>
           <Button variant="ghost" size="icon-sm" aria-label={t("categories.edit", { name: c.name })} onClick={() => onEdit(c)}>
             <Pencil />
           </Button>
-        </li>
-      ))}
-    </ul>
+        </div>
+      )}
+    />
   );
 }
 
