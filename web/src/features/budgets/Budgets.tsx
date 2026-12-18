@@ -135,13 +135,14 @@ function LimitFields({ editing, close }: { editing: Editing; close: () => void }
   });
   return (
     <form
-      className="space-y-4 px-4"
+      className="flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
         if (amount) save.mutate(amount);
       }}
     >
+      <div className="space-y-4 px-4 pb-4">
       <FloatingInput
         label={t("budgets.limit", { currency: home })}
         inputMode="decimal"
@@ -153,7 +154,8 @@ function LimitFields({ editing, close }: { editing: Editing; close: () => void }
         aria-invalid={tried && !amount}
         description={tried && !amount ? t("errors.invalid_limit") : undefined}
       />
-      <ResponsiveSheetFooter className="px-0">
+      </div>
+      <ResponsiveSheetFooter>
         {editing.limit && (
           <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate(0)}>
             {t("budgets.remove")}

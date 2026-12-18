@@ -169,7 +169,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
 
   return (
     <form
-      className="space-y-4 px-4"
+      className="flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         submit(false);
@@ -181,6 +181,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
         }
       }}
     >
+      <div className="space-y-4 px-4 pb-4">
       <Segmented
         label={t("entry.kind")}
         value={v.kind}
@@ -303,7 +304,8 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
         </div>
       )}
 
-      <ResponsiveSheetFooter className="px-0">
+      </div>
+      <ResponsiveSheetFooter>
         {editing ? (
           <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("entry.delete")}
