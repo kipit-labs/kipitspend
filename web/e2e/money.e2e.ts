@@ -92,18 +92,19 @@ test("categories: add, reorder, archive", async ({ page, account: _ }) => {
   await page.keyboard.press("Space");
   await expect(heard).toHaveText("Pets dropped at position 10 of 11.");
   await expect(list.getByRole("listitem").nth(-2)).toHaveText("Pets");
-  // Dragged by its handle to the top, it stays there once saved.
-  const top = (await list.getByRole("listitem").first().boundingBox())!;
+  // Dragged by its handle two rows up (rows near each other: on a phone the top one can be scrolled away), it stays
+  // there once saved.
+  const top = (await list.getByRole("listitem").nth(7).boundingBox())!;
   const from = (await handle.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   for (const step of [0.25, 0.5, 0.75, 1]) await page.mouse.move(from.x + from.width / 2, from.y + (top.y + 4 - from.y) * step);
   const saved = page.waitForResponse((r) => r.url().endsWith("/categories/order") && r.ok());
   await page.mouse.up();
-  await expect(list.getByRole("listitem").first()).toHaveText("Pets");
+  await expect(list.getByRole("listitem").nth(7)).toHaveText("Pets");
   await saved;
   await page.reload();
-  await expect(list.getByRole("listitem").first()).toHaveText("Pets");
+  await expect(list.getByRole("listitem").nth(7)).toHaveText("Pets");
 
   await page.getByRole("button", { name: "Edit Pets" }).click();
   await dialog.getByRole("button", { name: "Archive" }).click();
