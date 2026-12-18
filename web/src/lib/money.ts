@@ -88,6 +88,27 @@ export function split(amount: number, weights: number[]): number[] {
   return parts;
 }
 
+/** A slice of an amount up to `upTo` minor units (0: no limit, the last one) from the previous one's, at `bp` basis
+ * points (10000 is 100 %). */
+export interface Bracket {
+  upTo: number;
+  bp: number;
+}
+
+/** The part of amount its brackets give, as tax brackets do: each slice at its rate, the sum rounded half up. */
+export function tiered(amount: number, brackets: Bracket[]): number {
+  let sum = 0n;
+  let from = 0;
+  for (const b of brackets) {
+    const to = b.upTo > 0 ? Math.min(amount, b.upTo) : amount;
+    if (to > from) {
+      sum += BigInt(to - from) * BigInt(b.bp);
+      from = to;
+    }
+  }
+  return Number((sum + 5000n) / 10000n);
+}
+
 /** An amount repeated every `every` days, weeks or months, as much a month: an average year's 365 days, 52 weeks. */
 export function perMonth(amount: number, every: number, unit: "day" | "week" | "month"): number {
   const [num, den] = { day: [365n, 12n], week: [52n, 12n], month: [1n, 1n] }[unit];

@@ -73,5 +73,18 @@
     { "amount": 500, "weights": [0, 1, 1], "out": [0, 250, 250] },
     { "amount": 501, "weights": [0, 1, 1], "out": [0, 251, 250] },
     { "amount": 700, "weights": [5], "out": [700] }
+  ],
+  "tiered": [
+    { "amount": 4000, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 2750 },
+    { "amount": 2000, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 1000 },
+    { "amount": 2500, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 1250 },
+    { "amount": 2501, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 1251 },
+    { "amount": 2499, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 1250 },
+    { "amount": 1, "brackets": [{ "upTo": 2500, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 1 },
+    { "amount": 3001, "brackets": [{ "upTo": 0, "bp": 3333 }], "out": 1000 },
+    { "amount": 5000, "brackets": [{ "upTo": 1000, "bp": 0 }, { "upTo": 3000, "bp": 5000 }, { "upTo": 0, "bp": 10000 }], "out": 3000 },
+    { "amount": 999, "brackets": [{ "upTo": 1000, "bp": 0 }, { "upTo": 0, "bp": 10000 }], "out": 0 },
+    { "amount": 9999999999999, "brackets": [{ "upTo": 0, "bp": 10000 }], "out": 9999999999999 },
+    { "amount": 9999999999999, "brackets": [{ "upTo": 1, "bp": 1 }, { "upTo": 0, "bp": 9999 }], "out": 9998999999998 }
   ]
 }

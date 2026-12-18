@@ -10,7 +10,8 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
   `internal/money` and `web/src/lib/money`, which share test vectors (`internal/money/testdata/vectors.json`).
 - Dates are calendar dates (`YYYY-MM-DD`) in the person's time zone; times (created, updated) are UTC.
 - Privacy: every repository method that reads or writes money takes the owner's id. Someone else's entry is
-  `404 not_found`, admins included; no admin route lists or reads money.
+  `404 not_found`, admins included; no admin route lists or reads money. The one exception: a group's share link (read-only,
+  that group only, until it expires or is revoked).
 - Small is the point: RAM budgets are in `docs/design.md` (Memory budgets). No dependency for a few lines, Go or web
   (the CSV parser and money formatting are our own code).
 - Clean architecture, dependencies point inward: `internal/domain` (entities, ports, coded errors, rules several use
