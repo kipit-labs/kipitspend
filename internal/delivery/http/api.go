@@ -19,6 +19,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 )
@@ -37,6 +38,7 @@ type Services struct {
 	Entries    *entries.Service
 	Budgets    *budgets.Service
 	Recurring  *recurring.Service
+	Imports    *imports.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -71,6 +73,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountMoney(mux, s.Categories, s.Entries)
 	a.mountBudgets(mux, s.Budgets)
 	a.mountRecurring(mux, s.Recurring)
+	a.mountImports(mux, s.Imports)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})
