@@ -164,6 +164,11 @@ splits and no plan lines.
   anyone's account id. It lasts 1 to 365 days, and any member can revoke it before. The token is 32 random bytes,
   only its SHA-256 is stored; an unknown, expired or revoked token is `404 not_found`. It is the one read of money
   without its owner's session, scoped to one group and to the token's life.
+- **Months (designed 2026-12-18):** a group reads month by month (the current one first, a month picker): the month's
+  entries, what came in and was spent, each member's put in and part that month, what they carried over from before
+  it, and their balance, even up and closing payments as it ends; later entries don't count. "Settle {month}" records
+  its closing payments on its last day (today for the current month): the month is settled when none are left, a
+  state worked out, not stored. A share link reads month by month too.
 - Visibility: members only, admins included, and the share links they make; a guest has no login in phase 2. A person who leaves, or deletes their
   account, becomes a guest by name in the group's history.
 

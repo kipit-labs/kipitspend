@@ -64,7 +64,7 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 	})
 
 	mux.HandleFunc("GET /api/groups/{id}/entries", func(w http.ResponseWriter, r *http.Request) {
-		es, err := gs.Entries(r.Context(), a.me(r).ID, r.PathValue("id"))
+		es, err := gs.Entries(r.Context(), a.me(r).ID, r.PathValue("id"), r.URL.Query().Get("month"))
 		a.reply(w, http.StatusOK, es, err)
 	})
 	mux.HandleFunc("POST /api/groups/{id}/entries", func(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +72,15 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		if a.decode(w, r, &in) {
 			e, err := gs.AddEntry(r.Context(), a.me(r).ID, r.PathValue("id"), in)
 			a.reply(w, http.StatusCreated, e, err)
+		}
+	})
+	mux.HandleFunc("POST /api/groups/{id}/settle", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Month string `json:"month"`
+		}
+		if a.decode(w, r, &in) {
+			es, err := gs.Settle(r.Context(), a.me(r), r.PathValue("id"), in.Month)
+			a.reply(w, http.StatusOK, es, err)
 		}
 	})
 	mux.HandleFunc("PUT /api/groups/{id}/entries/{entry}", func(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +136,7 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Robots-Tag", "noindex")
 		h.Set("Cache-Control", "no-store")
-		v, err := gs.Shared(r.Context(), r.PathValue("token"))
+		v, err := gs.Shared(r.Context(), r.PathValue("token"), r.URL.Query().Get("month"))
 		a.reply(w, http.StatusOK, v, err)
 	})
 

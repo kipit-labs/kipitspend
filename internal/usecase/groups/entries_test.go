@@ -240,7 +240,7 @@ func TestEntriesStoreFails(t *testing.T) {
 	for _, m := range []string{"GetGroup", "ListGroupEntries"} {
 		s, w := newWorld()
 		w.fail = m
-		if _, err := s.Entries(ctx, "ana", "g"); !errors.Is(err, errDisk) {
+		if _, err := s.Entries(ctx, "ana", "g", ""); !errors.Is(err, errDisk) {
 			t.Errorf("entries, %s: %v", m, err)
 		}
 		if _, err := s.List(ctx, "ana"); m == "ListGroupEntries" && !errors.Is(err, errDisk) {

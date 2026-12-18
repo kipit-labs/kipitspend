@@ -24,7 +24,7 @@ func TestSummarizeCouple(t *testing.T) {
 	if s.In != 170000 || s.Spent != 165000 || s.Left != 5000 {
 		t.Fatalf("totals %+v", s)
 	}
-	want := []Balance{{"mat", 120000, 99000, 21000}, {"lea", 50000, 66000, -16000}}
+	want := []Balance{{"mat", 120000, 99000, 21000, 0}, {"lea", 50000, 66000, -16000, 0}}
 	if !reflect.DeepEqual(s.Balances, want) {
 		t.Fatalf("balances %+v", s.Balances)
 	}

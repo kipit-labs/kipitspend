@@ -36,7 +36,11 @@ type Entries struct {
 	Summary Summary             `json:"summary"`
 }
 
-func (s *Service) Entries(ctx context.Context, user, group string) (Entries, error) {
+// Entries are the group's entries and summary: all of them for month "", else the month's (YYYY-MM, MonthOf).
+func (s *Service) Entries(ctx context.Context, user, group, month string) (Entries, error) {
+	if month != "" && !isMonth(month) {
+		return Entries{}, invalid("month")
+	}
 	g, err := s.repo.GetGroup(ctx, user, group)
 	if err != nil {
 		return Entries{}, err
@@ -44,6 +48,10 @@ func (s *Service) Entries(ctx context.Context, user, group string) (Entries, err
 	es, err := s.entries.ListGroupEntries(ctx, user, group)
 	if err != nil {
 		return Entries{}, err
+	}
+	if month != "" {
+		es, sum := MonthOf(g.Members, es, month)
+		return Entries{Entries: es, Summary: sum}, nil
 	}
 	return Entries{Entries: es, Summary: Summarize(g.Members, es)}, nil
 }
