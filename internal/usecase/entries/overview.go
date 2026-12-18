@@ -15,12 +15,13 @@ const (
 )
 
 // Overview is a month at a glance: the totals of it and the months before (Months, oldest first, the month last), its
-// spending by category, and its latest entries.
+// spending by category, the limits to measure it against, and its latest entries.
 type Overview struct {
 	Month      string                 `json:"month"`
 	Currency   string                 `json:"currency"`
 	Months     []domain.MonthTotals   `json:"months"`
 	ByCategory []domain.CategoryTotal `json:"byCategory"`
+	Budgets    []domain.Budget        `json:"budgets"`
 	Latest     []domain.Entry         `json:"latest"`
 }
 
@@ -49,6 +50,9 @@ func (s *Service) Overview(ctx context.Context, me domain.User, month string) (O
 		}
 	}
 	if o.ByCategory, err = s.entries.CategoryTotals(ctx, me.ID, month, domain.Expense); err != nil {
+		return Overview{}, err
+	}
+	if o.Budgets, err = s.budgets.ListBudgets(ctx, me.ID); err != nil {
 		return Overview{}, err
 	}
 	o.Latest, err = s.entries.ListEntries(ctx, me.ID, domain.EntryFilter{Month: month}, OverviewLatest)

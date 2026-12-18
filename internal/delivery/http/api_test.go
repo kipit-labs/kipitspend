@@ -25,6 +25,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/passkeys"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
+	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
@@ -70,7 +71,8 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	}
 	t.Cleanup(acc.Wait)
 	a := New(Services{Accounts: acc, Users: users.NewService(st, false),
-		Categories: categories.NewService(st), Entries: entries.NewService(st, st, domain.SystemClock{})}, cfg, log)
+		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, domain.SystemClock{}),
+		Budgets: budgets.NewService(st, st)}, cfg, log)
 	apis.Store(a, wired{st, acc})
 	return a
 }

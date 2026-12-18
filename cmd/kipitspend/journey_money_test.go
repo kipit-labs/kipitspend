@@ -164,6 +164,47 @@ func TestJourneyMoney(t *testing.T) {
 	}
 }
 
+// Limits: one overall, one per spending category, none on income nor on another person's category.
+func TestJourneyBudgets(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
+	cs := mustCategories(t, ana)
+	food, salary := byName(t, cs, "expense", "Food"), byName(t, cs, "income", "Salary")
+	want(t, "overall", ana.do("PUT", "/api/budgets", map[string]any{"categoryId": nil, "monthLimit": 150000}, nil), http.StatusNoContent)
+	want(t, "food", ana.do("PUT", "/api/budgets", map[string]any{"categoryId": food, "monthLimit": 30000}, nil), http.StatusNoContent)
+	want(t, "food again", ana.do("PUT", "/api/budgets", map[string]any{"categoryId": food, "monthLimit": 25000}, nil), http.StatusNoContent)
+	want(t, "income", ana.do("PUT", "/api/budgets", map[string]any{"categoryId": salary, "monthLimit": 1}, nil),
+		http.StatusBadRequest, "budget_category")
+	want(t, "negative", ana.do("PUT", "/api/budgets", map[string]any{"monthLimit": -1}, nil), http.StatusBadRequest, "invalid_limit")
+	want(t, "admin on Ana's", adm.do("PUT", "/api/budgets", map[string]any{"categoryId": food, "monthLimit": 1}, nil),
+		http.StatusBadRequest, "budget_category")
+
+	type budget struct {
+		CategoryID string
+		MonthLimit int64
+	}
+	var bs []budget
+	want(t, "budgets", ana.do("GET", "/api/budgets", nil, &bs), http.StatusOK)
+	if !slices.Equal(bs, []budget{{"", 150000}, {food, 25000}}) {
+		t.Fatalf("budgets %+v", bs)
+	}
+	var o struct{ Budgets []budget }
+	want(t, "overview", ana.do("GET", "/api/overview", nil, &o), http.StatusOK)
+	if len(o.Budgets) != 2 {
+		t.Fatalf("overview budgets %+v", o.Budgets)
+	}
+	want(t, "admin's", adm.do("GET", "/api/budgets", nil, &bs), http.StatusOK)
+	if len(bs) != 0 {
+		t.Fatalf("admin sees %+v", bs)
+	}
+	want(t, "remove", ana.do("PUT", "/api/budgets", map[string]any{"categoryId": food, "monthLimit": nil}, nil), http.StatusNoContent)
+	ana.do("GET", "/api/budgets", nil, &bs)
+	if len(bs) != 1 {
+		t.Fatalf("after removing %+v", bs)
+	}
+}
+
 func mustCategories(t *testing.T, c *client) []category {
 	t.Helper()
 	var cs []category

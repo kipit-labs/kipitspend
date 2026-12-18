@@ -82,12 +82,16 @@ export type EntryFilter = { month?: string; category?: string; kind?: Kind; q?: 
 /** A page of entries, newest first, with the totals of all the filter picks; next asks for the page after. */
 export type EntryPage = { entries: Entry[]; totals: Totals; next?: string };
 
+/** A monthly limit in the home currency, on a spending category or, for "", on all spending. */
+export type Budget = { categoryId: string; monthLimit: number };
+
 export type Overview = {
   month: string;
   currency: string;
   /** The six months to month, oldest first. */
   months: (Totals & { month: string })[];
   byCategory: { categoryId: string; amount: number }[];
+  budgets: Budget[];
   latest: Entry[];
 };
 
@@ -117,6 +121,10 @@ export const api = {
         throw err;
       },
     ),
+
+  budgets: () => request<Budget[]>("/budgets"),
+  /** Sets the limit of categoryId ("" for all spending); 0 removes it. */
+  setBudget: (b: Budget) => request<void>("/budgets", json("PUT", b)),
 
   categories: () => request<Category[]>("/categories"),
   createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),
