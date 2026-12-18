@@ -1,5 +1,7 @@
 import type { Account, AuthState as AccountsState } from "@kipit-labs/accounts";
 
+import type { Bracket } from "./money";
+
 export { isAdmin } from "@kipit-labs/accounts";
 
 export class ApiError extends Error {
@@ -173,6 +175,8 @@ export type GroupEntryInput = {
   memberId?: string;
   toMemberId?: string;
   for?: string[];
+  /** Shares a spent entry by the group's rule instead of the weights; it needs a member who paid. */
+  ruleId?: string;
 };
 
 export type Share = { memberId: string; amount: number };
@@ -193,6 +197,11 @@ export type Balance = { memberId: string; putIn: number; part: number; balance: 
 export type Payment = { from: string; to: string; amount: number };
 
 export type Summary = { in: number; spent: number; left: number; balances: Balance[]; evenUp: Payment[]; close: Payment[] };
+
+/** What the members an expense is for owe, instead of their weights: brackets of its amount, as tax brackets. */
+export type Rule = { id: string; name: string; brackets: Bracket[]; default: boolean };
+
+export type RuleInput = Omit<Rule, "id">;
 
 /** The person's own settings for a group: the category ("" for their Shared one) and rate of the entries it writes. */
 export type Mine = { categoryId: string; rate: string };
@@ -270,6 +279,10 @@ export const api = {
   addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries`, json("POST", e)),
   putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries/${entry}`, json("PUT", e)),
   deleteGroupEntry: (id: string, entry: string) => request<void>(`/groups/${id}/entries/${entry}`, { method: "DELETE" }),
+  rules: (id: string) => request<Rule[]>(`/groups/${id}/rules`),
+  addRule: (id: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules`, json("POST", r)),
+  putRule: (id: string, rule: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules/${rule}`, json("PUT", r)),
+  deleteRule: (id: string, rule: string) => request<void>(`/groups/${id}/rules/${rule}`, { method: "DELETE" }),
   mine: (id: string) => request<Mine>(`/groups/${id}/mine`),
   setMine: (id: string, m: Mine) => request<Mine>(`/groups/${id}/mine`, json("PUT", m)),
 

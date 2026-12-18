@@ -425,6 +425,30 @@
     "forNobody": "It needs to be for someone.",
     "ownHint": "It counts as {{amount}} you put in, and as your spending.",
     "paidBy": "{{name}} paid",
-    "fromPot": "from the pot"
+    "fromPot": "from the pot",
+    "split": "Shared",
+    "byParts": "By parts",
+    "forNobodyElse": "It needs to be for someone besides who paid."
+  },
+  "rules": {
+    "title": "Rules",
+    "hint": "What those an expense is for owe, by brackets of its amount: e.g. 50 % up to 25, 100 % above. The rest is the payer's.",
+    "add": "Add a rule",
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "isDefault": "preselected",
+    "name": "Rule name",
+    "brackets": "Brackets",
+    "limit": "Bracket {{n}}: up to ({{currency}})",
+    "share": "Bracket {{n}}: %",
+    "rest": "Above",
+    "all": "Any amount",
+    "removeBracket": "Remove bracket {{n}}",
+    "addBracket": "Add a bracket",
+    "default": "Preselected for new expenses",
+    "save": "Save the rule",
+    "percent": "{{value}}%",
+    "upTo": "{{percent}} up to {{amount}}",
+    "above": "{{percent}} above"
   }
 }

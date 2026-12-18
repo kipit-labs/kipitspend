@@ -10,6 +10,7 @@ export const useGroup = (id: string) => useQuery({ queryKey: ["groups", id], que
 export const useGroupEntries = (id: string) => useQuery({ queryKey: ["groups", id, "entries"], queryFn: () => api.groupEntries(id) });
 export const useGroupCategories = (id: string) =>
   useQuery({ queryKey: ["groups", id, "categories"], queryFn: () => api.groupCategories(id), staleTime: Infinity });
+export const useGroupRules = (id: string) => useQuery({ queryKey: ["groups", id, "rules"], queryFn: () => api.rules(id) });
 export const usePeople = () => useQuery({ queryKey: ["people"], queryFn: api.people });
 
 /** After a change to a group's entries: the group, the list's totals, and the person's own entries they write. */
