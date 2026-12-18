@@ -72,7 +72,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - **A group** — tabs Activity and Members. **Activity:** as the personal one, money put in and spent, each line
   saying who put it in or who paid (or "from the pot"); the pot's total and what is left on top. **Members:** a bar
   per member, what they put in against their part of what was spent, and "Even up": who should put in how much.
-- **Add to a group** — Spent (amount, category, note, paid from the pot or by a member) or Put in (amount, who); the
+- **Add to a group** — Spent (amount, category, note, paid from the pot or by a member, For: a switch per member, all on) or Put in (amount, who); the
   sheet says that what you put in counts as your spending.
 
 ## Features in v1, and what waits
@@ -141,10 +141,12 @@ splits and no plan lines.
   categories (seeded like a person's). Members are people of this instance or guests (a name, linked to a person
   later, keeping their history), each with a part: a weight, equal by default (a couple at 60/40 sets 3 and 2).
 - **Pot entries:** *put in* (a member, an amount, a date: a transfer to the joint account, cash in the kitty) or
-  *spent* (amount, category, note, date, paid from the pot or by a member). A member paying a group expense with their
+  *spent* (amount, category, note, date, paid from the pot or by a member, and For: the members it was for, all by
+  default; "Car to Sintra" for three of four). A member paying a group expense with their
   own card puts that amount in and spends it at once.
-- **Balances:** left in the pot = put in − spent. Each member's part of what was spent = spent × weight / total
-  weights (`money.Split`, exact to the minor unit); ahead or behind = what they put in − their part. "Even up"
+- **Balances:** left in the pot = put in − spent. A spent entry is shared on save among its For members by their
+  weights (`money.Split`, exact to the minor unit) and the shares are stored, so a later change of weights applies
+  to new entries only; a member's part = the sum of their shares; ahead or behind = what they put in − their part. "Even up"
   proposes the put-ins (or, when closing a group, the payments between members, at most members − 1) that bring
   everyone to their part.
 - **Personal view:** what you put in, including a group expense you paid yourself, is one expense entry of yours on
@@ -222,7 +224,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 Phase 2 adds `groups` (id, name, kind, currency, starts, ends, budget, created_at), `members` (id, group_id, user_id
 or guest_name, weight, category_id and rate for the person's own entries, left_at) and `pot_entries` (id, group_id,
 kind put_in|spent, date, amount, category_id, note, member_id (NULL = from the pot), created_by, created_at,
-updated_at). A person's own entry for a put-in keeps `entries.group_id` and a new `pot_entry_id`; `entries.paid_by`
+updated_at) and `pot_shares` (pot_entry_id, member_id, amount; they add up to the entry's amount). A person's own entry for a put-in keeps `entries.group_id` and a new `pot_entry_id`; `entries.paid_by`
 stays unused. A group's categories are `categories` rows with a `group_id` instead of an owner.
 
 ## HTTP API
@@ -349,6 +351,7 @@ One PR stack per phase.
 - **Phase 2 guests:** a read-only link to a group's balances for someone without an account?
 - **Where the first install runs** — the homelab with ArgoCD like kipitchat, or a kipitiny server.
 - **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
-  weights, equal by default; what you put in counts as one expense of yours, not your share of the pot's categories.
+  weights, equal by default; each expense has For (all by default, some members switched off), like Tricount, so
+  friends on a trip note who paid each time and close with the payments; what you put in counts as one expense of yours, not your share of the pot's categories.
 - **Taking money out of a pot** (evening up the other way, closing it): a negative put-in, or an income entry of
   yours?
