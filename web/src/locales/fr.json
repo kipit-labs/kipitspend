@@ -60,7 +60,8 @@
     "search": "Chercher dans les notes",
     "empty": "Aucune opération",
     "emptyDescription": "Les opérations du mois qui correspondent s'affichent ici.",
-    "more": "Afficher plus"
+    "more": "Afficher plus",
+    "recurring": "Récurrente"
   },
   "totals": {
     "income": "Revenus",
@@ -165,6 +166,44 @@
     "limit": "Limite par mois ({{currency}})",
     "remove": "Retirer",
     "save": "Enregistrer"
+  },
+  "recurring": {
+    "new": "Nouvelle opération récurrente",
+    "edit": "Modifier l'opération récurrente",
+    "repeat": "Répéter",
+    "every": "Tous les",
+    "unit": "Période",
+    "units": {
+      "day_one": "jour",
+      "day_many": "jours",
+      "day_other": "jours",
+      "week_one": "semaine",
+      "week_many": "semaines",
+      "week_other": "semaines",
+      "month_one": "mois",
+      "month_many": "mois",
+      "month_other": "mois"
+    },
+    "from": "Première date",
+    "next": "Prochaine date",
+    "deleted": "Opération récurrente supprimée",
+    "empty": "Aucune opération récurrente",
+    "emptyDescription": "Loyer, salaire, abonnements : ajoutez-les une fois, ils reviennent tout seuls.",
+    "everyN": {
+      "day_one": "Tous les jours",
+      "day_many": "Tous les {{count}} jours",
+      "day_other": "Tous les {{count}} jours",
+      "week_one": "Toutes les semaines",
+      "week_many": "Toutes les {{count}} semaines",
+      "week_other": "Toutes les {{count}} semaines",
+      "month_one": "Tous les mois",
+      "month_many": "Tous les {{count}} mois",
+      "month_other": "Tous les {{count}} mois"
+    },
+    "paused": "En pause",
+    "nextOn": "prochaine le {{date}}",
+    "active": "{{name}} active",
+    "monthly": "Par mois, environ"
   },
   "errors": {
     "generic": "Une erreur est survenue",

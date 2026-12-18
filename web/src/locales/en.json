@@ -60,7 +60,8 @@
     "search": "Search notes",
     "empty": "No entries",
     "emptyDescription": "Entries of this month that match show here.",
-    "more": "Show more"
+    "more": "Show more",
+    "recurring": "Recurring"
   },
   "totals": {
     "income": "Income",
@@ -162,6 +163,38 @@
     "limit": "Limit a month ({{currency}})",
     "remove": "Remove",
     "save": "Save"
+  },
+  "recurring": {
+    "new": "New recurring entry",
+    "edit": "Edit recurring entry",
+    "repeat": "Repeat",
+    "every": "Every",
+    "unit": "Period",
+    "units": {
+      "day_one": "day",
+      "day_other": "days",
+      "week_one": "week",
+      "week_other": "weeks",
+      "month_one": "month",
+      "month_other": "months"
+    },
+    "from": "First date",
+    "next": "Next date",
+    "deleted": "Recurring entry deleted",
+    "empty": "No recurring entries",
+    "emptyDescription": "Rent, salary, subscriptions: add them once, they come back on their own.",
+    "everyN": {
+      "day_one": "Every day",
+      "day_other": "Every {{count}} days",
+      "week_one": "Every week",
+      "week_other": "Every {{count}} weeks",
+      "month_one": "Every month",
+      "month_other": "Every {{count}} months"
+    },
+    "paused": "Paused",
+    "nextOn": "next {{date}}",
+    "active": "{{name}} active",
+    "monthly": "A month, about"
   },
   "errors": {
     "generic": "Something went wrong",

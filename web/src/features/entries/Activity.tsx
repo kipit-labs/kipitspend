@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/money";
 
 import { AddEntry } from "./AddEntry";
 import { EntrySheet } from "./EntrySheet";
-import { Amount, CategoryIcon, MonthPicker, Segmented } from "./parts";
+import { Amount, CategoryIcon, MonthPicker, RecurringMark, Segmented } from "./parts";
 import { byId, useCategories } from "./queries";
 
 type KindFilter = Kind | "all";
@@ -121,6 +121,7 @@ function EntryTable({ entries, categories, onEdit }: ListProps) {
                 <button type="button" className="text-left hover:underline" onClick={() => onEdit(e)}>
                   {label(e, c)}
                 </button>
+                <RecurringMark entry={e} />
               </TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
@@ -164,7 +165,10 @@ function ByDay({ entries, categories, onEdit }: ListProps) {
                     <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left">
                       <CategoryIcon category={c} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{label(e, c)}</span>
+                        <span className="block truncate">
+                          {label(e, c)}
+                          <RecurringMark entry={e} />
+                        </span>
                         {e.note && <span className="block truncate text-xs text-muted-foreground">{c?.name}</span>}
                       </span>
                       <AmountWithHome entry={e} />

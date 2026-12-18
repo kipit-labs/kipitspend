@@ -3,6 +3,7 @@ import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@kipit-labs/kipitidy/button";
+import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import {
@@ -14,7 +15,7 @@ import {
   ResponsiveSheetTitle,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
-import { api, type Entry, type EntryInput, type Kind } from "@/lib/api";
+import { api, type Entry, type EntryInput, type Kind, type Recurring, type Unit } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
@@ -27,39 +28,67 @@ import { refreshEntries, useCategories } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
 
-/** Adds an entry, or edits `entry`: a bottom sheet on phones, a dialog from md. Enter saves, Shift+Enter saves and
- * keeps the form open for another. */
-export function EntrySheet({ entry, open, onOpenChange }: { entry?: Entry; open: boolean; onOpenChange: (o: boolean) => void }) {
+type SheetProps = {
+  /** The entry edited. */
+  entry?: Entry;
+  /** The recurring template edited. */
+  template?: Recurring;
+  /** A new template: Repeat on, and no switch for it. */
+  repeat?: boolean;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+};
+
+/** Adds an entry or a recurring one, or edits `entry` or `template`: a bottom sheet on phones, a dialog from md. Enter
+ * saves, Shift+Enter saves and keeps the form open for another. */
+export function EntrySheet({ entry, template, repeat, open, onOpenChange }: SheetProps) {
   const { t } = useTranslation();
+  const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "entry.edit" : "entry.add";
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       <ResponsiveSheetContent>
         <ResponsiveSheetHeader>
-          <ResponsiveSheetTitle>{t(entry ? "entry.edit" : "entry.add")}</ResponsiveSheetTitle>
+          <ResponsiveSheetTitle>{t(title)}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("entry.description")}</ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
         {/* Mounted only while open, so each opening starts afresh. */}
-        {open && <Fields entry={entry} close={() => onOpenChange(false)} />}
+        {open && <Fields entry={entry} template={template} repeat={repeat} close={() => onOpenChange(false)} />}
       </ResponsiveSheetContent>
     </ResponsiveSheet>
   );
 }
 
 /** rate is null until typed: the last rate used for the pair shows meanwhile. */
-type Form = { kind: Kind; amount: string; currency: string; rate: string | null; categoryId: string; date: string; note: string };
+type Form = {
+  kind: Kind;
+  amount: string;
+  currency: string;
+  rate: string | null;
+  categoryId: string;
+  date: string;
+  note: string;
+  repeat: boolean;
+  every: string;
+  unit: Unit;
+};
 
-function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
+function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "onOpenChange"> & { close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const home = useMe().homeCurrency;
   const categories = useCategories().data ?? [];
-  const [v, setV] = useState<Form>(() =>
-    entry
-      ? { ...entry, amount: formatPlain(entry.amount, digits(entry.currency)), rate: entry.rate ?? null }
-      : { kind: "expense", amount: "", currency: home, rate: null, categoryId: "", date: today(), note: "" },
-  );
+  const [v, setV] = useState<Form>(() => {
+    const blank = { repeat: !!repeat, every: "1", unit: "month" as Unit };
+    const from = entry ?? (template && { ...template, date: template.nextDate });
+    return from
+      ? { ...blank, ...from, amount: formatPlain(from.amount, digits(from.currency)), rate: from.rate ?? null, repeat: !!template,
+          every: String(template?.every ?? 1) }
+      : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", date: today(), note: "" };
+  });
+  const editing = entry ?? template;
+  const every = /^\d{1,4}$/.test(v.every) && Number(v.every) >= 1 && Number(v.every) <= 1000 ? Number(v.every) : null;
   const [tried, setTried] = useState(false);
-  const choices = categories.filter((c) => c.kind === v.kind && (!c.archived || c.id === entry?.categoryId));
+  const choices = categories.filter((c) => c.kind === v.kind && (!c.archived || c.id === editing?.categoryId));
   // The last category used for the kind, else its first.
   const categoryId = choices.some((c) => c.id === v.categoryId)
     ? v.categoryId
@@ -69,7 +98,7 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
   const lastRate = useQuery({
     queryKey: ["rate", v.currency, home],
     queryFn: () => api.lastRate(v.currency, home),
-    enabled: foreign && !entry,
+    enabled: foreign && !editing,
   });
   const rate = v.rate ?? lastRate.data ?? "";
 
@@ -86,10 +115,17 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
   });
 
   const save = useMutation({
-    mutationFn: ({ e }: { e: EntryInput; another: boolean }) => (entry ? api.putEntry(entry.id, e) : api.addEntry(e)),
+    mutationFn: async ({ e }: { e: EntryInput; another: boolean }) => {
+      if (template) return api.putRecurring(template.id, { ...e, every: every!, unit: v.unit });
+      if (!v.repeat) return entry ? api.putEntry(entry.id, e) : api.addEntry(e);
+      await api.createRecurring({ ...e, every: every!, unit: v.unit });
+      // Its first entries, when due by today.
+      return api.runRecurring();
+    },
     onSuccess: (_, { e, another }) => {
       localStorage.setItem(lastCategory(e.kind), e.categoryId);
       refreshEntries(qc);
+      void qc.invalidateQueries({ queryKey: ["recurring"] });
       if (another) {
         setV((v) => ({ ...v, amount: "", note: "" }));
         setTried(false);
@@ -98,10 +134,14 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
     },
   });
   const remove = useMutation({
-    mutationFn: () => api.deleteEntry(entry!.id),
+    mutationFn: () => (template ? api.deleteRecurring(template.id) : api.deleteEntry(entry!.id)),
     onSuccess: () => {
       refreshEntries(qc);
       close();
+      if (template) {
+        void qc.invalidateQueries({ queryKey: ["recurring"] });
+        return toast(t("recurring.deleted"));
+      }
       const back = { ...entry! };
       toast(t("entry.deleted"), {
         duration: 5000,
@@ -118,7 +158,7 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
   });
   const submit = (another: boolean) => {
     setTried(true);
-    if (amount && homeAmount && categoryId && v.date) save.mutate({ e: input(), another });
+    if (amount && homeAmount && categoryId && v.date && (!v.repeat || every)) save.mutate({ e: input(), another });
   };
 
   return (
@@ -129,7 +169,7 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
         submit(false);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && e.shiftKey && !entry) {
+        if (e.key === "Enter" && e.shiftKey && !editing) {
           e.preventDefault();
           submit(true);
         }
@@ -206,7 +246,7 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
 
       <div className="grid grid-cols-2 gap-3">
         <FloatingInput
-          label={t("entry.date")}
+          label={t(v.repeat ? (template ? "recurring.next" : "recurring.from") : "entry.date")}
           type="date"
           required
           value={v.date}
@@ -221,8 +261,35 @@ function Fields({ entry, close }: { entry?: Entry; close: () => void }) {
         />
       </div>
 
+      {!editing && !repeat && (
+        <CheckboxField label={t("recurring.repeat")} checked={v.repeat} onCheckedChange={(repeat) => setV({ ...v, repeat })} />
+      )}
+      {v.repeat && (
+        <div className="grid grid-cols-2 gap-3">
+          <FloatingInput
+            label={t("recurring.every")}
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            value={v.every}
+            onChange={(e) => setV({ ...v, every: e.target.value })}
+            aria-invalid={tried && !every}
+            description={tried && !every ? t("errors.invalid_recurring") : undefined}
+          />
+          <FloatingSelect
+            label={t("recurring.unit")}
+            value={v.unit}
+            onValueChange={(unit) => setV({ ...v, unit: unit as Unit })}
+            options={(["day", "week", "month"] as const).map((u) => ({
+              value: u,
+              label: t(`recurring.units.${u}`, { count: every ?? 1 }),
+            }))}
+          />
+        </div>
+      )}
+
       <ResponsiveSheetFooter className="px-0">
-        {entry ? (
+        {editing ? (
           <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("entry.delete")}
           </Button>
