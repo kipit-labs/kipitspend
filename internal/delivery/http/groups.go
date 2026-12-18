@@ -85,6 +85,28 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		a.reply(w, http.StatusNoContent, nil, gs.DeleteEntry(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("entry")))
 	})
 
+	mux.HandleFunc("GET /api/groups/{id}/rules", func(w http.ResponseWriter, r *http.Request) {
+		rs, err := gs.Rules(r.Context(), a.me(r).ID, r.PathValue("id"))
+		a.reply(w, http.StatusOK, rs, err)
+	})
+	mux.HandleFunc("POST /api/groups/{id}/rules", func(w http.ResponseWriter, r *http.Request) {
+		var in groups.RuleInput
+		if a.decode(w, r, &in) {
+			rule, err := gs.AddRule(r.Context(), a.me(r).ID, r.PathValue("id"), in)
+			a.reply(w, http.StatusCreated, rule, err)
+		}
+	})
+	mux.HandleFunc("PUT /api/groups/{id}/rules/{rule}", func(w http.ResponseWriter, r *http.Request) {
+		var in groups.RuleInput
+		if a.decode(w, r, &in) {
+			rule, err := gs.PutRule(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("rule"), in)
+			a.reply(w, http.StatusOK, rule, err)
+		}
+	})
+	mux.HandleFunc("DELETE /api/groups/{id}/rules/{rule}", func(w http.ResponseWriter, r *http.Request) {
+		a.reply(w, http.StatusNoContent, nil, gs.DeleteRule(r.Context(), a.me(r).ID, r.PathValue("id"), r.PathValue("rule")))
+	})
+
 	mux.HandleFunc("GET /api/groups/{id}/mine", func(w http.ResponseWriter, r *http.Request) {
 		m, err := gs.Mine(r.Context(), a.me(r).ID, r.PathValue("id"))
 		a.reply(w, http.StatusOK, m, err)

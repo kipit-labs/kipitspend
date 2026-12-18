@@ -83,8 +83,31 @@ type GroupRepository interface {
 	Mine(ctx context.Context, user, group string) (Mine, error)
 	SetMine(ctx context.Context, user, group string, m Mine) error
 	GroupCategories(ctx context.Context, user, group string) ([]GroupCategory, error)
+	// Rules are the group's rules, in order.
+	Rules(ctx context.Context, user, group string) ([]Rule, error)
+	// PutRule adds r last or replaces the group's rule of its id (ErrNotFound when the id is another group's); a
+	// default r makes the others not.
+	PutRule(ctx context.Context, user, group string, r Rule) (Rule, error)
+	// DeleteRule deletes it; the entries shared by it keep their shares.
+	DeleteRule(ctx context.Context, user, group, id string) error
 	// ListPeople are everyone of this instance not banned, by name.
 	ListPeople(ctx context.Context) ([]Person, error)
+}
+
+// Rule says what the members a spent entry is for owe, instead of their weights: Brackets of the amount, applied as
+// tax brackets. The payer's own part is the rest. Default is the one the app preselects.
+type Rule struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Brackets []Bracket `json:"brackets"`
+	Default  bool      `json:"default"`
+}
+
+// Bracket is a slice of an amount, up to UpTo minor units from the previous bracket's (0: no limit, the last one), at
+// BP basis points (10000 is 100 %).
+type Bracket struct {
+	UpTo int64 `json:"upTo"`
+	BP   int64 `json:"bp"`
 }
 
 // GroupEntryKind is what a group's entry does to the pot.
@@ -101,7 +124,7 @@ const (
 
 // GroupEntry is one of a group's entries, Amount in the group's currency. MemberID is who put in, paid, or paid the
 // transfer ("" for the pot); ToMemberID a transfer's receiver. A spent entry has a CategoryID of the group's and
-// Shares, each For member's part: they add up to Amount.
+// Shares, each For member's part: they add up to Amount, by the members' weights or by RuleID's rule ("" for weights).
 type GroupEntry struct {
 	ID         string         `json:"id"`
 	Kind       GroupEntryKind `json:"kind"`
@@ -112,6 +135,7 @@ type GroupEntry struct {
 	MemberID   string         `json:"memberId,omitempty"`
 	ToMemberID string         `json:"toMemberId,omitempty"`
 	Shares     []Share        `json:"shares,omitempty"`
+	RuleID     string         `json:"ruleId,omitempty"`
 	CreatedBy  string         `json:"createdBy,omitempty"`
 	CreatedAt  time.Time      `json:"createdAt"`
 	UpdatedAt  time.Time      `json:"updatedAt"`

@@ -29,6 +29,7 @@ type world struct {
 	users map[string]domain.User
 	cats  map[string][]domain.Category
 	es    []domain.GroupEntry
+	rules []domain.Rule
 	own   map[string]domain.Entry // by group entry id + owner
 	rates map[string]string       // by owner
 	fail  string

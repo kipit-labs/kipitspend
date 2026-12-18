@@ -26,6 +26,8 @@ type EntryInput struct {
 	MemberID   string                `json:"memberId"`
 	ToMemberID string                `json:"toMemberId"`
 	For        []string              `json:"for"`
+	// RuleID shares a spent entry by the group's rule instead of the weights ("" for them).
+	RuleID string `json:"ruleId"`
 }
 
 // Entries are the group's entries, newest first, and its summary.
@@ -122,12 +124,36 @@ func (s *Service) check(ctx context.Context, user string, g domain.Group, in Ent
 			return e, entryErr("categoryId")
 		}
 		shares, ok := split(g.Members, e.Amount, in.For)
+		if in.RuleID != "" {
+			r, err := s.rule(ctx, user, g.ID, in.RuleID, e.MemberID)
+			if err != nil {
+				return e, err
+			}
+			e.RuleID = r.ID
+			shares, ok = byRule(g.Members, e.Amount, in.For, e.MemberID, r)
+		}
 		if !ok {
 			return e, entryErr("for")
 		}
 		e.Shares = shares
 	}
 	return e, nil
+}
+
+// rule is the group's rule of id for an entry paid by payer.
+func (s *Service) rule(ctx context.Context, user, group, id, payer string) (domain.Rule, error) {
+	rs, err := s.repo.Rules(ctx, user, group)
+	if err != nil {
+		return domain.Rule{}, err
+	}
+	i := slices.IndexFunc(rs, func(r domain.Rule) bool { return r.ID == id })
+	switch {
+	case i < 0:
+		return domain.Rule{}, entryErr("ruleId")
+	case payer == "":
+		return domain.Rule{}, ErrRulePayer
+	}
+	return rs[i], nil
 }
 
 // split shares amount among the members of ids (all for none) by their weights, in the members' order; false for an
