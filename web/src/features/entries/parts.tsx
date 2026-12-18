@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { createElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
@@ -93,3 +93,10 @@ export function Segmented<T extends string>({
   );
 }
 
+
+/** Marks an entry a recurring template made. */
+export function RecurringMark({ entry }: { entry: Entry }) {
+  const { t } = useTranslation();
+  if (!entry.recurringId) return null;
+  return <Repeat role="img" aria-label={t("activity.recurring")} className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />;
+}

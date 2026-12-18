@@ -81,3 +81,11 @@ export function split(amount: number, weights: number[]): number[] {
   }
   return parts;
 }
+
+/** An amount repeated every `every` days, weeks or months, as much a month: an average year's 365 days, 52 weeks. */
+export function perMonth(amount: number, every: number, unit: "day" | "week" | "month"): number {
+  const [num, den] = { day: [365n, 12n], week: [52n, 12n], month: [1n, 1n] }[unit];
+  const n = BigInt(amount) * num;
+  const d = den * BigInt(every);
+  return Number((2n * n + d) / (2n * d));
+}

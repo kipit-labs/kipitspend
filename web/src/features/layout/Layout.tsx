@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 
 import { AddEntry } from "@/features/entries/AddEntry";
+import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { focusHeading } from "@/lib/focus";
@@ -44,6 +45,7 @@ export function Layout() {
   const path = useLocation().pathname;
   const me = useMe();
   const online = useOnline();
+  useStartup();
   const nav: AppShellGroup[] = groups.map((g) => ({
     items: g.items
       .filter((i) => i.href !== "/admin" || isAdmin(me))

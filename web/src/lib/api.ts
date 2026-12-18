@@ -38,7 +38,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.replace(/^\/api/, ""), init);
 
 /** The account of the accounts module, with the currency its totals are in. */
-export type User = Account & { homeCurrency: string };
+export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string };
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
  * kipitid. */
@@ -73,7 +73,21 @@ export type EntryInput = {
   note: string;
 };
 
-export type Entry = EntryInput & { id: string; homeAmount: number; createdAt: string; updatedAt: string };
+export type Entry = EntryInput & {
+  id: string;
+  homeAmount: number;
+  /** The template that made it. */
+  recurringId?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Unit = "day" | "week" | "month";
+
+/** A template: an entry, its date the first (or next) one, made every `every` units. */
+export type RecurringInput = EntryInput & { every: number; unit: Unit };
+
+export type Recurring = Omit<RecurringInput, "date"> & { id: string; nextDate: string; paused: boolean };
 
 export type Totals = { income: number; expense: number };
 
@@ -105,6 +119,7 @@ const query = (params: Record<string, string | undefined>) => {
 export const api = {
   authState: () => request<AuthState>("/auth/state"),
   setHomeCurrency: (homeCurrency: string) => request<User>("/me", json("PATCH", { homeCurrency })),
+  setTimeZone: (timeZone: string) => request<User>("/me", json("PATCH", { timeZone })),
 
   overview: (month: string) => request<Overview>(`/overview${query({ month })}`),
   entries: (f: EntryFilter, before?: string) => request<EntryPage>(`/entries${query({ ...f, before })}`),
@@ -125,6 +140,15 @@ export const api = {
   budgets: () => request<Budget[]>("/budgets"),
   /** Sets the limit of categoryId ("" for all spending); 0 removes it. */
   setBudget: (b: Budget) => request<void>("/budgets", json("PUT", b)),
+
+  recurring: () => request<Recurring[]>("/recurring"),
+  createRecurring: (r: RecurringInput) => request<Recurring>("/recurring", json("POST", r)),
+  /** Replaces the template of id; its next entry is on r.date. */
+  putRecurring: (id: string, r: RecurringInput) => request<Recurring>(`/recurring/${id}`, json("PUT", r)),
+  pauseRecurring: (id: string, paused: boolean) => request<Recurring>(`/recurring/${id}`, json("PATCH", { paused })),
+  deleteRecurring: (id: string) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
+  /** Makes the signed-in person's entries due by today. */
+  runRecurring: () => request<{ made: number }>("/recurring/run", { method: "POST" }),
 
   categories: () => request<Category[]>("/categories"),
   createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),

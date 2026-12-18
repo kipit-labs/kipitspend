@@ -18,6 +18,7 @@ import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
 import { Soon } from "./features/layout/Soon";
+import { Recurring } from "./features/recurring/Recurring";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
 
@@ -56,7 +57,7 @@ const router = createBrowserRouter([
       { index: true, element: <Overview /> },
       { path: "activity", element: <Activity /> },
       { path: "budgets", element: <Budgets /> },
-      { path: "recurring", element: <Soon title="nav.recurring" /> },
+      { path: "recurring", element: <Recurring /> },
       { path: "categories", element: <Categories /> },
       { path: "import", element: <Soon title="nav.import" /> },
       { path: "settings", element: <Me /> },

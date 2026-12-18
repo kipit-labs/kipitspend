@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
+import { CURRENCIES, convert, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -41,5 +41,14 @@ describe("formatMoney", () => {
     expect(formatMoney(1200, "JPY", "en")).toBe("¥1,200");
     // Past 2^53 / 100 a float would lose the cents; the largest amount keeps them.
     expect(formatMoney(9_999_999_999_999, "USD", "en")).toBe("$99,999,999,999.99");
+  });
+});
+
+describe("perMonth", () => {
+  it("averages a period over a month, rounded half up", () => {
+    expect(perMonth(95000, 1, "month")).toBe(95000);
+    expect(perMonth(95000, 3, "month")).toBe(31667);
+    expect(perMonth(1000, 1, "week")).toBe(4333);
+    expect(perMonth(100, 2, "day")).toBe(1521);
   });
 });
