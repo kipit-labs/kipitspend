@@ -1,0 +1,337 @@
+# kipitspend design
+
+Self-hosted money tracker. Phase 1 is personal: log an expense or an income in a few seconds, from a phone or a
+desktop, and see where the month went and what is left. Phase 2 adds groups (a trip, a shared flat) whose members are
+the friends already on the same kipit-labs instance: plan the costs before a trip, split what was paid, settle up.
+Built on the kipitchat pattern: one Go binary, one SQLite file, the React app embedded, installed as a PWA.
+
+| Topic | Decision |
+|---|---|
+| Backend | kipitchat pattern: Go, SQLite, bun, goose; one process, one replica |
+| Money | integers in minor units (cents) + an ISO 4217 code, end to end; never a float in Go, SQL, JSON or TypeScript |
+| Currencies | one home currency per person; an entry in another currency keeps its amount, its currency, the rate typed and the home amount; no rate service |
+| Dates | calendar dates (`YYYY-MM-DD`) in the person's time zone, not timestamps |
+| Client | PWA, React 19 + `@kipit-labs/kipitidy`, desktop and phone layouts from day one |
+| Icons | lucide (`lucide-react`, as kipitidy); categories pick from a short list of lucide icons; no emoji |
+| Languages | English + French from day one |
+| Accounts | the shared `kipitid/accounts` module, as kipitchat: local accounts, kipitid sign-in optional; first account by setup token, sign-up by invite |
+| Privacy | an entry is seen by its owner only, admins included; in phase 2 a group's entries by its members only |
+| Import / export | CSV both ways; import with a column mapping remembered per bank; no bank sync |
+| Colour | lime `#a3e635`, slot 6 (the K's upper arm); the logo is an up arrow (income) and a dim down arrow (spending) |
+| Image | `ghcr.io/kipit-labs/kipitspend:x.y.z`, amd64 and arm64, MIT |
+| RAM | under 25 MiB RSS at rest, held by tests (see Memory budgets) |
+
+The UI as drawn: `docs/mockups/features.html` (open it in a browser). Its emoji are placeholders for lucide icons.
+
+## Screens
+
+Designed for both layouts. **Desktop (≥ 1024 px):** kipitidy's sidebar (Overview, Activity, Budgets, Recurring,
+Categories; then Groups in phase 2; Import / export and Settings at the bottom) and the page beside it, using the
+width: stat cards in a row, tables, two columns. **Phone (390×844):** a bottom tab bar (Overview, Activity, Budgets,
+Groups in phase 2, More), a floating Add button, dialogs as bottom sheets (`responsive-sheet`). More holds Recurring,
+Categories, Import / export and Settings.
+
+- **Overview** (home) — a month picker; four figures: income, spent (with the change against the month before),
+  left (income − spent, a bar of the share spent), budget left (of the overall limit, days left); a chart of money in
+  and out over the last 6 months; spending by category (donut and bars against their budgets); coming up (the next
+  recurring entries); the latest entries. Phone: the spent figure large, a stacked category bar, budget left, the
+  latest entries by day.
+- **Add / edit** — an Expense / Income switch (expense by default; income turns the amount lime and offers income
+  categories), the amount first with the numeric keypad open (`inputmode="decimal"`), the currency (home by default),
+  the category as chips (the person's order, the last used preselected), the date (today), a note, a payment method,
+  and "Repeat" which makes it a recurring entry. In another currency, a rate line: `1 GBP = [1.175] EUR`, prefilled
+  with the last rate used for that pair, and the home amount it gives. "Save" closes, "Add another" keeps the form
+  open with the same category and date. Phone: a bottom sheet; desktop: a dialog, Enter saves, Shift+Enter adds
+  another. Editing opens the same form with Delete.
+- **Activity** — every entry: search in notes, month, category, Out / In / All. Desktop: a table (date, note,
+  category, method, amount), each cell edited in place, the totals of the filter below it. Phone: grouped by day with
+  the day's total; swipe left to delete; a toast with Undo (5 s) after a delete, here and everywhere. A tag marks a
+  foreign currency (the original amount) and a recurring entry.
+- **Budgets** — the overall monthly limit and one bar per category with a limit: spent / limit, left or over (red),
+  and for the overall one what is left per day until the month ends. Categories without a limit are listed with "Set".
+- **Recurring** — every template: icon, note, how often, next date, amount; the monthly net of the active ones; a
+  switch to pause one. New / edit: amount, kind, category, note, method, every N days / weeks / months, from a date.
+- **Categories** — tabs Spending and Income; a table in the person's order (drag to reorder: also the chips' order in
+  Add), icon, colour, this month's total, budget; archived ones folded at the end. Edit: name, icon (the lucide list),
+  colour (the kipit palette), monthly budget (spending only), Archive. Desktop: the edit panel beside the table;
+  phone: a sheet.
+- **Import / export** — Export: one button, a CSV of every entry. Import: three steps. File (a kipitidy
+  `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Ignore),
+  separator and decimal mark detected and changeable, the date format asked when it is ambiguous; Check: each row
+  with its kind and guessed category (changeable), duplicates crossed out, a count, Import.
+- **Settings** — home currency, payment methods (a list), week start, language, theme, time zone; Account and
+  security (the `@kipit-labs/accounts` pages); a line saying that entries are visible to their owner only.
+
+Phase 2, drawn now so phase 1 doesn't block it:
+
+- **Groups** — a card per group: name, kind icon (trip, flat, other), dates, booked against planned, and where you
+  stand ("you get €427", "you owe €38.20"); ended groups folded below. New group: kind, name, dates, currency,
+  optional budget, members (people of this instance, and guests by name).
+- **A group** — tabs Plan, Expenses, Balances. **Plan:** per person and total against the budget; planned lines
+  (label, for whom: shared by all, each, or some members; estimate; planned or booked); "Mark as booked" asks who
+  paid and makes it an expense. **Expenses:** as Activity, each line saying who paid. **Balances:** a bar per member
+  around zero, then the payments that settle everything, each with "Paid ✓".
+- **Group expense** — the amount, a note, who paid, the split: Equal (a switch per member), Shares, or Amounts; the
+  sheet says your share and that it goes to your Travel spending.
+
+## Features in v1, and what waits
+
+### Entries
+- An entry is an expense or an income: kind, date, amount, currency, category, note (up to 200 characters), payment
+  method (optional, from the person's list). The amount is positive; the kind gives the sign.
+- **Another currency:** the person types the rate (prefilled with the last one used for that pair); the entry keeps
+  `amount` and `currency` as typed, the `rate` as typed (a decimal string, up to 6 decimals), and `home_amount` =
+  `amount × rate` rounded half away from zero to the home currency's minor unit (`math/big.Rat`). Totals only ever
+  add home amounts.
+- **The home currency** is set at sign-up (from the browser's locale, EUR otherwise) and can be changed only while
+  the person has no entry (`home_currency_locked`). Converting a whole history waits (see Open questions).
+- **Delete** is real (no trash); Undo is the client putting the same entry back with its id within 5 s
+  (`PUT /api/entries/{id}`, idempotent).
+
+### Categories
+- Each belongs to spending or to income, with a name (unique per person and kind, case-insensitive), a lucide icon
+  name from the app's list, a colour from the kipit palette, a position and an archived flag.
+- Seeded at sign-up. Spending: Food, Groceries, Transport, Housing, Bills, Leisure, Health, Shopping, Travel, Other.
+  Income: Salary, Refund, Gift, Other. In the person's language at that moment; renaming is theirs afterwards.
+- Archived, never deleted: past entries keep it; it leaves the chips and filters, totals still count it.
+- The "Other" category of each kind can't be archived: an import without a match falls back to it.
+
+### Budgets
+- One optional monthly limit per spending category, and one overall, in the home currency. The month is the calendar
+  month in the person's time zone. No envelopes, no rollover.
+
+### Recurring
+- A template: kind, amount, currency, rate, category, note, method, every N days / weeks / months, next date, paused.
+- Due entries are made by a job at start-up and every hour, and when the person opens the app: every date up to
+  today not yet made, each once (see Rules of the domain). Monthly on the 31st falls on the month's last day and comes
+  back to the 31st after.
+
+### Import and export
+- **Export:** `GET /api/export.csv`: date, kind, amount (decimal, `.`), currency, home amount, rate, category, note,
+  method; UTF-8 with a header, RFC 4180 quoting. Enough to import into anything, kipitspend included.
+- **Import:** the file is parsed in the browser (a small CSV parser of our own: quotes, `,` `;` tab), shown, mapped;
+  the mapped rows go to the server as entries (`POST /api/imports`, at most 5 000 rows a call), which checks and
+  stores them in one transaction. The amount: one signed column, or an Out and an In column. Decimal comma or dot,
+  thousands separators and currency signs ignored. Date formats: `YYYY-MM-DD`, `DD/MM/YYYY`, `MM/DD/YYYY`,
+  `DD.MM.YYYY`; when every date fits both day-first and month-first, the person picks.
+- **The mapping** is remembered per header line (its columns' names joined), so the next file from the same bank
+  skips the Columns step.
+- **Duplicates:** a row is the same as an entry when date, amount, kind and normalized note (lower case, digits and
+  spaces runs collapsed) match. Counted, not just matched: a file with two identical coffees adds two the first time
+  and none the second.
+- **Category guess:** the category of the person's latest entry with the same normalized note, else Other. Not a
+  rules engine.
+
+### Settings and accounts
+- Home currency, payment methods, week start (Monday / Sunday), time zone (IANA, from the browser at sign-up),
+  language, theme. Account pages from `@kipit-labs/accounts`.
+- Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
+
+### Later, not in v1
+Groups (phase 2, below), bank sync, receipts and photos, accounts and net worth, investments, automatic rates, rules,
+adding entries offline (a queue in the service worker), a kipitchat message when a group expense is added, reports
+beyond the overview (a year view), tags.
+
+### Phase 2: groups (its own design pass before code)
+- **Group:** name, kind (trip, flat, other), currency, optional dates and budget; members are people of this
+  instance or guests (a name; linked to a person later, keeping their history).
+- **Plan lines:** label, estimate, for whom (all shared, each, or some members), state planned or booked; a booked
+  line points at its expense.
+- **Group expenses** are entries with `group_id` and `paid_by` (a member); `shares` hold each participant's part,
+  which add up to the amount exactly. Split equally, by shares (weights) or by amounts.
+- **Balances:** paid − owed per member; settle-up proposes at most members − 1 payments; a recorded payment is a
+  `settlement`.
+- **Personal view:** your share of a group expense counts in your overview (in the group's category mapping, Travel by
+  default, converted to your home currency with the rate you set for the group when it differs); what you paid for
+  others does not count as your spending.
+- Visibility: members only; a guest has no login in phase 2.
+
+## Architecture
+
+Same layers and rules as kipitchat (see `CLAUDE.md`): dependencies point inward, enforced by depguard.
+
+```
+cmd/kipitspend/      main.go: config, open db, wire, the recurring job, serve
+internal/
+  config/            env → Config (KIPITSPEND_*)
+  ids/               ULIDs
+  money/             Amount (int64 minor units), the ISO 4217 table (code → minor unit digits), Parse, Format, Convert (big.Rat), Split
+  domain/            entities (Entry, Category, Budget, Recurring, ImportMapping), ports, coded errors, Clock
+  usecase/
+    entries/         add, edit, delete, list and search, month figures
+    categories/      seed, edit, order, archive
+    budgets/         limits and what is left
+    recurring/       templates and the due-entry job
+    imports/         mappings, duplicates, category guess, export
+    users/           kipitspend's own profile rules (home currency, time zone, week start, payment methods)
+  infrastructure/
+    sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
+    security/        bcrypt and TOTP sealing for accounts, as kipitchat
+  delivery/http/     handlers, api.go (apiCodes), the embedded web app, security headers
+web/
+  src/features/      overview, entries, budgets, recurring, categories, imports, settings
+  src/lib/           API client, errors, money (parse and format, mirrors internal/money), dates, CSV parser
+  public/            icon.svg, PWA icons, manifest, sw.js
+```
+
+- **`money` is the only place amounts are parsed, formatted, converted or split**, in Go and in TypeScript. Both sides
+  share test vectors (`internal/money/testdata/vectors.json`, read by the Go tests and by vitest), so they can't
+  drift.
+- **The overview** is a handful of `SUM … GROUP BY` queries over `(owner_id, date)`; nothing is precomputed.
+- **The recurring job** is a goroutine: at start-up, every hour, and on `POST /api/recurring/run` (sent by the app
+  when it opens, a no-op when nothing is due).
+- **One process, one replica.** The only in-memory state is the accounts module's limiter.
+
+### Stack
+- Go 1.26, `net/http` ServeMux patterns, `log/slog`, `math/big` for conversions.
+- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
+- Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
+  `kipitid/client`. Phase 2's friends: the people of the instance, as kipitchat lists them.
+- React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file (its `chart` for the overview,
+  so `recharts` as its optional peer), `@kipit-labs/accounts`, TanStack Query, react-router, react-i18next with
+  `en.json` + `fr.json`, `lucide-react`.
+- PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else
+  the last `index.html`, hashed `/assets` from the cache, `/api` never cached; offline, a banner says the figures may
+  be out of date and Add is disabled. An install card on Overview.
+- Image `ghcr.io/kipit-labs/kipitspend`, distroless static, non-root, amd64 and arm64.
+
+## Data model
+
+SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT, amounts as INTEGER minor units.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users`, `sessions`, `invites`, `passkeys`, … | as kipitchat | the accounts module's tables; kipitspend's columns: `home_currency`, `time_zone`, `week_start` |
+| `settings` | key, value | instance values made on first start |
+| `payment_methods` | id, owner_id, name, position, archived | |
+| `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
+| `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |
+| `budgets` | id, owner_id, category_id (NULL = overall), month_limit | unique (owner_id, category_id) |
+| `recurring` | id, owner_id, kind, amount, currency, rate, category_id, note, method_id, every, unit (day\|week\|month), anchor_day, next_date, paused | `anchor_day` keeps the 31st across short months |
+| `import_mappings` | id, owner_id, header_key, mapping (JSON), updated_at | unique (owner_id, header_key) |
+| `rates_used` | owner_id, from_currency, to_currency, rate, used_at | the last rate per pair, to prefill |
+
+Phase 2 adds `groups`, `members` (group_id, user_id or guest_name), `shares` (entry_id, member_id, amount),
+`plan_lines` and `settlements`; `entries.paid_by` then points at a member. No phase 1 table changes.
+
+## HTTP API
+
+JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor units with their currency
+(`{"amount": 1230, "currency": "EUR"}`); rates are decimal strings; dates `YYYY-MM-DD`. Errors are
+`{"code", "params"?}` with stable codes, translated by the UI.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/overview?month=YYYY-MM` | the month's income, spent, left, by category with budgets, the 6 months before, coming up |
+| GET | `/api/entries?month=&category=&kind=&q=&before=` | entries, newest first, 100 a page, with the filter's totals |
+| POST | `/api/entries` | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201` the entry |
+| PUT | `/api/entries/{id}` | creates or replaces (Undo puts a deleted entry back with its id) |
+| DELETE | `/api/entries/{id}` | `204` |
+| GET POST PATCH | `/api/categories[/{id}]` | list (archived included), create, edit (name, icon, colour, archived) |
+| PUT | `/api/categories/order` | `{kind, ids}` |
+| GET PUT | `/api/budgets` | every limit; replace one `{categoryId \| null, monthLimit \| null}` |
+| GET POST PATCH DELETE | `/api/recurring[/{id}]` | templates |
+| POST | `/api/recurring/run` | makes the due entries now; `{made}` |
+| GET | `/api/rates/last?from=&to=` | the last rate used for that pair, or `404` |
+| GET PUT | `/api/imports/mappings/{headerKey}` | a remembered mapping |
+| POST | `/api/imports/check` | `{rows}` → each row's duplicate flag and guessed category, without storing |
+| POST | `/api/imports` | `{rows, mapping, headerKey}` → `{imported, skipped}`; one transaction |
+| GET | `/api/export.csv` | every entry |
+| GET PATCH | `/api/me/settings` | home currency, time zone, week start |
+| GET POST PATCH | `/api/payment-methods[/{id}]` | |
+| … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
+| GET | `/healthz` | `200` once the database is open |
+
+Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
+`unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `name_taken`, `other_is_required`,
+`home_currency_locked`, `too_many_rows`, `unauthorized`.
+
+## Rules of the domain
+
+- **Amounts:** an integer from 1 to 10^13 − 1 minor units (a lot of money, far from int64's edge, safe as a JSON
+  number in JavaScript). A string amount is parsed by `money.Parse`: as many decimals as the currency's minor unit at
+  most (`12.305` EUR is `invalid_amount`, `12.3` is 1230; JPY takes none). Never a float on the way.
+- **Conversion:** `home_amount = round_half_away(amount × rate)` in the home currency's minor unit, with the rate as
+  typed (up to 6 decimals, more than 0). The same entry in the home currency has rate NULL and `home_amount = amount`.
+- **Totals** add `home_amount`; income counts plus, spending minus. A month is the calendar month in the person's
+  time zone; entries are dated, so a time zone change moves nothing.
+- **Ownership:** every repository method takes the owner's id; an entry, category, budget, template or mapping of
+  someone else is `404 not_found`, admins included. There is no admin route that lists or reads money.
+- **Categories:** an entry's category has the entry's kind (`category_kind_mismatch`); a new entry can't use an
+  archived one (`category_archived`), an old one keeps it.
+- **Recurring:** the job makes, for each active template, every date from `next_date` up to today in the owner's time
+  zone, each in one transaction with the move of `next_date`; `unique (recurring_id, date)` makes a second run (two
+  triggers at once, a crash between) a no-op. A paused template makes nothing and, resumed, starts from its next date
+  after today (no backlog).
+- **Imports:** checked as a whole before anything is stored: one bad row refuses the call with its row number
+  (`invalid_entry`, `params.row`). Duplicates are skipped by count (see Import), so importing the same file twice adds
+  nothing the second time.
+- **Splits (phase 2, `money.Split` from v1):** an amount split among n parts by weights gives each part its floor
+  share, then the leftover minor units go one each to the parts in a stable order (member id); the parts always add up
+  to the amount exactly.
+- **Settle-up (phase 2):** take the largest debtor and the largest creditor, pay the smaller of the two, repeat:
+  at most members − 1 payments.
+
+## Memory budgets
+
+A personal app on a small server, so tests hold the numbers (`make bench-memory`, Linux, `/proc`, the real `wire()`
+in a process of its own):
+
+- **At rest:** at most 25 MiB RSS after start-up.
+- **A big history:** 100 000 entries for one person (20 years of a busy life): the overview answers under 50 ms and
+  the server stays under 40 MiB RSS; `TestOverviewHeap` holds 10 000 in every test run.
+- **An import:** 5 000 rows checked and stored at most 16 MiB of heap above rest.
+- **Client:** the Activity page with 10 000 entries scrolled to the end stays under 60 MB of JS heap (Playwright,
+  Chromium), as kipitchat's channel test; the list is paged and virtualized.
+- No library goes in for a few lines: the CSV parser, money and date formatting are our own small code with tests.
+
+## Testing
+
+kipitchat's five layers and rules, unchanged (`make cover`, `make e2e`, `make lint` pass before a change is done).
+The brief's required tests, and where they live:
+
+| Test | Layer |
+|---|---|
+| A split never loses or adds a minor unit, and gives the same parts twice | `internal/money` property test over random amounts, weights and counts |
+| Amounts never pass through a float: `"12.30"` → 1230, `"12.305"` EUR refused, JPY with no decimals | `internal/money` and `web/src/lib/money` on the shared vectors |
+| Settle-up brings every balance to zero in at most members − 1 payments | `internal/money` (or phase 2's `usecase/groups`) property test |
+| A recurring template makes each entry once, also after the server was down over its date, and with two runs at once | `usecase/recurring` unit on a fake clock; sqlite integration for the unique index |
+| The same CSV imported twice adds nothing the second time; two identical rows count as two | `usecase/imports` unit; journey |
+| Another person's entry, category, budget, template or mapping is 404, for an admin too | HTTP contract over every route of `routeAccess` with a second account |
+| A foreign amount converts with half-away rounding; totals add home amounts | `internal/money`; `usecase/entries` unit |
+
+Plus: the memory budgets above; the UI journeys (`web/e2e`, WebKit at iPhone size and desktop Chromium): sign up, add
+an expense and an income, see the overview, edit in place on desktop, delete with Undo on the phone, set a budget,
+make a recurring entry, import a CSV with a decimal comma and day-first dates, export; the app in French. A fake
+clock (`domain.Clock` port) for everything with a date in it: no sleeps.
+
+## Build order
+
+One PR stack per phase.
+
+0. **Repo** — `kipit-labs/kipitspend` on GitHub (MIT, public), this design doc, the mockups and a `CLAUDE.md`
+   adapted from kipitchat's in the first commits; the icons in `web/public/`. Main's ruleset copied from kipitchat
+   (PR required, the CI checks, rebase only) once CI exists.
+1. **Skeleton from kipitchat** — config, ids, sqlite, accounts from the module, kipitid sign-in, middleware and
+   headers, routes and their access test, the web app with i18n and its missing-key tests, the shell in both layouts
+   (sidebar, tab bar, More), PWA (manifest, icons, service worker). Dockerfile (amd64 and arm64), CI, release
+   workflow. Slot 6 added to the kipit-labs site.
+2. **Money and entries** — `internal/money` and `web/src/lib/money` with the shared vectors; categories (seed, order,
+   archive); entries API; the Add sheet and dialog; Activity in both layouts; Overview.
+3. **Budgets and recurring** — limits, the Budgets page and the overview's bars; templates, the job, the Recurring
+   page, "Repeat" in Add.
+4. **Import, export, settings** — CSV parser, mappings, duplicates, guesses, the three steps; export; Settings and
+   payment methods; the memory budgets; README with a Kubernetes example. Release 0.1.0.
+5. **Groups (phase 2)** — its own design pass first (this doc's Phase 2 section and the drawn screens are the start).
+
+## Open questions
+
+- **The name** — decided: kipitspend (2026-12-18).
+- **The colour** — decided: lime `#a3e635`, slot 6. **The logo** — decided: up arrow and dim down arrow.
+- **Income in v1** — decided: yes (2026-12-18).
+- **A refund:** income in a Refund category (as drawn and seeded), or a negative expense in the category it came
+  back to (so Shopping's total drops)? The first is simpler; the second gives truer category totals.
+- **Changing the home currency with entries:** refused in v1. Later, convert the history with one rate, or keep each
+  month in the currency it had?
+- **Phase 2 guests:** a read-only link to a group's balances for someone without an account?
+- **Where the first install runs** — the homelab with ArgoCD like kipitchat, or a kipitiny server.

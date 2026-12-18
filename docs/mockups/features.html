@@ -1,0 +1,299 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:var(--font-sans,Geist,sans-serif);color:var(--foreground,#171717);background:var(--background,#fff)}
+h2.cap{font:600 13px/1.4 var(--font-sans,Geist,sans-serif);color:var(--muted-foreground,#737373);margin:28px 0 10px;text-transform:uppercase;letter-spacing:.06em}
+h2.cap:first-child{margin-top:0}
+/* mockup palette: kipitidy dark */
+.m{--bg:#0f0f12;--card:#1a1a1f;--mut:#26262c;--bd:rgba(255,255,255,.09);--fg:#f5f5f7;--fg2:#a1a1aa;--acc:#a3e635;--accfg:#16210a;--neg:#ff6b6b;--pos:#4ade80;
+ background:var(--bg);color:var(--fg);border-radius:14px;padding:16px;font-family:Geist,sans-serif;font-size:13px;box-sizing:border-box}
+.m *{box-sizing:border-box}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.disp{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;letter-spacing:-.02em}
+.mono{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.mut{color:var(--fg2)}
+.btn{background:var(--acc);color:var(--accfg);border:0;border-radius:9px;padding:8px 14px;font-weight:600;font-size:13px;font-family:inherit}
+.btn.ghost{background:var(--mut);color:var(--fg)}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--mut);border:1px solid var(--bd);border-radius:999px;padding:6px 11px;font-size:12.5px}
+.chip.on{background:var(--acc);color:var(--accfg);border-color:transparent;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.bar{height:8px;border-radius:99px;background:var(--mut);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px}
+.li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bd)}
+.li:first-child{border-top:0}
+.ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:15px;flex:none}
+.amt{margin-left:auto;font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+/* desktop frame */
+.desk{display:grid;grid-template-columns:200px 1fr;gap:0;padding:0;overflow:hidden;width:100%;min-width:860px}
+.side{border-right:1px solid var(--bd);padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:#131317}
+.nav{padding:8px 10px;border-radius:8px;color:var(--fg2);display:flex;gap:9px;align-items:center}
+.nav.on{background:var(--mut);color:var(--fg)}
+.navh{font-size:11px;color:var(--fg2);text-transform:uppercase;letter-spacing:.06em;padding:14px 10px 4px}
+.main{padding:20px 24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}
+/* phone frame */
+.phone{width:300px;height:620px;border-radius:34px;border:6px solid #2a2a30;padding:0;overflow:hidden;position:relative;flex:none}
+.ph-in{padding:14px 16px}
+.tabbar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:10px 0 16px;border-top:1px solid var(--bd);background:#131317;font-size:11px;color:var(--fg2)}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px}.tabbar .on{color:var(--acc)}
+.fab{position:absolute;right:16px;bottom:72px;width:52px;height:52px;border-radius:16px;background:var(--acc);color:var(--accfg);display:grid;place-items:center;font-size:26px;font-weight:500;box-shadow:0 8px 24px rgba(163,230,53,.25)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;border-top:1px solid var(--bd);padding:12px 16px 16px}
+.grab{width:36px;height:4px;border-radius:9px;background:#3a3a42;margin:0 auto 12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.keys div{background:var(--mut);border-radius:9px;text-align:center;padding:10px 0;font-size:17px;font-family:'Geist Mono',monospace}
+.donut{width:120px;height:120px;border-radius:50%;background:conic-gradient(#a3e635 0 34%,#38bdf8 34% 55%,#f5c518 55% 70%,#8b5cf6 70% 82%,#ff6b4a 82% 92%,#52525b 92%);position:relative;flex:none}
+.donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--card)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;text-align:left;border-top:1px solid var(--bd)}th{color:var(--fg2);font-weight:500;font-size:12px;border-top:0}
+.r{text-align:right}
+.av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;color:#111}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--mut);color:var(--fg2)}
+.tag.ok{background:rgba(163,230,53,.15);color:var(--acc)}
+.note{font-size:12.5px;color:var(--muted-foreground,#737373);margin:8px 0 0}
+.scroll{overflow-x:auto}
+</style></head><body>
+<style>
+.inc{color:var(--pos)}.seg{display:inline-flex;background:var(--mut);border-radius:9px;padding:3px}.seg span{padding:5px 12px;border-radius:7px;font-size:12.5px}.seg .on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.inp{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;color:var(--fg2)}
+.sel{background:var(--bg);border:1px solid var(--acc);border-radius:8px;padding:5px 8px;font-size:12px}
+.day{font-weight:600;padding:12px 0 2px;display:flex;justify-content:space-between}
+.sw{width:30px;height:18px;border-radius:99px;background:var(--acc);position:relative;flex:none}.sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#16210a}
+.sw.off{background:#3a3a42}.sw.off:after{left:2px;right:auto;background:#888}
+.hl td{background:rgba(163,230,53,.06)}
+.dup td{opacity:.4;text-decoration:line-through}
+.ph-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ph-h .disp{font-size:22px}
+.amt,.chip,.mono,.tag{white-space:nowrap}.c4 .disp{font-size:22px!important}
+</style></head><body>
+<script>
+const LOGO='<svg viewBox="0 0 26 26" width="26" height="26"><rect x="1" y="1" width="24" height="24" rx="5" fill="#1c2410"/><g fill="none" stroke="#a3e635" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 20.5v-6.5M5.3 16.2l2.2-2.2 2.2 2.2"/><path d="M12.5 14v6.5M10.3 18.3l2.2 2.2 2.2-2.2" stroke="#5f8a22"/></g></svg>';
+function side(on,groups){const n=['◐ Overview','☰ Activity','◎ Budgets','↻ Recurring','▦ Categories'];
+ return `<div class="side"><div style="display:flex;gap:8px;align-items:center;padding:4px 8px 14px">${LOGO}<b class="disp" style="font-size:16px">kipitspend</b></div>`+
+ n.map(x=>`<div class="nav${x.includes(on)?' on':''}">${x}</div>`).join('')+
+ (groups?`<div class="navh">Groups</div><div class="nav${on=='Lisbon'?' on':''}">✈ Lisbon, May</div><div class="nav">⌂ Flat Rue Paul</div>`:'')+
+ `<div style="flex:1"></div><div class="nav${on=='Import'?' on':''}">⇅ Import / export</div><div class="nav${on=='Settings'?' on':''}">⚙ Settings</div></div>`}
+function tabs(on){return `<div class="tabbar">${[['◐','Overview'],['☰','Activity'],['◎','Budgets'],['✈','Groups'],['⋯','More']].map(([i,t])=>`<div class="${t==on?'on':''}">${i}<span>${t}</span></div>`).join('')}</div>`}
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-side]').forEach(e=>e.insertAdjacentHTML('afterbegin',side(e.dataset.side,e.dataset.groups)));document.querySelectorAll('[data-tabs]').forEach(e=>e.insertAdjacentHTML('beforeend',tabs(e.dataset.tabs)))});
+</script>
+
+<h2 class="cap">Phase 1 · 1. Overview: spending, income and what is left</h2>
+<div class="scroll"><div class="m desk" data-side="Overview"><div class="main">
+ <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+  <div><div class="mut" style="font-size:12px">December 2026</div><div class="disp" style="font-size:24px">Overview</div></div>
+  <div style="margin-left:auto;display:flex;gap:8px"><span class="chip">‹ Nov</span><span class="chip">Dec ›</span><button class="btn">+ Add</button></div></div>
+ <div class="grid3 c4" style="grid-template-columns:repeat(4,1fr)">
+  <div class="card"><div class="mut">Income</div><div class="disp mono inc" style="font-size:26px">+€2,640.00</div><div class="mut" style="font-size:12px">Salary, 1 refund</div></div>
+  <div class="card"><div class="mut">Spent</div><div class="disp mono" style="font-size:26px">€1,284.60</div><div style="color:var(--pos);font-size:12px">▼ 12% vs November</div></div>
+  <div class="card"><div class="mut">Left this month</div><div class="disp mono" style="font-size:26px">€1,355.40</div><div class="bar" style="margin-top:8px"><i style="width:49%;background:var(--acc)"></i></div><div class="mut" style="font-size:12px;margin-top:3px">49% of income spent</div></div>
+  <div class="card"><div class="mut">Budget left</div><div class="disp mono" style="font-size:26px">€515.40</div><div class="mut" style="font-size:12px">of €1,800 · 13 days left</div></div>
+ </div>
+ <div class="grid2">
+  <div class="card"><div style="display:flex;justify-content:space-between"><b>Last 6 months</b><span class="mut"><span class="dot" style="background:#a3e635"></span> in &nbsp;<span class="dot" style="background:#5f8a22"></span> out</span></div>
+   <div style="display:flex;align-items:flex-end;gap:18px;height:130px;margin-top:14px;padding:0 6px">
+    <script>[['Jul',88,60],['Aug',88,74],['Sep',92,55],['Oct',88,62],['Nov',95,66],['Dec',94,46]].forEach(([m,a,b])=>document.write(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="display:flex;gap:3px;align-items:flex-end;height:110px"><i style="width:12px;height:${a}%;background:#a3e635;border-radius:3px"></i><i style="width:12px;height:${b}%;background:#5f8a22;border-radius:3px"></i></div><span class="mut" style="font-size:11px">${m}</span></div>`))</script>
+   </div></div>
+  <div class="card"><div style="display:flex;justify-content:space-between"><b>Coming up</b><span class="mut">Recurring ›</span></div>
+   <div class="li"><div class="ico" style="background:rgba(255,107,74,.14)">⌂</div><div>Rent<div class="mut" style="font-size:12px">Jan 1</div></div><div class="amt">−€820.00</div></div>
+   <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">💼</div><div>Salary<div class="mut" style="font-size:12px">Dec 28</div></div><div class="amt inc">+€2,450.00</div></div>
+   <div class="li"><div class="ico" style="background:rgba(139,92,246,.14)">♫</div><div>Spotify<div class="mut" style="font-size:12px">Dec 22</div></div><div class="amt">−€11.99</div></div>
+  </div></div>
+</div></div></div>
+<p class="note">The first mockup's category donut stays below this row. Income is shown in lime with a + sign, spending without a colour. The chart compares money in and out over 6 months.</p>
+
+<h2 class="cap">2. Add an expense or an income, and a foreign currency</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp mono" style="font-size:34px">€1,284.60</div></div>
+  <div class="sheet"><div class="grab"></div>
+   <div style="text-align:center"><span class="seg"><span>Expense</span><span class="on">Income</span></span></div>
+   <div class="disp mono inc" style="font-size:40px;text-align:center;margin:8px 0">+€2,450<span style="font-weight:400">|</span></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">💼 Salary</span><span class="chip">↩ Refund</span><span class="chip">🎁 Gift</span><span class="chip">· Other</span></div>
+   <div style="display:flex;gap:6px;margin-top:10px"><span class="chip">📅 Dec 28</span><span class="chip">↻ Every month</span></div>
+   <div class="keys"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>,</div><div>0</div><div>⌫</div></div>
+   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1">Add another</button><button class="btn" style="flex:1.4">Save</button></div></div></div>
+ <div class="m" style="width:420px;flex:none">
+  <div class="card" style="padding:18px">
+   <div style="display:flex;justify-content:space-between;align-items:center"><b class="disp" style="font-size:18px">New expense</b><span class="seg"><span class="on">Expense</span><span>Income</span></span></div>
+   <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><div class="disp mono" style="font-size:32px;flex:1">£12.00</div><span class="chip">GBP ▾</span></div>
+   <div style="margin-top:8px;padding:9px 11px;border-radius:9px;background:var(--mut);display:flex;gap:8px;align-items:center;font-size:12.5px">1 GBP = <span class="inp mono" style="padding:2px 7px;color:var(--fg)">1.175</span> EUR <span class="mut">last used</span><b class="mono" style="margin-left:auto">= €14.10</b></div>
+   <div class="mut" style="font-size:12px;margin:12px 0 6px">Category</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">🎟 Leisure</span><span class="chip">🍜 Food out</span><span class="chip">🛒 Groceries</span><span class="chip">🚇 Transport</span><span class="chip">More…</span></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><div class="inp">📅 Dec 14, 2026</div><div class="inp">💳 Card ▾</div></div>
+   <div class="inp" style="margin-top:8px">Cinema, Picturehouse</div>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span class="mut" style="margin-right:auto;font-size:12px;align-self:center">↵ save · ⇧↵ add another</span><button class="btn ghost">Cancel</button><button class="btn">Save</button></div>
+  </div></div>
+</div>
+<p class="note">On the phone, Income switches the chips to income categories and turns the amount lime. A repeat ("Every month") makes it a recurring entry. On desktop, another currency shows a rate line with the last rate used, which can be edited, and the converted amount.</p>
+
+<h2 class="cap">3. Activity: every entry, searchable</h2>
+<div>
+ <div class="scroll" style="margin-bottom:16px"><div class="m desk" data-side="Activity"><div class="main">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><div class="disp" style="font-size:24px">Activity</div>
+   <div style="margin-left:auto;display:flex;gap:8px"><div class="inp" style="width:200px">⌕ Search notes…</div><span class="chip">December ▾</span><span class="chip">All categories ▾</span><span class="seg"><span class="on">All</span><span>Out</span><span>In</span></span></div></div>
+  <div class="card" style="padding:6px 14px"><table>
+   <tr><th>Date</th><th>Note</th><th>Category</th><th>Method</th><th class="r">Amount</th></tr>
+   <tr><td class="mut">Dec 18</td><td>Carrefour</td><td><span class="dot" style="background:#a3e635"></span> Groceries</td><td class="mut">Card</td><td class="r mono">−€54.30</td></tr>
+   <tr class="hl"><td class="mut">Dec 17</td><td><span class="sel">Ramen with Lea</span></td><td><span class="sel">🍜 Food out ▾</span></td><td class="mut">Cash</td><td class="r"><span class="sel mono">23.00</span></td></tr>
+   <tr><td class="mut">Dec 16</td><td>Amazon refund</td><td><span class="dot" style="background:#4ade80"></span> Refund</td><td class="mut">Card</td><td class="r mono inc">+€190.00</td></tr>
+   <tr><td class="mut">Dec 15</td><td>Navigo</td><td><span class="dot" style="background:#f5c518"></span> Transport</td><td class="mut">Card</td><td class="r mono">−€86.40</td></tr>
+   <tr><td class="mut">Dec 14</td><td>Cinema <span class="tag">£12.00</span></td><td><span class="dot" style="background:#8b5cf6"></span> Leisure</td><td class="mut">Card</td><td class="r mono">−€14.10</td></tr>
+   <tr><td class="mut">Dec 12</td><td>EDF <span class="tag">↻</span></td><td><span class="dot" style="background:#ff6b4a"></span> Bills</td><td class="mut">Debit</td><td class="r mono">−€64.00</td></tr>
+  </table><div class="mut" style="display:flex;justify-content:space-between;padding:10px 6px 6px;border-top:1px solid var(--bd);font-size:12px"><span>38 entries</span><span class="mono">in +€2,640.00 · out −€1,284.60</span></div></div>
+ </div></div></div>
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">Activity</span><span class="chip" style="margin-left:auto;padding:4px 9px">Dec ▾</span></div>
+  <div class="inp">⌕ Search</div>
+  <div style="display:flex;gap:6px;margin-top:8px;overflow:hidden"><span class="chip on">All</span><span class="chip">Out</span><span class="chip">In</span><span class="chip">Groceries</span></div>
+  <div class="day">Today<span class="mono mut">−€54.30</span></div>
+  <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">🛒</div><div>Carrefour<div class="mut" style="font-size:12px">Groceries · Card</div></div><div class="amt">−€54.30</div></div>
+  <div class="day">Yesterday<span class="mono mut">−€23.00</span></div>
+  <div class="li" style="margin:0 -16px;padding:9px 0 9px 16px;background:linear-gradient(90deg,var(--bg) 70%,#7f1d1d 70%)"><div class="ico" style="background:rgba(56,189,248,.14)">🍜</div><div>Ramen with Lea<div class="mut" style="font-size:12px">Food out</div></div><div style="margin-left:auto;width:30%;text-align:center;color:#fecaca">🗑 Delete</div></div>
+  <div class="day">Dec 16<span class="mono inc">+€190.00</span></div>
+  <div class="li"><div class="ico" style="background:rgba(74,222,128,.14)">↩</div><div>Amazon refund<div class="mut" style="font-size:12px">Refund</div></div><div class="amt inc">+€190.00</div></div>
+  <div style="position:absolute;left:16px;right:16px;bottom:72px;background:#26262c;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;display:flex">Expense deleted<b style="margin-left:auto;color:var(--acc)">Undo</b></div>
+ </div><div data-tabs="Activity"></div></div>
+</div>
+<p class="note">Desktop: a table edited in place (click a cell). Totals for the filter are at the bottom. A tag marks foreign-currency (£) and recurring (↻) entries. Phone: grouped by day with the day's total, swipe to delete, and a toast with Undo.</p>
+
+<h2 class="cap">4. Budgets and 5. Recurring (phone)</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">Budgets</span><span class="mut" style="margin-left:auto">December</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between"><b>Whole month</b><span class="mono">€1,284 <span class="mut">/ 1,800</span></span></div><div class="bar" style="margin-top:8px"><i style="width:71%;background:var(--acc)"></i></div><div class="mut" style="font-size:12px;margin-top:4px">€515 left · €39 a day for 13 days</div></div>
+  <script>[['🛒','Groceries',436,500,'#a3e635'],['🍜','Food out',268,200,'#ff6b6b'],['🚇','Transport',192,220,'#f5c518'],['🎟','Leisure',154,150,'#ff6b6b']].forEach(([i,n,s,l,c])=>document.write(`<div class="li" style="flex-wrap:wrap"><div class="ico" style="background:var(--mut)">${i}</div><div style="flex:1">${n}<div class="bar" style="margin-top:5px"><i style="width:${Math.min(100,s/l*100)}%;background:${c}"></i></div></div><div class="mono" style="font-size:12px;text-align:right;width:84px">€${s} / ${l}<div style="font-size:11px;color:${s>l?'var(--neg)':'var(--fg2)'}">${s>l?'€'+(s-l)+' over':'€'+(l-s)+' left'}</div></div></div>`))</script>
+  <div class="li"><div class="ico" style="background:var(--mut)">💡</div><div class="mut" style="flex:1">Bills · no limit</div><span class="mut">Set ›</span></div>
+ </div><div data-tabs="Budgets"></div></div>
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="mut">‹</span><span class="disp">Recurring</span><span class="btn" style="margin-left:auto;padding:5px 10px">+ New</span></div>
+  <div class="mut" style="font-size:12px;margin-bottom:4px">Monthly net <b class="mono inc">+€1,543.02</b></div>
+  <script>[['💼','Salary','Every month · 28th','Dec 28','+€2,450.00',1],['⌂','Rent','Every month · 1st','Jan 1','−€820.00'],['💡','EDF','Every month · 12th','Jan 12','−€64.00'],['♫','Spotify','Every month · 22nd','Dec 22','−€11.99'],['📱','Phone','Every month · 5th','Jan 5','−€10.99'],['🏋','Gym','Every 3 months','Feb 1','−€89.97',0,1]].forEach(([i,n,e,d,a,inc,off])=>document.write(`<div class="li" style="${off?'opacity:.45':''}"><div class="ico" style="background:var(--mut)">${i}</div><div>${n}<div class="mut" style="font-size:12px">${e} · next ${d}</div></div><div class="amt ${inc?'inc':''}">${a}</div></div>`))</script>
+  <div class="card" style="margin-top:10px;padding:10px 12px;font-size:12.5px"><b>Rent</b> · edit<div style="display:flex;gap:6px;margin-top:6px;align-items:center">Every <span class="inp mono" style="padding:2px 8px;color:var(--fg)">1</span><span class="chip" style="padding:3px 8px">month ▾</span> from <span class="chip" style="padding:3px 8px">Jan 1</span></div><div style="display:flex;justify-content:space-between;margin-top:8px;align-items:center">Paused <span class="sw off"></span></div></div>
+ </div><div data-tabs="More"></div></div>
+</div>
+<p class="note">Budgets: one bar per category with a limit, red when it is over, and a daily allowance for the rest of the month. Categories without a limit offer "Set". Recurring: the monthly net of all templates, the next date of each, and a pause switch (Gym, dimmed).</p>
+
+<h2 class="cap">6. Categories (desktop)</h2>
+<div class="scroll"><div class="m desk" data-side="Categories"><div class="main">
+ <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><div class="disp" style="font-size:24px">Categories</div><span class="seg" style="margin-left:16px"><span class="on">Spending</span><span>Income</span></span><button class="btn" style="margin-left:auto">+ New category</button></div>
+ <div class="grid2" style="margin-top:0;grid-template-columns:1.4fr 1fr">
+  <div class="card" style="padding:6px 14px"><table><tr><th style="width:20px"></th><th>Name</th><th>Colour</th><th class="r">This month</th><th class="r">Budget</th></tr>
+   <script>[['🛒','Groceries','#a3e635','€436.20','€500'],['🍜','Food out','#38bdf8','€268.00','€200'],['🚇','Transport','#f5c518','€192.40','€220'],['🎟','Leisure','#8b5cf6','€154.00','€150'],['💡','Bills','#ff6b4a','€128.50','—'],['⌂','Housing','#4f6bff','€0.00','—'],['✚','Health','#ff4fa3','€42.00','—']].forEach(([i,n,c,m,b],k)=>document.write(`<tr class="${k==1?'hl':''}"><td class="mut">⋮⋮</td><td>${i} ${n}</td><td><span class="dot" style="background:${c};width:12px;height:12px"></span></td><td class="r mono">${m}</td><td class="r mono mut">${b}</td></tr>`))</script>
+   <tr><td></td><td class="mut" colspan="4">Archived (2): Coffee, Car ▾</td></tr></table></div>
+  <div class="card"><b>Edit · Food out</b>
+   <div class="mut" style="font-size:12px;margin:12px 0 5px">Name</div><div class="inp" style="color:var(--fg)">Food out</div>
+   <div class="mut" style="font-size:12px;margin:12px 0 5px">Icon</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">🍜</span><span class="chip">🍕</span><span class="chip">☕</span><span class="chip">🍔</span><span class="chip">🍷</span><span class="chip">…</span></div>
+   <div class="mut" style="font-size:12px;margin:12px 0 5px">Colour</div><div style="display:flex;gap:8px"><script>['#a3e635','#38bdf8','#f5c518','#8b5cf6','#ff6b4a','#4f6bff','#ff4fa3','#3dd6b0'].forEach((c,k)=>document.write(`<span style="width:22px;height:22px;border-radius:50%;background:${c};${k==1?'outline:2px solid #fff;outline-offset:2px':''}"></span>`))</script></div>
+   <div class="mut" style="font-size:12px;margin:12px 0 5px">Monthly budget</div><div class="inp mono" style="color:var(--fg)">€200</div>
+   <div style="display:flex;gap:8px;margin-top:16px"><button class="btn ghost">Archive</button><button class="btn" style="margin-left:auto">Save</button></div></div>
+ </div>
+</div></div></div>
+<p class="note">Drag ⋮⋮ to set the order, which is also the order of the chips in the add form. A category is archived, never deleted: past entries keep it. The budget can be set here or in Budgets.</p>
+
+<h2 class="cap">7. Import a bank CSV · and export</h2>
+<div class="scroll"><div class="m desk" data-side="Import"><div class="main">
+ <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><div class="disp" style="font-size:24px">Import from CSV</div><span class="mut" style="margin-left:12px">① File &nbsp;<b style="color:var(--fg)">② Columns</b> &nbsp;③ Check</span><button class="btn ghost" style="margin-left:auto">⇩ Export all (CSV)</button></div>
+ <div class="card"><div style="display:flex;gap:8px;align-items:center">📄 <b>releve_BNP_2026-12.csv</b><span class="mut">· 41 rows · separator ; · decimal comma</span></div>
+  <table style="margin-top:10px"><tr><th><span class="sel">Date ▾</span></th><th><span class="sel">Note ▾</span></th><th><span class="sel" style="border-color:var(--bd);color:var(--fg2)">Ignore ▾</span></th><th class="r"><span class="sel">Amount (− = out) ▾</span></th><th>Category</th></tr>
+   <tr><td class="mono">18/12/2026</td><td>CB CARREFOUR 75011</td><td class="mut">CARTE 4974</td><td class="r mono">-54,30</td><td><span class="dot" style="background:#a3e635"></span> Groceries <span class="tag">guessed</span></td></tr>
+   <tr><td class="mono">16/12/2026</td><td>VIR AMAZON EU REMB</td><td class="mut">VIREMENT</td><td class="r mono inc">190,00</td><td><span class="dot" style="background:#4ade80"></span> Refund <span class="tag">guessed</span></td></tr>
+   <tr class="dup"><td class="mono">15/12/2026</td><td>NAVIGO DEC</td><td class="mut">PRLV</td><td class="r mono">-86,40</td><td class="mut" style="text-decoration:none">already there</td></tr>
+   <tr><td class="mono">11/12/2026</td><td>PAYPAL *STEAM</td><td class="mut">CARTE 4974</td><td class="r mono">-19,99</td><td><span class="sel">Choose ▾</span></td></tr>
+  </table>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:12px;border-top:1px solid var(--bd);padding-top:12px"><span>38 to import · <span class="mut">3 duplicates skipped · 6 without category → Other</span></span><button class="btn ghost" style="margin-left:auto">Back</button><button class="btn">Import 38</button></div></div>
+</div></div></div>
+<p class="note">Columns are guessed from the header and can be changed with the lime selects. The mapping is remembered for the next file from the same bank. A category is guessed from past entries with the same note; this is not a rules engine. Duplicates (same date, amount and note) are crossed out and skipped.</p>
+
+<h2 class="cap">8. Settings (phone)</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">Settings</span></div>
+  <div class="card" style="padding:4px 12px">
+   <div class="li">Main currency<span class="mut" style="margin-left:auto">EUR · € ›</span></div>
+   <div class="li">Payment methods<span class="mut" style="margin-left:auto">Card, Cash, Debit ›</span></div>
+   <div class="li">Week starts on<span class="mut" style="margin-left:auto">Monday ›</span></div></div>
+  <div class="card" style="padding:4px 12px;margin-top:10px">
+   <div class="li">Language<span class="mut" style="margin-left:auto">Français ›</span></div>
+   <div class="li">Theme<span class="mut" style="margin-left:auto">System ›</span></div></div>
+  <div class="card" style="padding:4px 12px;margin-top:10px">
+   <div class="li">Account and security<span class="mut" style="margin-left:auto">kipitid ›</span></div>
+   <div class="li">Import / export<span class="mut" style="margin-left:auto">›</span></div></div>
+  <div class="mut" style="font-size:11.5px;margin-top:10px">🔒 Your entries are only visible to you. Admins manage accounts, not your money.</div>
+ </div><div data-tabs="More"></div></div>
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="mut">‹</span><span class="disp">More</span></div>
+  <script>[['↻','Recurring','6 active'],['▦','Categories','14'],['⇅','Import / export',''],['⚙','Settings','']].forEach(([i,n,s])=>document.write(`<div class="li"><div class="ico" style="background:var(--mut)">${i}</div>${n}<span class="mut" style="margin-left:auto">${s} ›</span></div>`))</script>
+ </div><div data-tabs="More"></div></div>
+</div>
+<p class="note">On the phone, the 5th tab "More" holds the less used pages. Account pages come from @kipit-labs/accounts, unchanged.</p>
+
+<h2 class="cap">Phase 2 · 9. Groups list and a new trip</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">Groups</span><span class="btn" style="margin-left:auto;padding:5px 10px">+ New</span></div>
+  <div class="card"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">✈</span><b>Lisbon, May</b><span class="mut" style="margin-left:auto;font-size:12px">May 14–19</span></div><div class="bar" style="margin-top:10px"><i style="width:60%;background:var(--acc)"></i></div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px"><span class="mut">€1,412 booked of €2,360 planned</span><span class="inc mono">you get €427</span></div></div>
+  <div class="card" style="margin-top:10px"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">⌂</span><b>Flat Rue Paul</b><span class="mut" style="margin-left:auto;font-size:12px">ongoing</span></div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px"><span class="mut">3 members · Dec €612</span><span class="mono" style="color:var(--neg)">you owe €38.20</span></div></div>
+  <div class="mut" style="font-size:12px;margin:14px 0 6px">Ended</div>
+  <div class="card" style="opacity:.6"><div style="display:flex;gap:8px"><span>⛷</span><b>Ski Feb</b><span class="mut" style="margin-left:auto;font-size:12px">settled ✓</span></div></div>
+ </div><div data-tabs="Groups"></div></div>
+ <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp">Groups</div></div>
+  <div class="sheet"><div class="grab"></div><b class="disp" style="font-size:18px">New group</b>
+   <div style="display:flex;gap:8px;margin-top:12px"><span class="chip on">✈ Trip</span><span class="chip">⌂ Flat</span><span class="chip">◇ Other</span></div>
+   <div class="inp" style="margin-top:10px;color:var(--fg)">Lisbon, May</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div class="inp">📅 May 14 – 19</div><div class="inp">EUR ▾</div></div>
+   <div class="inp mono" style="margin-top:8px">Budget (optional) €2,400</div>
+   <div class="mut" style="font-size:12px;margin:12px 0 6px">Members</div>
+   <div class="li"><span class="av" style="background:#ff4fa3">M</span>You</div>
+   <div class="li"><span class="av" style="background:#38bdf8">L</span>Lea<span class="mut" style="margin-left:auto;font-size:12px">kipitid</span></div>
+   <div class="li"><span class="av" style="background:#f5c518">T</span>Tom<span class="mut" style="margin-left:auto;font-size:12px">kipitid</span></div>
+   <div class="li"><span class="av" style="background:#52525b;color:#ddd">S</span>Sam<span class="tag" style="margin-left:auto">guest</span></div>
+   <div class="inp" style="margin-top:6px">＋ Add a friend or a guest name…</div>
+   <button class="btn" style="width:100%;margin-top:12px">Create</button></div></div>
+</div>
+<p class="note">Each group card shows where it stands for you: what you are owed, or what you owe. Friends come from this instance's kipitid people. A guest is only a name, and can be linked to an account later.</p>
+
+<h2 class="cap">10. Plan → booked, and 11. a group expense with its split</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Lisbon, May</span></div>
+  <div style="text-align:center"><span class="seg"><span class="on">Plan</span><span>Expenses</span><span>Balances</span></span></div>
+  <div class="card" style="margin-top:10px;display:flex;justify-content:space-between"><div><div class="mut" style="font-size:12px">Per person</div><b class="disp mono" style="font-size:22px">€600</b></div><div style="text-align:right"><div class="mut" style="font-size:12px">Total / budget</div><b class="mono">€2,360 / 2,400</b></div></div>
+  <script>[['🏠','Airbnb Alfama','shared · €195 each','€780',1],['✈','Flights','each · €158','€632',1],['🍽','Food €35/day','each · €175','€700'],['🚗','Car to Sintra','M, L, T · €40','€120'],['🎟','Activities','each · €32','€128']].forEach(([i,n,s,a,b])=>document.write(`<div class="li"><div class="ico" style="background:var(--mut)">${i}</div><div>${n} ${b?'<span class="tag ok">booked</span>':''}<div class="mut" style="font-size:12px">${s}</div></div><div class="amt">${a}</div></div>`))</script>
+  <div style="position:absolute;left:16px;right:16px;bottom:72px;background:#26262c;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:12.5px">🍽 Food €35/day · <b style="color:var(--acc)">Mark as booked →</b> <span class="mut">who paid?</span></div>
+ </div><div data-tabs="Groups"></div></div>
+ <div class="m phone"><div class="ph-in" style="opacity:.3"><div class="disp">Lisbon, May</div></div>
+  <div class="sheet"><div class="grab"></div>
+   <div style="display:flex;justify-content:space-between;align-items:center"><span class="mut">Lisbon, May · expense</span><span class="chip" style="padding:3px 9px">EUR</span></div>
+   <div class="disp mono" style="font-size:36px;text-align:center;margin:6px 0">€120.00</div>
+   <div class="inp" style="color:var(--fg)">🚗 Car to Sintra</div>
+   <div style="display:flex;gap:8px;margin-top:10px;align-items:center;font-size:12.5px">Paid by <span class="chip on"><span class="av" style="background:#38bdf8;width:18px;height:18px;font-size:9px">L</span> Lea ▾</span></div>
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="mut" style="font-size:12px">Split</span><span class="seg"><span class="on">Equal</span><span>Shares</span><span>Amounts</span></span></div>
+   <script>[['#ff4fa3','M','You','€40.00',1],['#38bdf8','L','Lea','€40.00',1],['#f5c518','T','Tom','€40.00',1],['#52525b','S','Sam','—',0]].forEach(([c,l,n,a,on])=>document.write(`<div class="li"><span class="av" style="background:${c};${l=='S'?'color:#ddd':''}">${l}</span><span class="${on?'':'mut'}">${n}</span><span class="mono" style="margin-left:auto;margin-right:10px;${on?'':'color:var(--fg2)'}">${a}</span><span class="sw ${on?'':'off'}"></span></div>`))</script>
+   <div class="mut" style="font-size:11.5px;margin-top:6px">Your share €40.00 also goes to your Travel spending.</div>
+   <button class="btn" style="width:100%;margin-top:10px">Save</button></div></div>
+</div>
+<p class="note">The Plan tab shows the per-person estimate before booking. "Mark as booked" turns a line into an expense and asks who paid. The split sheet has equal, shares or exact amounts, with a switch per member. A split like €100 ÷ 3 gives €33.34 / 33.33 / 33.33, always to the same people.</p>
+
+<h2 class="cap">12. Balances and settling up (phone)</h2>
+<div class="row">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="mut">‹</span><span class="disp" style="font-size:19px">Lisbon, May</span></div>
+  <div style="text-align:center"><span class="seg"><span>Plan</span><span>Expenses</span><span class="on">Balances</span></span></div>
+  <script>[['#ff4fa3','M','You','+€427.00',1],['#38bdf8','L','Lea','+€279.00',1],['#f5c518','T','Tom','−€353.00'],['#52525b','S','Sam · guest','−€353.00']].forEach(([c,l,n,a,p])=>document.write(`<div class="li"><span class="av" style="background:${c};${l=='S'?'color:#ddd':''}">${l}</span>${n}<div style="margin-left:auto;width:90px;height:6px;border-radius:9px;background:var(--mut);position:relative"><i style="position:absolute;${p?'left:50%':'right:50%'};width:${parseFloat(a.replace(/[^0-9.]/g,''))/427*50}%;height:100%;border-radius:9px;background:${p?'var(--pos)':'var(--neg)'}"></i></div><span class="mono" style="width:76px;text-align:right;color:${p?'var(--pos)':'var(--neg)'}">${a}</span></div>`))</script>
+  <div style="font-weight:600;margin:14px 0 4px">To settle · 3 payments</div>
+  <div class="card" style="padding:4px 12px">
+   <div class="li">Tom → You<span class="mono" style="margin-left:auto">€353.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div>
+   <div class="li">Sam → Lea<span class="mono" style="margin-left:auto">€279.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div>
+   <div class="li">Sam → You<span class="mono" style="margin-left:auto">€74.00</span><span class="chip" style="padding:3px 8px;margin-left:8px">Paid ✓</span></div></div>
+  <div style="position:absolute;left:16px;right:16px;bottom:72px;background:#26262c;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:12.5px">Tom paid you €353.00? <b style="color:var(--acc);float:right">Record</b></div>
+ </div><div data-tabs="Groups"></div></div>
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">Overview</span></div>
+  <div class="mut" style="font-size:12px">May 2027</div>
+  <div class="disp mono" style="font-size:30px">€1,108.40 <span class="mut" style="font-size:13px;font-weight:400">spent</span></div>
+  <div style="font-weight:600;margin-top:14px">Today</div>
+  <div class="li"><div class="ico" style="background:rgba(56,189,248,.14)">🚗</div><div>Car to Sintra<div class="mut" style="font-size:12px">Travel · ✈ Lisbon · Lea paid €120</div></div><div class="amt">−€40.00</div></div>
+  <div class="li"><div class="ico" style="background:rgba(56,189,248,.14)">🏠</div><div>Airbnb Alfama<div class="mut" style="font-size:12px">Travel · ✈ Lisbon · you paid €780</div></div><div class="amt">−€195.00</div></div>
+  <div class="li"><div class="ico" style="background:rgba(163,230,53,.14)">🛒</div><div>Pingo Doce<div class="mut" style="font-size:12px">Groceries · personal</div></div><div class="amt">−€18.20</div></div>
+ </div><div data-tabs="Overview"></div></div>
+</div>
+<p class="note">Balances: a bar centred on zero per member, then the fewest payments to settle (at most members − 1). "Paid ✓" records the payment and resets the balances. Right: in your personal overview a group expense counts only your share (€195 of the €780 you paid), tagged with the group.</p>
+</body></html>
