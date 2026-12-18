@@ -91,7 +91,7 @@ Phase 2, drawn now so phase 1 doesn't block it:
 ### Categories
 - Each belongs to spending or to income, with a name (unique per person and kind, case-insensitive), a lucide icon
   name from the app's list, a colour from the kipit palette, a position and an archived flag.
-- Seeded at sign-up. Spending: Food, Groceries, Transport, Housing, Bills, Leisure, Health, Shopping, Travel, Other.
+- Seeded on the first look at them (`GET /api/categories`). Spending: Food, Groceries, Transport, Housing, Bills, Leisure, Health, Shopping, Travel, Other.
   Income: Salary, Refund, Gift, Other. In the person's language at that moment; renaming is theirs afterwards.
 - Archived, never deleted: past entries keep it; it leaves the chips and filters, totals still count it.
 - The "Other" category of each kind can't be archived: an import without a match falls back to it.
@@ -237,14 +237,14 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | POST | `/api/imports/check` | `{rows}` → each row's duplicate flag and guessed category, without storing |
 | POST | `/api/imports` | `{rows, mapping, headerKey}` → `{imported, skipped}`; one transaction |
 | GET | `/api/export.csv` | every entry |
-| GET PATCH | `/api/me/settings` | home currency, time zone, week start |
+| PATCH | `/api/me` | the accounts module's profile, plus `homeCurrency` (time zone and week start later) |
 | GET POST PATCH | `/api/payment-methods[/{id}]` | |
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 | GET | `/healthz` | `200` once the database is open |
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
-`unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `name_taken`, `other_is_required`,
-`home_currency_locked`, `too_many_rows`, `unauthorized`.
+`unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
+`other_is_required`, `invalid_order`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
 
 ## Rules of the domain
 

@@ -33,6 +33,7 @@ linters:
             - github.com/kipit-labs/kipitspend/internal/domain
             - github.com/kipit-labs/kipitspend/internal/usecase
             - github.com/kipit-labs/kipitspend/internal/ids
+            - github.com/kipit-labs/kipitspend/internal/money
             - github.com/kipit-labs/kipitid/accounts$
         infrastructure:
           files: ["**/internal/infrastructure/**"]

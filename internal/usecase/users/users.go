@@ -10,11 +10,13 @@ import (
 	"github.com/kipit-labs/kipitid/accounts"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/money"
 )
 
 var (
-	ErrInvalidLanguage   = domain.Coded(domain.ErrInvalid, "invalid_language", "language must be en or fr")
-	ErrProfileAtProvider = domain.Coded(domain.ErrForbidden, "profile_at_provider", "edit your profile at the sign-in provider")
+	ErrInvalidLanguage    = domain.Coded(domain.ErrInvalid, "invalid_language", "language must be en or fr")
+	ErrProfileAtProvider  = domain.Coded(domain.ErrForbidden, "profile_at_provider", "edit your profile at the sign-in provider")
+	ErrHomeCurrencyLocked = domain.Coded(domain.ErrConflict, "home_currency_locked", "the home currency changes only before the first entry")
 )
 
 // Service edits the signed-in user's profile. Connected to kipitid, a linked account's profile (name, language) is
@@ -32,9 +34,23 @@ func NewService(users domain.UserRepository, connected bool) *Service {
 type Profile struct {
 	Name     *string `json:"name"`
 	Language *string `json:"language"`
+	// HomeCurrency is kipitspend's own, never the provider's.
+	HomeCurrency *string `json:"homeCurrency"`
 }
 
 func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (domain.User, error) {
+	if p.HomeCurrency != nil && *p.HomeCurrency != me.HomeCurrency {
+		if _, ok := money.Digits(*p.HomeCurrency); !ok {
+			return domain.User{}, domain.ErrUnknownCurrency
+		}
+		err := s.users.SetHomeCurrency(ctx, me.ID, *p.HomeCurrency)
+		if domain.IsKind(err, domain.ErrConflict) {
+			return domain.User{}, ErrHomeCurrencyLocked
+		} else if err != nil {
+			return domain.User{}, err
+		}
+		me.HomeCurrency = *p.HomeCurrency
+	}
 	if p.Name == nil && p.Language == nil {
 		return me, nil
 	}

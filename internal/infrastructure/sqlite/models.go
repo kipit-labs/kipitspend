@@ -32,7 +32,9 @@ type userRow struct {
 	KipitidBanned     bool
 	MFA               bool       `bun:"mfa,scanonly"`
 	LastSignInAt      *time.Time `bun:"last_sign_in_at,scanonly"`
-	Groups            []groupRow `bun:"rel:has-many,join:id=user_id"`
+	// HomeCurrency is written by SetHomeCurrency alone: a new row takes the column's default.
+	HomeCurrency string     `bun:"home_currency,scanonly"`
+	Groups       []groupRow `bun:"rel:has-many,join:id=user_id"`
 }
 
 type groupRow struct {
@@ -57,7 +59,7 @@ func (r userRow) domain() domain.User {
 	return domain.User{Account: accounts.Account{ID: r.ID, Email: r.Email, EmailVerifiedAt: r.EmailVerifiedAt, Name: r.Name,
 		Username: r.Username, PasswordHash: r.PasswordHash, Groups: groups, Language: r.Language, BannedAt: r.BannedAt,
 		BanReason: r.BanReason, CreatedAt: r.CreatedAt, TOTPSecret: r.TOTPSecret, MFA: r.MFA, LastSignInAt: r.LastSignInAt,
-		LinkOwed: r.LinkOwed}, SessionsRevokedAt: r.SessionsRevokedAt, KipitidBanned: r.KipitidBanned}
+		LinkOwed: r.LinkOwed}, SessionsRevokedAt: r.SessionsRevokedAt, KipitidBanned: r.KipitidBanned, HomeCurrency: r.HomeCurrency}
 }
 
 type sessionRow struct {

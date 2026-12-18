@@ -1,0 +1,201 @@
+// Package entries holds each person's expenses and incomes, their totals, and the month's overview.
+package entries
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/money"
+)
+
+const (
+	// MaxNote is the longest note, in characters.
+	MaxNote = 200
+	// PageSize is how many entries a page lists.
+	PageSize = 100
+)
+
+var (
+	// ErrInvalid names the field in params.field.
+	ErrInvalid          = domain.Coded(domain.ErrInvalid, "invalid_entry", "an entry needs a kind, a date and a category, and a note of 200 characters at most")
+	ErrAmount           = domain.Coded(domain.ErrInvalid, "invalid_amount", "an amount is a whole number of minor units from 1 to 10^13 - 1")
+	ErrRate             = domain.Coded(domain.ErrInvalid, "invalid_rate", "another currency needs a rate above 0, 6 decimals at most")
+	ErrKindMismatch     = domain.Coded(domain.ErrInvalid, "category_kind_mismatch", "the category is of the other kind")
+	ErrCategoryArchived = domain.Coded(domain.ErrInvalid, "category_archived", "the category is archived")
+)
+
+type Service struct {
+	entries    domain.EntryRepository
+	categories domain.CategoryRepository
+	clock      domain.Clock
+}
+
+func NewService(entries domain.EntryRepository, categories domain.CategoryRepository, clock domain.Clock) *Service {
+	return &Service{entries: entries, categories: categories, clock: clock}
+}
+
+// Input is an entry as the person types it.
+type Input struct {
+	Kind       domain.Kind `json:"kind"`
+	Date       string      `json:"date"`
+	Amount     int64       `json:"amount"`
+	Currency   string      `json:"currency"`
+	Rate       string      `json:"rate"`
+	CategoryID string      `json:"categoryId"`
+	Note       string      `json:"note"`
+}
+
+// Add adds a new entry of me's.
+func (s *Service) Add(ctx context.Context, me domain.User, in Input) (domain.Entry, error) {
+	return s.put(ctx, me, ids.New(), in, false)
+}
+
+// Put adds the entry of id or replaces it: Undo puts a deleted entry back with its id.
+func (s *Service) Put(ctx context.Context, me domain.User, id string, in Input) (domain.Entry, error) {
+	if !ids.Valid(id) {
+		return domain.Entry{}, domain.ErrNotFound
+	}
+	return s.put(ctx, me, id, in, true)
+}
+
+func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, mayExist bool) (domain.Entry, error) {
+	e, err := s.entry(me, in)
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	e.ID = id
+	c, err := s.categories.GetCategory(ctx, me.ID, e.CategoryID)
+	switch {
+	case domain.IsKind(err, domain.ErrNotFound):
+		return domain.Entry{}, invalid("categoryId")
+	case err != nil:
+		return domain.Entry{}, err
+	case c.Kind != e.Kind:
+		return domain.Entry{}, ErrKindMismatch
+	case c.Archived:
+		// An entry that has it keeps it.
+		if !mayExist {
+			return domain.Entry{}, ErrCategoryArchived
+		}
+		if old, err := s.entries.GetEntry(ctx, me.ID, id); err != nil || old.CategoryID != c.ID {
+			return domain.Entry{}, ErrCategoryArchived
+		}
+	}
+	e.UpdatedAt = s.clock.Now()
+	e.CreatedAt = e.UpdatedAt
+	e, err = s.entries.PutEntry(ctx, me.ID, e)
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	if e.Rate != "" {
+		err = s.entries.RememberRate(ctx, me.ID, e.Currency, me.HomeCurrency, e.Rate)
+	}
+	return e, err
+}
+
+// entry checks in and makes it an entry of me's, its home amount worked out.
+func (s *Service) entry(me domain.User, in Input) (domain.Entry, error) {
+	e := domain.Entry{Kind: in.Kind, Date: in.Date, Amount: in.Amount, Currency: in.Currency, CategoryID: in.CategoryID,
+		Note: strings.TrimSpace(in.Note)}
+	switch {
+	case e.Kind != domain.Expense && e.Kind != domain.Income:
+		return e, invalid("kind")
+	case !validDate(e.Date):
+		return e, invalid("date")
+	case utf8.RuneCountInString(e.Note) > MaxNote:
+		return e, invalid("note")
+	case e.Amount < 1 || e.Amount > money.MaxAmount:
+		return e, ErrAmount
+	}
+	from, ok := money.Digits(e.Currency)
+	if !ok {
+		return e, domain.ErrUnknownCurrency
+	}
+	e.NoteKey = NoteKey(e.Note)
+	if e.Currency == me.HomeCurrency {
+		e.HomeAmount = e.Amount
+		return e, nil
+	}
+	to, ok := money.Digits(me.HomeCurrency)
+	if !ok {
+		return e, domain.ErrUnknownCurrency
+	}
+	home, err := money.Convert(e.Amount, from, to, in.Rate)
+	if err != nil || home < 1 || home > money.MaxAmount {
+		return e, ErrRate
+	}
+	e.Rate, e.HomeAmount = in.Rate, home
+	return e, nil
+}
+
+func (s *Service) Delete(ctx context.Context, owner, id string) error {
+	return s.entries.DeleteEntry(ctx, owner, id)
+}
+
+// Page is a page of entries with the totals of every entry the filter picks; Next is the cursor of the page after,
+// "" for the last.
+type Page struct {
+	Entries []domain.Entry `json:"entries"`
+	Totals  domain.Totals  `json:"totals"`
+	Next    string         `json:"next,omitempty"`
+}
+
+// List is a page of the owner's entries f picks, newest first; before is the Next of the page before.
+func (s *Service) List(ctx context.Context, owner string, f domain.EntryFilter, before string) (Page, error) {
+	if f.Month != "" && !validMonth(f.Month) {
+		return Page{}, invalid("month")
+	}
+	if f.Kind != "" && f.Kind != domain.Expense && f.Kind != domain.Income {
+		return Page{}, invalid("kind")
+	}
+	if before != "" {
+		date, id, ok := strings.Cut(before, "_")
+		if !ok || !validDate(date) || !ids.Valid(id) {
+			return Page{}, invalid("before")
+		}
+		f.Before = &domain.Cursor{Date: date, ID: id}
+	}
+	f.Query = NoteKey(f.Query)
+	list, err := s.entries.ListEntries(ctx, owner, f, PageSize+1)
+	if err != nil {
+		return Page{}, err
+	}
+	p := Page{Entries: list}
+	if len(list) > PageSize {
+		p.Entries = list[:PageSize]
+		last := p.Entries[PageSize-1]
+		p.Next = last.Date + "_" + last.ID
+	}
+	p.Totals, err = s.entries.EntryTotals(ctx, owner, f)
+	return p, err
+}
+
+// LastRate is the rate the owner last used from one currency to another; ErrNotFound for none.
+func (s *Service) LastRate(ctx context.Context, owner, from, to string) (string, error) {
+	return s.entries.LastRate(ctx, owner, from, to)
+}
+
+// NoteKey is a note as compared: lowercased, its spaces collapsed.
+func NoteKey(note string) string {
+	return strings.Join(strings.Fields(strings.ToLower(note)), " ")
+}
+
+func invalid(field string) error {
+	err := *ErrInvalid
+	err.Params = map[string]any{"field": field}
+	return &err
+}
+
+func validDate(s string) bool {
+	_, err := time.Parse(time.DateOnly, s)
+	return err == nil
+}
+
+func validMonth(s string) bool {
+	_, err := time.Parse("2006-01", s)
+	return err == nil
+}

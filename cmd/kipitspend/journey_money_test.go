@@ -1,0 +1,172 @@
+package main
+
+import (
+	"net/http"
+	"slices"
+	"testing"
+)
+
+type category struct {
+	ID, Kind, Name, Icon, Colour string
+	Archived, Other              bool
+}
+
+type entry struct {
+	ID, Kind, Date, Currency, Rate, CategoryID, Note string
+	Amount, HomeAmount                               int64
+}
+
+type totals struct{ Income, Expense int64 }
+
+// byName is the id of the category of kind named name.
+func byName(t *testing.T, cs []category, kind, name string) string {
+	t.Helper()
+	i := slices.IndexFunc(cs, func(c category) bool { return c.Kind == kind && c.Name == name })
+	if i < 0 {
+		t.Fatalf("no %s category %q in %+v", kind, name, cs)
+	}
+	return cs[i].ID
+}
+
+// A person sets their home currency, adds entries in it and in another, sees the month, edits, deletes and undoes;
+// another account, an admin, can't read or change any of it.
+func TestJourneyMoney(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
+	want(t, "French", ana.do("PATCH", "/api/me", map[string]string{"language": "fr"}, nil), http.StatusOK)
+
+	var me struct{ HomeCurrency string }
+	want(t, "home currency", ana.do("PATCH", "/api/me", map[string]string{"homeCurrency": "GBP"}, &me), http.StatusOK)
+	if ana.do("GET", "/api/me", nil, &me); me.HomeCurrency != "GBP" {
+		t.Fatalf("home currency %q", me.HomeCurrency)
+	}
+
+	var cs []category
+	want(t, "categories", ana.do("GET", "/api/categories", nil, &cs), http.StatusOK)
+	if len(cs) != 14 {
+		t.Fatalf("seeded %d", len(cs))
+	}
+	food, salary := byName(t, cs, "expense", "Restaurants"), byName(t, cs, "income", "Salaire")
+
+	var lunch, trip, pay entry
+	want(t, "lunch", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-12-03", "amount": 1250,
+		"currency": "GBP", "categoryId": food, "note": "Lunch"}, &lunch), http.StatusCreated)
+	want(t, "in euros", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-12-04", "amount": 10000,
+		"currency": "EUR", "rate": "0.85", "categoryId": food, "note": "Paris"}, &trip), http.StatusCreated)
+	want(t, "pay", ana.do("POST", "/api/entries", map[string]any{"kind": "income", "date": "2026-12-01", "amount": 300000,
+		"currency": "GBP", "categoryId": salary}, &pay), http.StatusCreated)
+	if trip.HomeAmount != 8500 || trip.Rate != "0.85" || lunch.HomeAmount != 1250 {
+		t.Fatalf("entries %+v %+v", lunch, trip)
+	}
+	var rate struct{ Rate string }
+	want(t, "last rate", ana.do("GET", "/api/rates/last?from=EUR&to=GBP", nil, &rate), http.StatusOK)
+	if rate.Rate != "0.85" {
+		t.Fatalf("last rate %q", rate.Rate)
+	}
+	want(t, "no rate", ana.do("GET", "/api/rates/last?from=USD&to=GBP", nil, nil), http.StatusNotFound, "not_found")
+
+	want(t, "wrong kind", ana.do("POST", "/api/entries", map[string]any{"kind": "income", "date": "2026-12-01", "amount": 1,
+		"currency": "GBP", "categoryId": food}, nil), http.StatusBadRequest, "category_kind_mismatch")
+	want(t, "too many decimals", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-12-01",
+		"amount": 1.5, "currency": "GBP", "categoryId": food}, nil), http.StatusBadRequest, "invalid")
+	want(t, "locked", ana.do("PATCH", "/api/me", map[string]string{"homeCurrency": "EUR"}, nil), http.StatusConflict,
+		"home_currency_locked")
+
+	var page struct {
+		Entries []entry
+		Totals  totals
+		Next    string
+	}
+	want(t, "december", ana.do("GET", "/api/entries?month=2026-12&kind=expense", nil, &page), http.StatusOK)
+	if len(page.Entries) != 2 || page.Entries[0].ID != trip.ID || page.Totals != (totals{Expense: 9750}) || page.Next != "" {
+		t.Fatalf("page %+v", page)
+	}
+	want(t, "search", ana.do("GET", "/api/entries?q=PARIS", nil, &page), http.StatusOK)
+	if len(page.Entries) != 1 || page.Entries[0].ID != trip.ID {
+		t.Fatalf("search %+v", page)
+	}
+
+	var o struct {
+		Month, Currency string
+		Months          []struct {
+			Month           string
+			Income, Expense int64
+		}
+		ByCategory []struct {
+			CategoryID string
+			Amount     int64
+		}
+		Latest []entry
+	}
+	want(t, "overview", ana.do("GET", "/api/overview?month=2026-12", nil, &o), http.StatusOK)
+	if o.Currency != "GBP" || len(o.Months) != 6 || o.Months[5].Income != 300000 || o.Months[5].Expense != 9750 ||
+		len(o.ByCategory) != 1 || o.ByCategory[0].CategoryID != food || len(o.Latest) != 3 {
+		t.Fatalf("overview %+v", o)
+	}
+
+	// The admin, another account, gets none of it.
+	put := map[string]any{"kind": "expense", "date": "2026-12-03", "amount": 1, "currency": "EUR", "categoryId": food}
+	want(t, "admin replaces", adm.do("PUT", "/api/entries/"+lunch.ID, put, nil), http.StatusBadRequest, "invalid_entry")
+	adm.do("GET", "/api/categories", nil, &cs)
+	put["categoryId"] = byName(t, cs, "expense", "Food")
+	want(t, "admin replaces with theirs", adm.do("PUT", "/api/entries/"+lunch.ID, put, nil), http.StatusNotFound, "not_found")
+	want(t, "admin deletes", adm.do("DELETE", "/api/entries/"+lunch.ID, nil, nil), http.StatusNotFound, "not_found")
+	want(t, "admin edits a category", adm.do("PATCH", "/api/categories/"+food, map[string]string{"name": "Mine"}, nil),
+		http.StatusNotFound, "not_found")
+	want(t, "admin orders", adm.do("PUT", "/api/categories/order", map[string]any{"kind": "income", "ids": []string{salary}}, nil),
+		http.StatusBadRequest, "invalid_order")
+	want(t, "admin's rate", adm.do("GET", "/api/rates/last?from=EUR&to=GBP", nil, nil), http.StatusNotFound, "not_found")
+	want(t, "admin lists", adm.do("GET", "/api/entries", nil, &page), http.StatusOK)
+	if len(page.Entries) != 0 || page.Totals != (totals{}) {
+		t.Fatalf("admin sees %+v", page)
+	}
+	want(t, "admin's overview", adm.do("GET", "/api/overview?month=2026-12", nil, &o), http.StatusOK)
+	if len(o.Latest) != 0 || o.Months[5].Expense != 0 {
+		t.Fatalf("admin's overview %+v", o)
+	}
+
+	// Edit, delete, undo.
+	put = map[string]any{"kind": "expense", "date": "2026-12-03", "amount": 1300, "currency": "GBP", "categoryId": food, "note": "Lunch"}
+	want(t, "edit", ana.do("PUT", "/api/entries/"+lunch.ID, put, &lunch), http.StatusOK)
+	want(t, "delete", ana.do("DELETE", "/api/entries/"+lunch.ID, nil, nil), http.StatusNoContent)
+	want(t, "deleted", ana.do("GET", "/api/entries?q=lunch", nil, &page), http.StatusOK)
+	if len(page.Entries) != 0 {
+		t.Fatalf("still there %+v", page)
+	}
+	want(t, "undo", ana.do("PUT", "/api/entries/"+lunch.ID, put, nil), http.StatusOK)
+	ana.do("GET", "/api/entries?q=lunch", nil, &page)
+	if len(page.Entries) != 1 || page.Entries[0].ID != lunch.ID || page.Entries[0].Amount != 1300 {
+		t.Fatalf("undone %+v", page)
+	}
+
+	// Categories: add one, archive it, reorder.
+	var pets category
+	want(t, "new category", ana.do("POST", "/api/categories", map[string]string{"kind": "expense", "name": "Animaux",
+		"icon": "paw-print", "colour": "#ff4fa3"}, &pets), http.StatusCreated)
+	want(t, "same name", ana.do("POST", "/api/categories", map[string]string{"kind": "expense", "name": "animaux",
+		"icon": "paw-print", "colour": "#ff4fa3"}, nil), http.StatusConflict, "name_taken")
+	want(t, "archive", ana.do("PATCH", "/api/categories/"+pets.ID, map[string]bool{"archived": true}, &pets), http.StatusOK)
+	want(t, "archived one", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-12-05", "amount": 1,
+		"currency": "GBP", "categoryId": pets.ID}, nil), http.StatusBadRequest, "category_archived")
+	other := byName(t, mustCategories(t, ana), "income", "Autre")
+	want(t, "archive Other", ana.do("PATCH", "/api/categories/"+other, map[string]bool{"archived": true}, nil),
+		http.StatusBadRequest, "other_is_required")
+	var ids []string
+	for _, c := range mustCategories(t, ana) {
+		if c.Kind == "income" {
+			ids = append([]string{c.ID}, ids...)
+		}
+	}
+	want(t, "order", ana.do("PUT", "/api/categories/order", map[string]any{"kind": "income", "ids": ids}, nil), http.StatusNoContent)
+	if cs := mustCategories(t, ana); cs[len(cs)-4].Name != "Autre" {
+		t.Fatalf("income order %+v", cs)
+	}
+}
+
+func mustCategories(t *testing.T, c *client) []category {
+	t.Helper()
+	var cs []category
+	want(t, "categories", c.do("GET", "/api/categories", nil, &cs), http.StatusOK)
+	return cs
+}

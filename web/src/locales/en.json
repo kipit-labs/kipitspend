@@ -32,6 +32,17 @@
     "offline": "You're offline. kipitspend opens when the connection is back.",
     "offlineStale": "You're offline: what you see may be out of date.",
     "invalid_language": "Pick English or French.",
-    "profile_at_provider": "Your name and language are kept at your sign-in provider: change them there."
+    "profile_at_provider": "Your name and language are kept at your sign-in provider: change them there.",
+    "invalid_entry": "This entry has an invalid {{field}}.",
+    "invalid_amount": "Enter an amount above zero, with no more decimals than the currency has.",
+    "unknown_currency": "This currency isn't supported.",
+    "invalid_rate": "Enter a rate above zero, with 6 decimals at most.",
+    "category_kind_mismatch": "This category is for the other kind of entry.",
+    "category_archived": "This category is archived: pick another one.",
+    "home_currency_locked": "The home currency can only change before your first entry.",
+    "invalid_category": "A category needs a name (40 characters at most), an icon and a colour.",
+    "name_taken": "You already have a category with this name.",
+    "other_is_required": "The Other category can't be archived.",
+    "invalid_order": "The order changed meanwhile: reload and try again."
   }
 }
