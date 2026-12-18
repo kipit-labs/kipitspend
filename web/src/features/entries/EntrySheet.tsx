@@ -17,12 +17,13 @@ import {
   ResponsiveSheetTitle,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
+import { currencyOptions } from "@/lib/currencies";
 import { api, type Entry, type EntryInput, type Kind, type Recurring, type Unit } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { categoryIcon } from "@/lib/icons";
-import { convert, CURRENCIES, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
+import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
 
 import { Segmented } from "./parts";
@@ -209,7 +210,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
           label={t("entry.currency")}
           value={v.currency}
           onValueChange={(currency) => setV({ ...v, currency, rate: null })}
-          options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+          options={currencyOptions(i18n.language)}
         />
       </div>
 

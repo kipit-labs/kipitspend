@@ -4,7 +4,7 @@ import { expect, home, navTo, test } from "./fixtures";
 // and undoes the delete. The overview adds them up.
 test("entries: add, find, edit, delete and undo", async ({ page, account: _ }) => {
   await expect(page.getByText("No entries yet")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Home currency" })).toHaveText("EUR");
+  await expect(page.getByRole("combobox", { name: "Home currency" })).toHaveText("€EUREuro");
 
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "Add entry" }).click();

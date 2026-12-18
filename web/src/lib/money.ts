@@ -109,3 +109,11 @@ export function parseLooseAmount(s: string, decimal: "." | ",", places: number):
 
 /** "," when some amount ends with a comma and one or two digits, else ".". */
 export const detectDecimal = (cells: string[]): "." | "," => (cells.some((c) => /,\d{1,2}\D*$/.test(c.trim())) ? "," : ".");
+
+/** The currency's short symbol in the language ("€", "$", "Kč"), or null when Intl has only its code or a long one. */
+export function currencySymbol(currency: string, language: string): string | null {
+  const s = new Intl.NumberFormat(language, { style: "currency", currency, currencyDisplay: "narrowSymbol" })
+    .formatToParts(0)
+    .find((p) => p.type === "currency")?.value;
+  return s && s !== currency && s.length <= 2 ? s : null;
+}

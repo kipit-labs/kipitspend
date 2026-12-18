@@ -14,11 +14,12 @@ import { EntrySheet } from "@/features/entries/EntrySheet";
 import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
 import { InstallCard } from "@/features/pwa/InstallCard";
+import { currencyOptions } from "@/lib/currencies";
 import { api, type Entry, type Overview as Data } from "@/lib/api";
 import { authQuery, useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { daysLeft, formatDate, formatMonth, thisMonth } from "@/lib/dates";
-import { CURRENCIES, formatMoney } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 /** Home: a month's income, spending and what is left, the six months to it, spending by category, its latest entries. */
 export function Overview() {
@@ -44,7 +45,7 @@ export function Overview() {
 
 /** Before the first entry: the home currency, which changes only until then. */
 function FirstSteps() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const me = useMe();
   const set = useMutation({
@@ -62,7 +63,7 @@ function FirstSteps() {
           value={me.homeCurrency}
           onValueChange={(c) => set.mutate(c)}
           disabled={set.isPending}
-          options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+          options={currencyOptions(i18n.language)}
           className="w-48"
         />
       }

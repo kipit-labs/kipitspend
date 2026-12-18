@@ -18,11 +18,12 @@ import {
   ResponsiveSheetTitle,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
+import { currencyOptions } from "@/lib/currencies";
 import { api, type GroupKind, type MemberInput } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { today } from "@/lib/dates";
-import { CURRENCIES, digits, parseAmount } from "@/lib/money";
+import { digits, parseAmount } from "@/lib/money";
 
 import { KINDS, kindIcon, usePeople } from "./queries";
 
@@ -130,7 +131,7 @@ function Fields({ close }: { close: () => void }) {
         </div>
         <FloatingInput label={t("groups.name")} required maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
-          <FloatingSelect label={t("groups.currency")} value={currency} onValueChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
+          <FloatingSelect label={t("groups.currency")} value={currency} onValueChange={setCurrency} options={currencyOptions(i18n.language)} />
           <FloatingInput
             label={t("groups.budget")}
             inputMode="decimal"
@@ -199,7 +200,7 @@ function Fields({ close }: { close: () => void }) {
             <Button
               type="button"
               variant="outline"
-              className="h-12"
+              className="h-14"
               disabled={!guest.trim()}
               onClick={() => {
                 setRows([...rows, { key: `guest-${Date.now()}`, name: guest.trim(), weight: 1 }]);

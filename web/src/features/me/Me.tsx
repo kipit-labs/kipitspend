@@ -6,8 +6,8 @@ import { ThemeSelect } from "@kipit-labs/kipitidy/theme-select";
 
 import type { User } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { currencyOptions } from "@/lib/currencies";
 import { errorMessage } from "@/lib/errors";
-import { CURRENCIES } from "@/lib/money";
 
 import { Methods } from "./Methods";
 
@@ -20,7 +20,7 @@ const zones = (saved: string) => {
 /** Settings: the account (profile, language, password, passkeys, second factors, sessions, deletion) with
  * kipitspend's own settings in its profile, and the payment methods. */
 export function Me() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const me = useMe();
   const update = useUpdateMe<User>((err) => toast.error(t("errors.generic"), { description: errorMessage(err) }));
   return (
@@ -31,7 +31,7 @@ export function Me() {
             label={t("settings.homeCurrency")}
             description={t("settings.homeCurrencyHint")}
             value={me.homeCurrency}
-            options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+            options={currencyOptions(i18n.language)}
             onValueChange={(homeCurrency) => update.mutate({ homeCurrency })}
             disabled={update.isPending}
           />

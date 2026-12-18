@@ -216,7 +216,7 @@ function Members({ group: g }: { group: Group }) {
         <Button
           type="button"
           variant="outline"
-          className="h-12"
+          className="h-14"
           disabled={!guest.trim() || add.isPending}
           onClick={() => add.mutate({ name: guest.trim() }, { onSuccess: () => setGuest("") })}
         >
