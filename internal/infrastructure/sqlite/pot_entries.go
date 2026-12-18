@@ -26,6 +26,7 @@ type potEntryRow struct {
 	Note       string
 	MemberID   string `bun:",nullzero"`
 	ToMemberID string `bun:",nullzero"`
+	RuleID     string `bun:",nullzero"`
 	CreatedBy  string `bun:",nullzero"`
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -41,7 +42,7 @@ type potShareRow struct {
 
 func (r potEntryRow) domain(shares []domain.Share) domain.GroupEntry {
 	return domain.GroupEntry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, CategoryID: r.CategoryID, Note: r.Note,
-		MemberID: r.MemberID, ToMemberID: r.ToMemberID, Shares: shares, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		MemberID: r.MemberID, ToMemberID: r.ToMemberID, Shares: shares, RuleID: r.RuleID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // shares are the shares of the group's entries, by entry, in the members' order.
@@ -95,7 +96,7 @@ func (s *Store) GetGroupEntry(ctx context.Context, user, group, id string) (doma
 
 func (s *Store) PutGroupEntry(ctx context.Context, user, group string, e domain.GroupEntry, mirrors []domain.Mirror) (domain.GroupEntry, error) {
 	r := potEntryRow{ID: e.ID, PotID: group, Kind: e.Kind, Date: e.Date, Amount: e.Amount, CategoryID: e.CategoryID, Note: e.Note,
-		MemberID: e.MemberID, ToMemberID: e.ToMemberID, CreatedBy: e.CreatedBy, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
+		MemberID: e.MemberID, ToMemberID: e.ToMemberID, RuleID: e.RuleID, CreatedBy: e.CreatedBy, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
@@ -103,7 +104,7 @@ func (s *Store) PutGroupEntry(ctx context.Context, user, group string, e domain.
 		// Another group's id updates nothing: no row comes back. An edit keeps who made it and when.
 		err := tx.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
 			Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, category_id = excluded.category_id").
-			Set("note = excluded.note, member_id = excluded.member_id, to_member_id = excluded.to_member_id").
+			Set("note = excluded.note, member_id = excluded.member_id, to_member_id = excluded.to_member_id, rule_id = excluded.rule_id").
 			Set("updated_at = excluded.updated_at").
 			Where("pe.pot_id = excluded.pot_id").Returning("created_by, created_at").Scan(ctx)
 		if err != nil {
