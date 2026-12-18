@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split, currencySymbol } from "./money";
+import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split, tiered, currencySymbol } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -31,6 +31,10 @@ describe("money, on the shared vectors", () => {
 
   it("splits", () => {
     for (const c of vectors.split) expect(split(c.amount, c.weights)).toEqual(c.out);
+  });
+
+  it("takes a tiered part", () => {
+    for (const c of vectors.tiered) expect(tiered(c.amount, c.brackets)).toBe(c.out);
   });
 });
 

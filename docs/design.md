@@ -153,7 +153,18 @@ splits and no plan lines.
   that date: the group's name as its note, in a category you pick per group (a seeded "Shared" by default), converted
   to your home currency with the rate you set for the group when it differs. The group writes and updates it; Activity
   shows it read-only, with a link to the group. The group's expenses themselves never reach your overview.
-- Visibility: members only, admins included; a guest has no login in phase 2. A person who leaves, or deletes their
+- **Rules (designed 2026-12-18):** a group's named rules say what the people an expense is for owe, instead of
+  their weights: brackets of the amount, each up to a limit (the last one open) at a percentage, applied as tax
+  brackets (`money.Tiered`, rounded half up). "Meal vouchers": 50 % up to 25 €, 100 % above; a 40 € meal for the
+  family is 12.50 + 15 = 27.50 owed. A spent entry picks a rule (or by parts, as before; the group's default rule
+  preselected) and needs a member who paid: what the others it is for owe is split among them by their weights, the
+  rest is the payer's own part. Shares are stored as with weights: a rule's change applies to new and edited entries.
+- **Share links (designed 2026-12-18):** a member makes a link to a group for people without an account (the family,
+  as guests): read-only, the whole group as members see it (balances, even up, entries with their notes), without
+  anyone's account id. It lasts 1 to 365 days, and any member can revoke it before. The token is 32 random bytes,
+  only its SHA-256 is stored; an unknown, expired or revoked token is `404 not_found`. It is the one read of money
+  without its owner's session, scoped to one group and to the token's life.
+- Visibility: members only, admins included, and the share links they make; a guest has no login in phase 2. A person who leaves, or deletes their
   account, becomes a guest by name in the group's history.
 
 ## Architecture
@@ -228,6 +239,9 @@ put_in|spent|transfer, date, amount, category_id, note, member_id (NULL = from t
 created_at, updated_at) and `pot_shares` (pot_entry_id, member_id, amount; they add up to the entry's amount). A
 person's own entry for a put-in keeps `entries.pot_entry_id`; `entries.group_id` and `paid_by` stay unused. Deleting
 an account keeps its members as guests by name, and deletes the groups nobody of this instance is left in.
+`pot_rules` (id, pot_id, name, brackets as JSON `[{upTo, bp}]`, is_default, position, created_at) are a group's
+rules, `pot_entries.rule_id` the rule a spent entry was shared by (NULL: by parts; set NULL when the rule goes), and
+`pot_links` (id, pot_id, token_hash unique, created_by, created_at, expires_at) its share links.
 
 ## HTTP API
 
@@ -272,6 +286,7 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
   time zone; entries are dated, so a time zone change moves nothing.
 - **Ownership:** every repository method takes the owner's id; an entry, category, budget, template or mapping of
   someone else is `404 not_found`, admins included. There is no admin route that lists or reads money.
+  The one read without its owner is a group's share link: that group only, read-only, while the token lives.
 - **Categories:** an entry's category has the entry's kind (`category_kind_mismatch`); a new entry can't use an
   archived one (`category_archived`), an old one keeps it.
 - **Recurring:** the job makes, for each active template, every date from `next_date` up to today in the owner's time
@@ -284,6 +299,9 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
 - **Splits (phase 2, `money.Split` from v1):** an amount split among n parts by weights gives each part its floor
   share, then the leftover minor units go one each to the parts in a stable order (member id); the parts always add up
   to the amount exactly.
+- **Rules (phase 2, `money.Tiered`):** each bracket's slice of the amount at its basis points (10000 = 100 %), the
+  sum rounded half up: never below 0 nor above the amount, never less for a bigger amount. Brackets: 1 to 10, limits
+  going up, only the last one open.
 - **Even up (phase 2):** behind = part − put in. Open: the put-ins that bring each member behind to their part.
   Closing: take the member most behind and the one most ahead, pay the smaller of the two, repeat: at most
   members − 1 payments.
@@ -350,7 +368,7 @@ One PR stack per phase.
   back to (so Shopping's total drops)? The first is simpler; the second gives truer category totals.
 - **Changing the home currency with entries:** refused in v1. Later, convert the history with one rate, or keep each
   month in the currency it had?
-- **Phase 2 guests:** a read-only link to a group's balances for someone without an account?
+- **Phase 2 guests** — decided (2026-12-18): a read-only share link to the whole group, 1 to 365 days, revocable.
 - **Where the first install runs** — the homelab with ArgoCD like kipitchat, or a kipitiny server.
 - **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
   weights, equal by default; each expense has For (all by default, some members switched off), like Tricount, so

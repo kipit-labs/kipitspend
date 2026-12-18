@@ -151,3 +151,27 @@ func Split(amount int64, weights []int64) []int64 {
 func floorMulDiv(a, b, c int64) int64 {
 	return new(big.Int).Quo(new(big.Int).Mul(big.NewInt(a), big.NewInt(b)), big.NewInt(c)).Int64()
 }
+
+// Bracket is a slice of an amount, up to UpTo minor units (0: no limit, the last one) from the previous bracket's, at
+// BP basis points (10000 is 100 %).
+type Bracket struct {
+	UpTo int64 `json:"upTo"`
+	BP   int64 `json:"bp"`
+}
+
+// Tiered is the part of amount its brackets give, as tax brackets do: each slice of the amount at its bracket's rate,
+// the sum rounded half up. Brackets go up, the last open (UpTo 0); BP 0 to 10000, so the part is 0 to amount.
+func Tiered(amount int64, brackets []Bracket) int64 {
+	var sum, from int64 // sum ≤ MaxAmount × 10000: no overflow
+	for _, b := range brackets {
+		to := amount
+		if b.UpTo > 0 {
+			to = min(amount, b.UpTo)
+		}
+		if to > from {
+			sum += (to - from) * b.BP
+			from = to
+		}
+	}
+	return (sum + 5000) / 10000
+}

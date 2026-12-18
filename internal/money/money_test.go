@@ -38,6 +38,11 @@ type vectors struct {
 		Weights []int64 `json:"weights"`
 		Out     []int64 `json:"out"`
 	} `json:"split"`
+	Tiered []struct {
+		Amount   int64     `json:"amount"`
+		Brackets []Bracket `json:"brackets"`
+		Out      int64     `json:"out"`
+	} `json:"tiered"`
 }
 
 func load(t *testing.T) vectors {
@@ -145,6 +150,44 @@ func TestSplitProperties(t *testing.T) {
 		}
 		if again := Split(amount, weights); !slices.Equal(again, parts) {
 			t.Fatalf("Split(%d, %v) gave %v then %v", amount, weights, parts, again)
+		}
+	}
+}
+
+func TestTieredVectors(t *testing.T) {
+	for _, c := range load(t).Tiered {
+		if got := Tiered(c.Amount, c.Brackets); got != c.Out {
+			t.Errorf("Tiered(%d, %v) = %d, want %d", c.Amount, c.Brackets, got, c.Out)
+		}
+	}
+}
+
+// A tiered part is between 0 and the amount, the whole amount at 100 % everywhere, and never drops when the amount
+// grows.
+func TestTieredProperties(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	for range 20000 {
+		bs := make([]Bracket, r.IntN(5)+1)
+		var upTo int64
+		for i := range bs[:len(bs)-1] {
+			upTo += r.Int64N(100000) + 1
+			bs[i] = Bracket{UpTo: upTo, BP: r.Int64N(10001)}
+		}
+		bs[len(bs)-1].BP = r.Int64N(10001)
+		amount := r.Int64N(MaxAmount) + 1
+		got := Tiered(amount, bs)
+		if got < 0 || got > amount {
+			t.Fatalf("Tiered(%d, %v) = %d, out of 0..amount", amount, bs, got)
+		}
+		if next := Tiered(amount+1, bs); next < got {
+			t.Fatalf("Tiered(%d, %v) = %d, then %d for one more", amount, bs, got, next)
+		}
+		all := slices.Clone(bs)
+		for i := range all {
+			all[i].BP = 10000
+		}
+		if whole := Tiered(amount, all); whole != amount {
+			t.Fatalf("Tiered(%d, %v) at 100%% = %d", amount, all, whole)
 		}
 	}
 }
