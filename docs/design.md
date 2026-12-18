@@ -1,8 +1,9 @@
 # kipitspend design
 
 Self-hosted money tracker. Phase 1 is personal: log an expense or an income in a few seconds, from a phone or a
-desktop, and see where the month went and what is left. Phase 2 adds groups (a trip, a shared flat) whose members are
-the friends already on the same kipit-labs instance: plan the costs before a trip, split what was paid, settle up.
+desktop, and see where the month went and what is left. Phase 2 adds groups (a couple, a shared flat, a trip) whose members are
+the people already on the same kipit-labs instance: a common pot that members put money into and spend from, which
+shows who put in how much against their part.
 Built on the kipitchat pattern: one Go binary, one SQLite file, the React app embedded, installed as a PWA.
 
 | Topic | Decision |
@@ -62,17 +63,17 @@ Categories, Import / export and Settings.
 - **Settings** — home currency, payment methods (a list), week start, language, theme, time zone; Account and
   security (the `@kipit-labs/accounts` pages); a line saying that entries are visible to their owner only.
 
-Phase 2, drawn now so phase 1 doesn't block it:
+Phase 2 (the mockup's group screens predate the pot design and are redrawn with it):
 
-- **Groups** — a card per group: name, kind icon (trip, flat, other), dates, booked against planned, and where you
-  stand ("you get €427", "you owe €38.20"); ended groups folded below. New group: kind, name, dates, currency,
-  optional budget, members (people of this instance, and guests by name).
-- **A group** — tabs Plan, Expenses, Balances. **Plan:** per person and total against the budget; planned lines
-  (label, for whom: shared by all, each, or some members; estimate; planned or booked); "Mark as booked" asks who
-  paid and makes it an expense. **Expenses:** as Activity, each line saying who paid. **Balances:** a bar per member
-  around zero, then the payments that settle everything, each with "Paid ✓".
-- **Group expense** — the amount, a note, who paid, the split: Equal (a switch per member), Shares, or Amounts; the
-  sheet says your share and that it goes to your Travel spending.
+- **Groups** — a card per group: name, kind icon (couple, flat, trip, other), what is left in the pot, spent against
+  the budget, and where you stand ("you are €120 behind your part"); ended groups folded below. New group: kind,
+  name, currency, optional dates and budget, members (people of this instance, and guests by name) and their parts
+  (equal by default).
+- **A group** — tabs Activity and Members. **Activity:** as the personal one, money put in and spent, each line
+  saying who put it in or who paid (or "from the pot"); the pot's total and what is left on top. **Members:** a bar
+  per member, what they put in against their part of what was spent, and "Even up": who should put in how much.
+- **Add to a group** — Spent (amount, category, note, paid from the pot or by a member) or Put in (amount, who); the
+  sheet says that what you put in counts as your spending.
 
 ## Features in v1, and what waits
 
@@ -129,22 +130,29 @@ Phase 2, drawn now so phase 1 doesn't block it:
 
 ### Later, not in v1
 Groups (phase 2, below), bank sync, receipts and photos, accounts and net worth, investments, automatic rates, rules,
-adding entries offline (a queue in the service worker), a kipitchat message when a group expense is added, reports
+adding entries offline (a queue in the service worker), a kipitchat message when a group expense is added, splits
+per expense and plan lines for a trip, reports
 beyond the overview (a year view), tags.
 
-### Phase 2: groups (its own design pass before code)
-- **Group:** name, kind (trip, flat, other), currency, optional dates and budget; members are people of this
-  instance or guests (a name; linked to a person later, keeping their history).
-- **Plan lines:** label, estimate, for whom (all shared, each, or some members), state planned or booked; a booked
-  line points at its expense.
-- **Group expenses** are entries with `group_id` and `paid_by` (a member); `shares` hold each participant's part,
-  which add up to the amount exactly. Split equally, by shares (weights) or by amounts.
-- **Balances:** paid − owed per member; settle-up proposes at most members − 1 payments; a recorded payment is a
-  `settlement`.
-- **Personal view:** your share of a group expense counts in your overview (in the group's category mapping, Travel by
-  default, converted to your home currency with the rate you set for the group when it differs); what you paid for
-  others does not count as your spending.
-- Visibility: members only; a guest has no login in phase 2.
+### Phase 2: groups, a common pot (designed 2026-12-18)
+One model for a couple, a flat or friends on a trip: a pot the members put money into and spend from. No per-expense
+splits and no plan lines.
+- **Group:** name, kind (couple, flat, trip, other), one currency, optional dates and budget, its own expense
+  categories (seeded like a person's). Members are people of this instance or guests (a name, linked to a person
+  later, keeping their history), each with a part: a weight, equal by default (a couple at 60/40 sets 3 and 2).
+- **Pot entries:** *put in* (a member, an amount, a date: a transfer to the joint account, cash in the kitty) or
+  *spent* (amount, category, note, date, paid from the pot or by a member). A member paying a group expense with their
+  own card puts that amount in and spends it at once.
+- **Balances:** left in the pot = put in − spent. Each member's part of what was spent = spent × weight / total
+  weights (`money.Split`, exact to the minor unit); ahead or behind = what they put in − their part. "Even up"
+  proposes the put-ins (or, when closing a group, the payments between members, at most members − 1) that bring
+  everyone to their part.
+- **Personal view:** what you put in, including a group expense you paid yourself, is one expense entry of yours on
+  that date: the group's name as its note, in a category you pick per group (a seeded "Shared" by default), converted
+  to your home currency with the rate you set for the group when it differs. The group writes and updates it; Activity
+  shows it read-only, with a link to the group. The group's expenses themselves never reach your overview.
+- Visibility: members only, admins included; a guest has no login in phase 2. A person who leaves, or deletes their
+  account, becomes a guest by name in the group's history.
 
 ## Architecture
 
@@ -211,8 +219,11 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 | `import_mappings` | id, owner_id, header_key, mapping (JSON), updated_at | unique (owner_id, header_key) |
 | `rates_used` | owner_id, from_currency, to_currency, rate, used_at | the last rate per pair, to prefill |
 
-Phase 2 adds `groups`, `members` (group_id, user_id or guest_name), `shares` (entry_id, member_id, amount),
-`plan_lines` and `settlements`; `entries.paid_by` then points at a member. No phase 1 table changes.
+Phase 2 adds `groups` (id, name, kind, currency, starts, ends, budget, created_at), `members` (id, group_id, user_id
+or guest_name, weight, category_id and rate for the person's own entries, left_at) and `pot_entries` (id, group_id,
+kind put_in|spent, date, amount, category_id, note, member_id (NULL = from the pot), created_by, created_at,
+updated_at). A person's own entry for a put-in keeps `entries.group_id` and a new `pot_entry_id`; `entries.paid_by`
+stays unused. A group's categories are `categories` rows with a `group_id` instead of an owner.
 
 ## HTTP API
 
@@ -269,8 +280,9 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
 - **Splits (phase 2, `money.Split` from v1):** an amount split among n parts by weights gives each part its floor
   share, then the leftover minor units go one each to the parts in a stable order (member id); the parts always add up
   to the amount exactly.
-- **Settle-up (phase 2):** take the largest debtor and the largest creditor, pay the smaller of the two, repeat:
-  at most members − 1 payments.
+- **Even up (phase 2):** behind = part − put in. Open: the put-ins that bring each member behind to their part.
+  Closing: take the member most behind and the one most ahead, pay the smaller of the two, repeat: at most
+  members − 1 payments.
 
 ## Memory budgets
 
@@ -294,7 +306,7 @@ The brief's required tests, and where they live:
 |---|---|
 | A split never loses or adds a minor unit, and gives the same parts twice | `internal/money` property test over random amounts, weights and counts |
 | Amounts never pass through a float: `"12.30"` → 1230, `"12.305"` EUR refused, JPY with no decimals | `internal/money` and `web/src/lib/money` on the shared vectors |
-| Settle-up brings every balance to zero in at most members − 1 payments | `internal/money` (or phase 2's `usecase/groups`) property test |
+| Even up brings every member to their part, closing in at most members − 1 payments | `internal/money` (or phase 2's `usecase/groups`) property test |
 | A recurring template makes each entry once, also after the server was down over its date, and with two runs at once | `usecase/recurring` unit on a fake clock; sqlite integration for the unique index |
 | The same CSV imported twice adds nothing the second time; two identical rows count as two | `usecase/imports` unit; journey |
 | Another person's entry, category, budget, template or mapping is 404, for an admin too | HTTP contract over every route of `routeAccess` with a second account |
@@ -322,7 +334,8 @@ One PR stack per phase.
    page, "Repeat" in Add.
 4. **Import, export, settings** — CSV parser, mappings, duplicates, guesses, the three steps; export; Settings and
    payment methods; the memory budgets; README. Release 0.1.0.
-5. **Groups (phase 2)** — its own design pass first (this doc's Phase 2 section and the drawn screens are the start).
+5. **Groups (phase 2)** — designed 2026-12-18 (Phase 2 above): the group screens redrawn in the mockup first; then
+   groups, members and parts; pot entries and balances; the personal entries.
 
 ## Open questions
 
@@ -335,3 +348,7 @@ One PR stack per phase.
   month in the currency it had?
 - **Phase 2 guests:** a read-only link to a group's balances for someone without an account?
 - **Where the first install runs** — the homelab with ArgoCD like kipitchat, or a kipitiny server.
+- **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
+  weights, equal by default; what you put in counts as one expense of yours, not your share of the pot's categories.
+- **Taking money out of a pot** (evening up the other way, closing it): a negative put-in, or an income entry of
+  yours?
