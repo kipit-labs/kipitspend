@@ -405,7 +405,10 @@
     "settled": "{{month}} is settled.",
     "settle": "Settle {{month}}",
     "settleTitle": "Settle {{month}}?",
-    "settleHint": "Records these payments on the month's last day (today for this month): everyone is then even up to it."
+    "settleHint": "Records these payments on the month's last day (today for this month): everyone is then even up to it.",
+    "monthly": "Month by month",
+    "monthlyHint": "Each month on its own, settled at its end. Off: one list from the start, as for a trip.",
+    "closingHintAll": "The payments that end the group with nothing left"
   },
   "groupEntry": {
     "add": "Add to {{group}}",

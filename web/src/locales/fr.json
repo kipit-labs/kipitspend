@@ -421,7 +421,10 @@
     "settled": "{{month}} est soldé.",
     "settle": "Solder {{month}}",
     "settleTitle": "Solder {{month}} ?",
-    "settleHint": "Enregistre ces paiements au dernier jour du mois (aujourd'hui pour ce mois-ci) : tout le monde est alors quitte jusque-là."
+    "settleHint": "Enregistre ces paiements au dernier jour du mois (aujourd'hui pour ce mois-ci) : tout le monde est alors quitte jusque-là.",
+    "monthly": "Mois par mois",
+    "monthlyHint": "Chaque mois à part, soldé à sa fin. Désactivé : une seule liste depuis le début, comme pour un voyage.",
+    "closingHintAll": "Les paiements qui terminent le groupe sans rien laisser"
   },
   "groupEntry": {
     "add": "Ajouter à {{group}}",
