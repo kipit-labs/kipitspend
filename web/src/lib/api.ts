@@ -191,7 +191,8 @@ export type GroupEntry = Omit<GroupEntryInput, "for"> & {
 };
 
 /** Where a member stands: put in against their part of what was spent; balance above 0 is ahead. */
-export type Balance = { memberId: string; putIn: number; part: number; balance: number };
+/** In a month's summary, putIn and part are the month's, carried the balance as it starts. */
+export type Balance = { memberId: string; putIn: number; part: number; balance: number; carried?: number };
 
 /** Money to move; from or to "" is the pot. */
 export type Payment = { from: string; to: string; amount: number };
@@ -281,7 +282,8 @@ export const api = {
   addMember: (id: string, m: MemberInput) => request<Member>(`/groups/${id}/members`, json("POST", m)),
   updateMember: (id: string, member: string, m: MemberInput) => request<Member>(`/groups/${id}/members/${member}`, json("PATCH", m)),
   removeMember: (id: string, member: string) => request<void>(`/groups/${id}/members/${member}`, { method: "DELETE" }),
-  groupEntries: (id: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/entries`),
+  groupEntries: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/entries?month=${month}`),
+  settle: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/settle`, json("POST", { month })),
   addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries`, json("POST", e)),
   putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries/${entry}`, json("PUT", e)),
   deleteGroupEntry: (id: string, entry: string) => request<void>(`/groups/${id}/entries/${entry}`, { method: "DELETE" }),
@@ -292,7 +294,7 @@ export const api = {
   links: (id: string) => request<ShareLink[]>(`/groups/${id}/links`),
   createLink: (id: string, days: number) => request<ShareLink & { token: string }>(`/groups/${id}/links`, json("POST", { days })),
   deleteLink: (id: string, link: string) => request<void>(`/groups/${id}/links/${link}`, { method: "DELETE" }),
-  shared: (token: string) => request<SharedGroup>(`/shared/${encodeURIComponent(token)}`),
+  shared: (token: string, month: string) => request<SharedGroup>(`/shared/${encodeURIComponent(token)}?month=${month}`),
   mine: (id: string) => request<Mine>(`/groups/${id}/mine`),
   setMine: (id: string, m: Mine) => request<Mine>(`/groups/${id}/mine`, json("PUT", m)),
 

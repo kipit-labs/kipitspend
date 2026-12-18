@@ -1,17 +1,35 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
+import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 
-import type { Group, GroupEntryInput, Payment, Summary } from "@/lib/api";
+import { api, type Group, type GroupEntryInput, type Payment, type Summary } from "@/lib/api";
 import { cls } from "@/lib/cls";
-import { today } from "@/lib/dates";
+import { formatMonth, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
 import { Standing } from "./Groups";
+import { refreshGroup } from "./queries";
 
-/** Who put in how much against their part, the put-ins that even everyone up, and the payments that close the group.
- * me is the person's account id (none on a share link); without onRecord, nothing can be recorded. */
-export function Members({ group: g, summary: s, me, onRecord }: { group: Group; summary: Summary; me?: string; onRecord?: (e: Partial<GroupEntryInput>) => void }) {
+type Props = {
+  group: Group;
+  /** The month's summary (YYYY-MM), and how many entries it has. */
+  summary: Summary;
+  month: string;
+  entries: number;
+  /** The person's account id: none on a share link. */
+  me?: string;
+  /** Without it, nothing can be recorded nor settled. */
+  onRecord?: (e: Partial<GroupEntryInput>) => void;
+};
+
+/** A month's members: who put in how much against their part and what they carried over, the put-ins that even
+ * everyone up, and the payments that settle everything as the month ends. */
+export function Members({ group: g, summary: s, month, entries, me, onRecord }: Props) {
   const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const settle = useMutation({ mutationFn: () => api.settle(g.id, month), onSuccess: () => refreshGroup(qc) });
+  const monthName = formatMonth(month, i18n.language);
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
   const total = g.members.reduce((n, m) => n + m.weight, 0);
   const top = Math.max(1, ...s.balances.map((b) => Math.abs(b.balance)));
@@ -44,6 +62,11 @@ export function Members({ group: g, summary: s, me, onRecord }: { group: Group; 
                     {me && !m.userId && <span className="ml-2 text-xs text-muted-foreground">{t("groups.guest")}</span>}
                   </span>
                   <span className="block text-sm text-muted-foreground">{t("groups.putInOfPart", { putIn: fmt(b.putIn), part: fmt(b.part) })}</span>
+                  {!!b.carried && (
+                    <span className="block text-sm text-muted-foreground">
+                      {t(b.carried > 0 ? "groups.carriedAhead" : "groups.carriedBehind", { amount: fmt(Math.abs(b.carried)) })}
+                    </span>
+                  )}
                 </span>
                 <span aria-hidden className="relative hidden h-1.5 w-24 rounded-full bg-muted sm:block">
                   <i
@@ -89,10 +112,12 @@ export function Members({ group: g, summary: s, me, onRecord }: { group: Group; 
             <h2 id="closing" className="font-heading font-semibold">
               {t("groups.closing")}
             </h2>
-            <p className="text-sm text-muted-foreground">{t("groups.closingHint")}</p>
+            <p className="text-sm text-muted-foreground">{t("groups.closingHint", { month: monthName })}</p>
           </div>
           {s.close.length === 0 ? (
-            <p className="text-sm">{t("groups.nothingToClose")}</p>
+            <p className="text-sm">
+              {t("groups.nothingToClose")} {entries > 0 && t("groups.settled", { month: monthName })}
+            </p>
           ) : (
             <ul aria-labelledby="closing" className="divide-y">
               {s.close.map((p) => (
@@ -106,6 +131,20 @@ export function Members({ group: g, summary: s, me, onRecord }: { group: Group; 
                 </li>
               ))}
             </ul>
+          )}
+          {onRecord && s.close.length > 0 && (
+            <ConfirmDialog
+              trigger={
+                <Button className="w-full" disabled={settle.isPending}>
+                  {t("groups.settle", { month: monthName })}
+                </Button>
+              }
+              title={t("groups.settleTitle", { month: monthName })}
+              description={t("groups.settleHint")}
+              confirmLabel={t("groups.settle", { month: monthName })}
+              cancelLabel={t("groups.cancel")}
+              onConfirm={() => settle.mutate()}
+            />
           )}
         </section>
       </div>

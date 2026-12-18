@@ -7,11 +7,11 @@ import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
-import { Segmented } from "@/features/entries/parts";
+import { MonthPicker, Segmented } from "@/features/entries/parts";
 import type { GroupCategory, Group as GroupT, GroupEntry, GroupEntryInput, Rule, Summary } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
-import { formatDate } from "@/lib/dates";
+import { formatDate, thisMonth } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
@@ -28,8 +28,9 @@ export function Group() {
   const { t } = useTranslation();
   const id = useParams().id!;
   const me = useMe().id;
+  const [month, setMonth] = useState(thisMonth);
   const g = useGroup(id).data;
-  const data = useGroupEntries(id).data;
+  const data = useGroupEntries(id, month).data;
   const categories = useGroupCategories(id).data ?? [];
   const rules = useGroupRules(id).data ?? [];
   const [tab, setTab] = useState<Tab>("activity");
@@ -61,6 +62,7 @@ export function Group() {
           </>
         }
       />
+      <MonthPicker month={month} onChange={setMonth} />
       <Segmented
         label={t("groups.view")}
         value={tab}
@@ -70,7 +72,7 @@ export function Group() {
       {tab === "activity" ? (
         <Activity group={g} entries={data.entries} summary={data.summary} categories={categories} rules={rules} me={me} onEdit={(entry) => setSheet({ entry })} />
       ) : (
-        <Members group={g} summary={data.summary} me={me} onRecord={(start) => setSheet({ start })} />
+        <Members group={g} summary={data.summary} month={month} entries={data.entries.length} me={me} onRecord={(start) => setSheet({ start })} />
       )}
       <Button
         size="icon"
