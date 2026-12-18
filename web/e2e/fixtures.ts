@@ -44,6 +44,8 @@ type Fixtures = {
   account: Account;
   /** The admin, signed in on its own page in its own browser context. */
   admin: Page;
+  /** Someone without an account, signed out on their own page in their own browser context. */
+  stranger: Page;
   /** Whether the project runs at phone size. */
   phone: boolean;
 };
@@ -69,6 +71,11 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
     // The session as adminAPI leaves it: its second factor passed.
     await (await adminAPI(baseURL)).dispose();
     const page = await newPage(browser, baseURL, errors, isMobile, ADMIN_STATE);
+    await use(page);
+    await page.context().close();
+  },
+  stranger: async ({ browser, baseURL, errors, isMobile }, use) => {
+    const page = await newPage(browser, baseURL, errors, isMobile);
     await use(page);
     await page.context().close();
   },

@@ -8,7 +8,7 @@ import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
 import { Segmented } from "@/features/entries/parts";
-import type { Group as GroupT, GroupEntry, GroupEntryInput, Summary } from "@/lib/api";
+import type { GroupCategory, Group as GroupT, GroupEntry, GroupEntryInput, Rule, Summary } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { formatDate } from "@/lib/dates";
@@ -19,7 +19,7 @@ import { GroupSettings } from "./GroupSettings";
 import { GroupEntrySheet } from "./GroupEntrySheet";
 import { Standing } from "./Groups";
 import { Members } from "./Members";
-import { kindIcon, membersById, useGroup, useGroupCategories, useGroupEntries } from "./queries";
+import { kindIcon, membersById, useGroup, useGroupCategories, useGroupEntries, useGroupRules } from "./queries";
 
 type Tab = "activity" | "members";
 
@@ -27,8 +27,11 @@ type Tab = "activity" | "members";
 export function Group() {
   const { t } = useTranslation();
   const id = useParams().id!;
+  const me = useMe().id;
   const g = useGroup(id).data;
   const data = useGroupEntries(id).data;
+  const categories = useGroupCategories(id).data ?? [];
+  const rules = useGroupRules(id).data ?? [];
   const [tab, setTab] = useState<Tab>("activity");
   const [sheet, setSheet] = useState<{ entry?: GroupEntry; start?: Partial<GroupEntryInput> }>();
   const [settings, setSettings] = useState(false);
@@ -65,9 +68,9 @@ export function Group() {
         onChange={setTab}
       />
       {tab === "activity" ? (
-        <Activity group={g} entries={data.entries} summary={data.summary} onEdit={(entry) => setSheet({ entry })} />
+        <Activity group={g} entries={data.entries} summary={data.summary} categories={categories} rules={rules} me={me} onEdit={(entry) => setSheet({ entry })} />
       ) : (
-        <Members group={g} summary={data.summary} onRecord={(start) => setSheet({ start })} />
+        <Members group={g} summary={data.summary} me={me} onRecord={(start) => setSheet({ start })} />
       )}
       <Button
         size="icon"
@@ -83,13 +86,26 @@ export function Group() {
   );
 }
 
-function Activity({ group: g, entries, summary: s, onEdit }: { group: GroupT; entries: GroupEntry[]; summary: Summary; onEdit: (e: GroupEntry) => void }) {
+type ActivityProps = {
+  group: GroupT;
+  entries: GroupEntry[];
+  summary: Summary;
+  categories: GroupCategory[];
+  rules: Rule[];
+  /** The person's account id: none on a share link. */
+  me?: string;
+  /** Without it, the entries can't be opened. */
+  onEdit?: (e: GroupEntry) => void;
+};
+
+/** What came in and went out, day by day. */
+export function Activity({ group: g, entries, summary: s, categories: cs, rules, me, onEdit }: ActivityProps) {
   const { t, i18n } = useTranslation();
-  const me = useMe();
-  const categories = new Map((useGroupCategories(g.id).data ?? []).map((c) => [c.id, c]));
+  const categories = new Map(cs.map((c) => [c.id, c]));
+  const ruleName = new Map(rules.map((r) => [r.id, r.name]));
   const members = membersById(g.members);
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
-  const mine = g.members.findIndex((m) => m.userId === me.id);
+  const mine = me ? g.members.findIndex((m) => m.userId === me) : -1;
   const name = (id?: string) => (!id ? t("groupEntry.pot") : g.members[mine]?.id === id ? t("groups.you") : (members.get(id)?.name ?? ""));
   const days = new Map<string, GroupEntry[]>();
   for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e]);
@@ -125,13 +141,17 @@ function Activity({ group: g, entries, summary: s, onEdit }: { group: GroupT; en
                     e.kind === "spent" ? e.note || c?.name || t("groupEntry.kinds.spent") : e.note || t(`groupEntry.kinds.${e.kind}`);
                   const detail =
                     e.kind === "spent"
-                      ? [c?.name, e.memberId ? t("groupEntry.paidBy", { name: name(e.memberId) }) : t("groupEntry.fromPot")]
+                      ? [c?.name, e.memberId ? t("groupEntry.paidBy", { name: name(e.memberId) }) : t("groupEntry.fromPot"), e.ruleId && ruleName.get(e.ruleId)]
                       : e.kind === "put_in"
                         ? [name(e.memberId)]
                         : [`${name(e.memberId)} → ${name(e.toMemberId)}`];
+                  const Row = onEdit ? "button" : "div";
                   return (
                     <li key={e.id}>
-                      <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50">
+                      <Row
+                        {...(onEdit && { type: "button" as const, onClick: () => onEdit(e) })}
+                        className={cls("flex w-full items-center gap-3 p-3 text-left", onEdit && "hover:bg-muted/50")}
+                      >
                         <span
                           aria-hidden
                           className="grid size-8 shrink-0 place-items-center rounded-full"
@@ -150,7 +170,7 @@ function Activity({ group: g, entries, summary: s, onEdit }: { group: GroupT; en
                           {e.kind === "spent" ? "−" : e.kind === "put_in" ? "+" : ""}
                           {fmt(e.amount)}
                         </span>
-                      </button>
+                      </Row>
                     </li>
                   );
                 })}

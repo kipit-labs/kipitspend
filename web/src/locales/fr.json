@@ -467,5 +467,24 @@
     "percent": "{{value}} %",
     "upTo": "{{percent}} jusqu'à {{amount}}",
     "above": "{{percent}} au-delà"
+  },
+  "shareLinks": {
+    "title": "Liens de partage",
+    "hint": "Un lien permet à des personnes sans compte, votre famille comme invités, de lire ce groupe : son argent et ses membres, sans rien changer.",
+    "until": "Jusqu'au {{date}}",
+    "by": "Créé par {{name}}",
+    "revoke": "Révoquer le lien jusqu'au {{date}}",
+    "link": "Le lien",
+    "once": "Copiez-le maintenant : il ne s'affichera plus.",
+    "lasts": "Durée",
+    "days_one": "{{count}} jour",
+    "days_many": "{{count}} jours",
+    "days_other": "{{count}} jours",
+    "make": "Créer un lien"
+  },
+  "shared": {
+    "until": "Partagé en lecture seule jusqu'au {{date}}",
+    "gone": "Ce lien ne marche plus",
+    "goneHint": "Il a expiré ou a été révoqué : demandez-en un nouveau."
   }
 }

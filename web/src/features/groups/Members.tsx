@@ -2,23 +2,22 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 
 import type { Group, GroupEntryInput, Payment, Summary } from "@/lib/api";
-import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
 import { Standing } from "./Groups";
 
-/** Who put in how much against their part, the put-ins that even everyone up, and the payments that close the group. */
-export function Members({ group: g, summary: s, onRecord }: { group: Group; summary: Summary; onRecord: (e: Partial<GroupEntryInput>) => void }) {
+/** Who put in how much against their part, the put-ins that even everyone up, and the payments that close the group.
+ * me is the person's account id (none on a share link); without onRecord, nothing can be recorded. */
+export function Members({ group: g, summary: s, me, onRecord }: { group: Group; summary: Summary; me?: string; onRecord?: (e: Partial<GroupEntryInput>) => void }) {
   const { t, i18n } = useTranslation();
-  const me = useMe();
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
   const total = g.members.reduce((n, m) => n + m.weight, 0);
   const top = Math.max(1, ...s.balances.map((b) => Math.abs(b.balance)));
   // Sentences name everyone, "you" included: "You puts in" wouldn't read.
   const name = (id: string) => g.members.find((m) => m.id === id)?.name ?? "";
-  const isMe = (id: string) => g.members.find((m) => m.id === id)?.userId === me.id;
+  const isMe = (id: string) => !!me && g.members.find((m) => m.id === id)?.userId === me;
   const pays = (p: Payment) =>
     !p.from
       ? t("groups.potPays", { to: name(p.to), amount: fmt(p.amount) })
@@ -73,9 +72,11 @@ export function Members({ group: g, summary: s, onRecord }: { group: Group; summ
               {s.evenUp.map((p) => (
                 <li key={p.from} className="flex items-center gap-2 py-2">
                   <span className="flex-1 text-sm">{t("groups.putsIn", { name: name(p.from), amount: fmt(p.amount) })}</span>
-                  <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
-                    {t("groups.record")}
-                  </Button>
+                  {onRecord && (
+                    <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
+                      {t("groups.record")}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -96,9 +97,11 @@ export function Members({ group: g, summary: s, onRecord }: { group: Group; summ
               {s.close.map((p) => (
                 <li key={`${p.from}-${p.to}`} className="flex items-center gap-2 py-2">
                   <span className="flex-1 text-sm">{pays(p)}</span>
-                  <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
-                    {t("groups.record")}
-                  </Button>
+                  {onRecord && (
+                    <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
+                      {t("groups.record")}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

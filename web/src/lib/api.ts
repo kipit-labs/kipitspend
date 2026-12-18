@@ -203,6 +203,12 @@ export type Rule = { id: string; name: string; brackets: Bracket[]; default: boo
 
 export type RuleInput = Omit<Rule, "id">;
 
+/** A live link that lets people without an account read a group; its token shows only when it is made. */
+export type ShareLink = { id: string; createdBy?: string; createdAt: string; expiresAt: string };
+
+/** What a share link shows: the group (members without account ids) and its money. */
+export type SharedGroup = { group: Group; categories: GroupCategory[]; rules: Rule[]; entries: GroupEntry[]; summary: Summary; expiresAt: string };
+
 /** The person's own settings for a group: the category ("" for their Shared one) and rate of the entries it writes. */
 export type Mine = { categoryId: string; rate: string };
 
@@ -283,6 +289,10 @@ export const api = {
   addRule: (id: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules`, json("POST", r)),
   putRule: (id: string, rule: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules/${rule}`, json("PUT", r)),
   deleteRule: (id: string, rule: string) => request<void>(`/groups/${id}/rules/${rule}`, { method: "DELETE" }),
+  links: (id: string) => request<ShareLink[]>(`/groups/${id}/links`),
+  createLink: (id: string, days: number) => request<ShareLink & { token: string }>(`/groups/${id}/links`, json("POST", { days })),
+  deleteLink: (id: string, link: string) => request<void>(`/groups/${id}/links/${link}`, { method: "DELETE" }),
+  shared: (token: string) => request<SharedGroup>(`/shared/${encodeURIComponent(token)}`),
   mine: (id: string) => request<Mine>(`/groups/${id}/mine`),
   setMine: (id: string, m: Mine) => request<Mine>(`/groups/${id}/mine`, json("PUT", m)),
 
