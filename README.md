@@ -160,8 +160,8 @@ catalogs.
 | GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
 | PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
 | GET | `/api/people` | session | Who can be made a member of a group: `{id, name}`. |
-| GET POST | `/api/groups` | session | Your groups with their totals and where you stand; `{name, kind, currency, starts?, ends?, budget, weight, members}` makes one, you first. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId}` or a guest's `{name}`, with a `weight` (1–100). |
-| GET PATCH DELETE | `/api/groups/{id}` | session | A group of yours; `{name?, kind?, starts?, ends?, budget?, closed?}`; deletes it for everyone. |
+| GET POST | `/api/groups` | session | Your groups with their totals and where you stand; `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one, you first; `monthly` (read month by month) is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId}` or a guest's `{name}`, with a `weight` (1–100). |
+| GET PATCH DELETE | `/api/groups/{id}` | session | A group of yours; `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}`; deletes it for everyone. |
 | POST | `/api/groups/{id}/leave` | session | Leaves it; your entries for it stay, unlinked. A group nobody is left in goes. |
 | GET | `/api/groups/{id}/categories` | session | The group's spending categories. |
 | POST | `/api/groups/{id}/members` | session | Adds a member. |

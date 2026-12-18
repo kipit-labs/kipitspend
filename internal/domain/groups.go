@@ -16,7 +16,8 @@ const (
 )
 
 // Group is a common pot: its members put money in and spend from it, in Currency. Starts, Ends ("" for none) and
-// Budget (0 for none) are optional; a closed group is over, folded away in the list.
+// Budget (0 for none) are optional; a closed group is over, folded away in the list. A Monthly one is read month by
+// month.
 type Group struct {
 	ID        string     `json:"id"`
 	Name      string     `json:"name"`
@@ -25,6 +26,7 @@ type Group struct {
 	Starts    string     `json:"starts,omitempty"`
 	Ends      string     `json:"ends,omitempty"`
 	Budget    int64      `json:"budget"`
+	Monthly   bool       `json:"monthly"`
 	ClosedAt  *time.Time `json:"closedAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	Members   []Member   `json:"members"`
@@ -68,7 +70,7 @@ type GroupRepository interface {
 	GetGroup(ctx context.Context, user, id string) (Group, error)
 	// CreateGroup adds g, its members (user among them) and its categories, and returns it as stored.
 	CreateGroup(ctx context.Context, user string, g Group, cs []GroupCategory) (Group, error)
-	// UpdateGroup saves g's name, kind, dates, budget and closed time.
+	// UpdateGroup saves g's name, kind, dates, budget, whether it is monthly and its closed time.
 	UpdateGroup(ctx context.Context, user string, g Group) error
 	DeleteGroup(ctx context.Context, user, id string) error
 	// AddMember adds m last and returns it; ErrConflict for a person already a member.

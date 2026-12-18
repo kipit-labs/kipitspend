@@ -52,4 +52,20 @@ func TestJourneyGroupMonths(t *testing.T) {
 		t.Fatalf("shared november %+v", v)
 	}
 	want(t, "bo settles", bo.do("POST", base+"/settle", map[string]string{"month": "2026-12"}, nil), http.StatusNotFound, "not_found")
+
+	// A trip isn't month by month unless asked; the family group is, until Ana turns it off.
+	var monthly struct{ Monthly bool }
+	want(t, "family is monthly", ana.do("GET", base, nil, &monthly), http.StatusOK)
+	if !monthly.Monthly {
+		t.Fatal("the family group isn't monthly")
+	}
+	want(t, "turn it off", ana.do("PATCH", base, map[string]any{"monthly": false}, &monthly), http.StatusOK)
+	want(t, "read back", ana.do("GET", base, nil, &monthly), http.StatusOK)
+	if monthly.Monthly {
+		t.Fatal("still monthly")
+	}
+	want(t, "a trip", ana.do("POST", "/api/groups", map[string]any{"name": "Lisbon", "kind": "trip", "currency": "EUR"}, &monthly), http.StatusCreated)
+	if monthly.Monthly {
+		t.Fatal("a trip is monthly")
+	}
 }
