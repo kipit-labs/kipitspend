@@ -1,0 +1,76 @@
+// The browser's half of internal/money: the only place amounts are parsed, formatted, converted or split. An amount is
+// an integer of minor units (cents) of an ISO 4217 currency, never a fraction of a unit in a float. Same rules and test
+// vectors as the Go package (internal/money/testdata/vectors.json).
+
+/** The largest amount kipitspend takes, in minor units (exact as a JS number). */
+export const MAX_AMOUNT = 9_999_999_999_999;
+const MAX_RATE = 1_000_000_000n;
+const RATE_DECIMALS = 6;
+
+/** The digits of a currency's minor unit, from the browser's Intl (the Go table matches it: money.test.ts). */
+export function digits(currency: string): number {
+  return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/** s trimmed, as its whole and fraction digits: ASCII digits, one "." or "," mark, nothing else. */
+function decimal(s: string): { whole: string; frac: string } | null {
+  const m = /^(\d+)(?:[.,](\d+))?$/.exec(s.trim());
+  return m ? { whole: m[1], frac: m[2] ?? "" } : null;
+}
+
+/** Reads "12.30", "12,3" or "12" as minor units with `places` decimals; null when it isn't an amount kipitspend takes. */
+export function parseAmount(s: string, places: number): number | null {
+  const d = decimal(s);
+  if (!d || d.frac.length > places) return null;
+  const n = BigInt(d.whole + d.frac.padEnd(places, "0"));
+  return n > BigInt(MAX_AMOUNT) ? null : Number(n);
+}
+
+/** Writes minor units with `places` decimals as a plain decimal: "12.30", "1200". */
+export function formatPlain(amount: number, places: number): string {
+  if (places === 0) return String(amount);
+  const s = String(amount).padStart(places + 1, "0");
+  return `${s.slice(0, -places)}.${s.slice(-places)}`;
+}
+
+/** The amount in the language's currency format, "12,30 €": Intl gets the decimal as a string, never a float. */
+export function formatMoney(amount: number, currency: string, language: string, options: Intl.NumberFormatOptions = {}): string {
+  const plain = formatPlain(amount, digits(currency));
+  // Intl formats a decimal string exactly (ES2023); typed as a number by the ES2022 lib.
+  return new Intl.NumberFormat(language, { style: "currency", currency, ...options }).format(plain as unknown as number);
+}
+
+/** A rate as a fraction num/den, or null: above 0, at most 1 000 000 000, at most 6 decimals. */
+export function parseRate(s: string): { num: bigint; den: bigint } | null {
+  const d = decimal(s);
+  if (!d || d.frac.length > RATE_DECIMALS) return null;
+  const num = BigInt(d.whole + d.frac);
+  const den = 10n ** BigInt(d.frac.length);
+  if (num === 0n || num > MAX_RATE * den) return null;
+  return { num, den };
+}
+
+/** amount (minor units, `from` decimals) at rate into minor units with `to` decimals, rounded half away from zero;
+ * null for a bad rate. */
+export function convert(amount: number, from: number, to: number, rate: string): number | null {
+  const r = parseRate(rate);
+  if (!r) return null;
+  const num = BigInt(amount) * r.num * 10n ** BigInt(to);
+  const den = r.den * 10n ** BigInt(from);
+  // floor((floor(2v) + 1) / 2): v ≥ 0, halves up.
+  return Number(((2n * num) / den + 1n) / 2n);
+}
+
+/** amount divided by weights: floors first, then the units left one each to the parts with a weight, in order. */
+export function split(amount: number, weights: number[]): number[] {
+  const total = BigInt(weights.reduce((a, w) => a + w, 0));
+  const parts = weights.map((w) => Number((BigInt(amount) * BigInt(w)) / total));
+  let left = amount - parts.reduce((a, p) => a + p, 0);
+  for (let i = 0; left > 0; i = (i + 1) % parts.length) {
+    if (weights[i] > 0) {
+      parts[i]++;
+      left--;
+    }
+  }
+  return parts;
+}

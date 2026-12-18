@@ -8,6 +8,8 @@ RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+# tsc -b checks money.test.ts, which reads the Go package's test vectors.
+COPY internal/money/testdata/vectors.json /src/internal/money/testdata/
 RUN pnpm build
 
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS api
