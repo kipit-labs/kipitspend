@@ -183,7 +183,11 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
 
 - **A space** has a name, a kind (`personal`, `couple`, `flat`, `trip`, `other`), one currency, optional dates and
   budget, month by month or not (as groups), and owns everything that is money: entries, categories, budgets,
-  recurring templates, payment methods, import mappings, rules, share links.
+  recurring templates, import mappings, rules, share links. The space's `budget` (a whole-trip limit, against
+  everything spent from its start) stays beside the monthly `budgets`: one for a trip, the other for a household.
+- **Payment methods stay the person's**, across spaces: your card is yours wherever you pay with it. An entry's
+  method is one of its author's (`created_by`); other members never see its name (the API leaves it out for them, a
+  share link too), and it goes NULL when its person deletes their account.
 - **Personal space:** made at sign-up (and by the migration for every existing account), kind `personal`, its
   currency the person's home currency (`users.home_currency` moves to `spaces.currency`, locked while the space has an
   entry, as now). Exactly one member, its owner, for life: it can't get members, rules or links, can't be left or
@@ -192,7 +196,7 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
   are people of this instance or guests by name (no account, they owe and are owed, never sign in; linked to a person
   later, keeping their history), each with a weight, as groups.
 - **Roles** of a person member: `owner` (settings, members and roles, rules, links, delete the space), `editor` (adds,
-  edits and deletes entries, recurring templates, categories, budgets, methods, imports; settles a month), `viewer`
+  edits and deletes entries, anyone's, recurring templates, categories, budgets, imports; settles a month), `viewer`
   (reads everything a member reads, writes nothing). A guest has no role. Whoever makes a space is its owner. A space
   always keeps an owner: the last one can't leave or be demoted; when the last owner deletes their account, the
   earliest person member left becomes owner; a space with no person left is deleted.
@@ -301,9 +305,9 @@ groups, unrelated) are why the names are `space*`:
 | `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at | unique (space_id, user_id); index (user_id); a personal space has one row |
 | `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
-| `categories`, `budgets`, `recurring`, `payment_methods`, `import_mappings` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
+| `categories`, `budgets`, `recurring`, `import_mappings` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
 | `space_rules`, `space_links` | `pot_id` → `space_id` | were `pot_rules`, `pot_links` |
-| `rates_used` | unchanged | the person's, across spaces |
+| `rates_used`, `payment_methods` | unchanged (`owner_id`) | the person's, across spaces |
 
 `users` keeps the person's own: time zone, week start, language. The `users_delete_pots` trigger becomes one on
 spaces: deletes the personal space, makes the member a guest by name elsewhere, promotes the earliest person left
@@ -312,7 +316,7 @@ where they were the last owner, deletes a shared space with no person left.
 **The migration** (two goose migrations, one per PR of steps 2 and 3 below, released together; tested on a copy of
 the production database, 1 person and 1 group, and on a fixture with several):
 1. `spaces` and `space_members`; a personal space per user (their home currency, them as owner); `space_id` on every
-   money table, filled from `owner_id`, then the tables rebuilt without `owner_id` (SQLite can't drop a referenced
+   money table but `payment_methods`, filled from `owner_id`, then the tables rebuilt without `owner_id` (SQLite can't drop a referenced
    column in place).
 2. Each pot becomes a shared space with its members (person members `owner`: today any member may do anything);
    `pot_categories` become its expense categories (plus the seeded income ones and the Other of each kind, in the
@@ -351,10 +355,10 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`,
 `/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
-`…/payment-methods`, and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`,
+and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`,
 `…/entries?month=` with balances). `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes
-`role`. `/api/groups/*` and `/mine` go; `/api/shared/{token}`, `/api/rates/last`, `/api/me` stay. Not a member, or a
+`role`. `/api/groups/*` and `/mine` go; `/api/shared/{token}`, `/api/rates/last`, `/api/payment-methods`, `/api/me` stay. Not a member, or a
 space that doesn't exist: `404 not_found`; a viewer writing, or an editor doing an owner's part: `403 forbidden_role`
 (new); members, rules or links on a personal space: `personal_space`.
 
@@ -470,8 +474,8 @@ One PR stack per phase.
 - **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
   weights, equal by default; each expense has For (all by default, some members switched off), like Tricount, so
   friends on a trip note who paid each time and close with the payments; what you put in counts as one expense of yours, not your share of the pot's categories.
-- **Spaces, open (2026-12-19):** a shared space's `budget` (a whole-trip limit) next to the monthly `budgets`: keep
-  both, or fold it into an overall budget? Payment methods per space (as the issue says) or per person across spaces
-  (your card is yours wherever you pay)? Import mappings likewise. Whether an editor may delete entries others made.
+- **Spaces** — decided (2026-12-19): payment methods stay per person across spaces; a shared space keeps its
+  whole-trip budget beside the monthly ones; an editor may edit and delete anyone's entries. Open: import mappings
+  per space (as the issue says) or per person, like methods.
 - **Taking money out of a pot** (evening up the other way, closing it): a negative put-in, or an income entry of
   yours?
