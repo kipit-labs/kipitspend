@@ -59,6 +59,10 @@ func NewService(repo domain.ImportRepository, es *entries.Service, cs *categorie
 // Check tells, for each row, whether it is a duplicate and the category of the latest entry with the same note, else
 // the kind's Other.
 func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Checked, error) {
+	// An imported line has no payer nor shares: a personal space's only.
+	if err := entries.Plain(ac); err != nil {
+		return nil, err
+	}
 	if len(rows) > MaxRows {
 		return nil, ErrTooMany
 	}
@@ -101,6 +105,9 @@ func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Ch
 // Import stores the rows that aren't duplicates, all or none, and keeps the mapping under headerKey ("" for none).
 // A bad row refuses the whole call, its number (from 1) in params.row.
 func (s *Service) Import(ctx context.Context, ac domain.Access, rows []Row, headerKey, mapping string) (imported, skipped int, err error) {
+	if err := entries.Plain(ac); err != nil {
+		return 0, 0, err
+	}
 	if len(rows) > MaxRows {
 		return 0, 0, ErrTooMany
 	}

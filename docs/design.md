@@ -438,6 +438,7 @@ The brief's required tests, and where they live:
 | A recurring template makes each entry once, also after the server was down over its date, and with two runs at once | `usecase/recurring` unit on a fake clock; sqlite integration for the unique index |
 | The same CSV imported twice adds nothing the second time; two identical rows count as two | `usecase/imports` unit; journey |
 | Another person's entry, category, budget, template or mapping is 404, for an admin too | HTTP contract over every route of `routeAccess` with a second account |
+| A space's money is its members' only; in a shared one a viewer reads, an editor writes money, an owner runs it; an expired or revoked link reads nothing | `TestSpaceRoutesRefuseOthers` and `TestSpaceRoutesByRole` over every space route of `routeAccess`; share-link journey; `spaces.e2e.ts`, `groups.e2e.ts` |
 | A foreign amount converts with half-away rounding; totals add home amounts | `internal/money`; `usecase/entries` unit |
 
 Plus: the memory budgets above; the UI journeys (`web/e2e`, WebKit at iPhone size and desktop Chromium): sign up, add

@@ -113,6 +113,8 @@ function InSpace() {
   if (opening && pathname !== "/") setOpening(null);
   else if (opening && spaces.data.some((s) => s.id === opening && s.kind !== "personal"))
     return <Navigate to={`/spaces/${opening}/overview`} replace />;
+  // A space you aren't in (any more) is no page: the personal space's home instead.
+  if (shared && !spaces.data.some((s) => s.id === shared)) return <Navigate to="/" replace />;
   // Set before any page asks for money; the first space is the personal one.
   setSpace(shared ?? spaces.data[0].id);
   return <Layout />;

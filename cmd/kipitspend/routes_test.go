@@ -21,6 +21,12 @@ const (
 	public access = iota
 	member        // any signed-in user
 	admin
+	// A route of a space: any member of it may call it, and in a shared space, with this role at least.
+	viewer
+	editor
+	owner
+	// personal is a route of a personal space only: a shared space refuses it, whatever the role.
+	personal
 )
 
 // routeAccess is every API route and who may call it: kipitspend's own, and the accounts module's as accountshttp
@@ -68,52 +74,52 @@ var ownRoutes = map[string]access{
 	"GET /api/auth/oidc/start":                    public,
 	"GET /api/auth/oidc/callback":                 public,
 	"POST /api/kipitid/poke":                      public,
-	"GET /api/spaces/{space}/overview":            member,
-	"GET /api/spaces/{space}/entries":             member,
-	"POST /api/spaces/{space}/entries":            member,
-	"PUT /api/spaces/{space}/entries/{id}":        member,
-	"DELETE /api/spaces/{space}/entries/{id}":     member,
+	"GET /api/spaces/{space}/overview":            viewer,
+	"GET /api/spaces/{space}/entries":             viewer,
+	"POST /api/spaces/{space}/entries":            personal,
+	"PUT /api/spaces/{space}/entries/{id}":        personal,
+	"DELETE /api/spaces/{space}/entries/{id}":     personal,
 	"GET /api/rates/last":                         member,
-	"GET /api/spaces/{space}/categories":          member,
-	"POST /api/spaces/{space}/categories":         member,
-	"PATCH /api/spaces/{space}/categories/{id}":   member,
-	"PUT /api/spaces/{space}/categories/order":    member,
-	"GET /api/spaces/{space}/budgets":             member,
-	"PUT /api/spaces/{space}/budgets":             member,
-	"GET /api/spaces/{space}/recurring":           member,
-	"POST /api/spaces/{space}/recurring":          member,
-	"PUT /api/spaces/{space}/recurring/{id}":      member,
-	"PATCH /api/spaces/{space}/recurring/{id}":    member,
-	"DELETE /api/spaces/{space}/recurring/{id}":   member,
-	"POST /api/spaces/{space}/recurring/run":      member,
-	"POST /api/spaces/{space}/imports/check":      member,
-	"POST /api/spaces/{space}/imports":            member,
+	"GET /api/spaces/{space}/categories":          viewer,
+	"POST /api/spaces/{space}/categories":         editor,
+	"PATCH /api/spaces/{space}/categories/{id}":   editor,
+	"PUT /api/spaces/{space}/categories/order":    editor,
+	"GET /api/spaces/{space}/budgets":             viewer,
+	"PUT /api/spaces/{space}/budgets":             editor,
+	"GET /api/spaces/{space}/recurring":           viewer,
+	"POST /api/spaces/{space}/recurring":          editor,
+	"PUT /api/spaces/{space}/recurring/{id}":      editor,
+	"PATCH /api/spaces/{space}/recurring/{id}":    editor,
+	"DELETE /api/spaces/{space}/recurring/{id}":   editor,
+	"POST /api/spaces/{space}/recurring/run":      viewer,
+	"POST /api/spaces/{space}/imports/check":      personal,
+	"POST /api/spaces/{space}/imports":            personal,
 	"GET /api/imports/mappings/{key}":             member,
-	"GET /api/spaces/{space}/export.csv":          member,
+	"GET /api/spaces/{space}/export.csv":          viewer,
 	"GET /api/payment-methods":                    member,
 	"POST /api/payment-methods":                   member,
 	"PATCH /api/payment-methods/{id}":             member,
 	"GET /api/people":                             member,
 	"POST /api/spaces":                            member,
-	"GET /api/spaces/{space}":                     member,
-	"PATCH /api/spaces/{space}":                   member,
-	"DELETE /api/spaces/{space}":                  member,
-	"POST /api/spaces/{space}/leave":              member,
-	"POST /api/spaces/{space}/members":            member,
-	"PATCH /api/spaces/{space}/members/{member}":  member,
-	"DELETE /api/spaces/{space}/members/{member}": member,
-	"GET /api/spaces/{space}/ledger":              member,
-	"POST /api/spaces/{space}/ledger":             member,
-	"PUT /api/spaces/{space}/ledger/{entry}":      member,
-	"DELETE /api/spaces/{space}/ledger/{entry}":   member,
-	"POST /api/spaces/{space}/settle":             member,
-	"GET /api/spaces/{space}/rules":               member,
-	"POST /api/spaces/{space}/rules":              member,
-	"PUT /api/spaces/{space}/rules/{rule}":        member,
-	"DELETE /api/spaces/{space}/rules/{rule}":     member,
-	"GET /api/spaces/{space}/links":               member,
-	"POST /api/spaces/{space}/links":              member,
-	"DELETE /api/spaces/{space}/links/{link}":     member,
+	"GET /api/spaces/{space}":                     viewer,
+	"PATCH /api/spaces/{space}":                   owner,
+	"DELETE /api/spaces/{space}":                  owner,
+	"POST /api/spaces/{space}/leave":              viewer,
+	"POST /api/spaces/{space}/members":            owner,
+	"PATCH /api/spaces/{space}/members/{member}":  owner,
+	"DELETE /api/spaces/{space}/members/{member}": owner,
+	"GET /api/spaces/{space}/ledger":              viewer,
+	"POST /api/spaces/{space}/ledger":             editor,
+	"PUT /api/spaces/{space}/ledger/{entry}":      editor,
+	"DELETE /api/spaces/{space}/ledger/{entry}":   editor,
+	"POST /api/spaces/{space}/settle":             editor,
+	"GET /api/spaces/{space}/rules":               viewer,
+	"POST /api/spaces/{space}/rules":              owner,
+	"PUT /api/spaces/{space}/rules/{rule}":        owner,
+	"DELETE /api/spaces/{space}/rules/{rule}":     owner,
+	"GET /api/spaces/{space}/links":               owner,
+	"POST /api/spaces/{space}/links":              owner,
+	"DELETE /api/spaces/{space}/links/{link}":     owner,
 	"GET /api/shared/{token}":                     public,
 }
 
@@ -141,7 +147,7 @@ func TestRoutesRefuseWhoMayNotCallThem(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			r := anon.do(method, path(pattern), "{}", nil)
 			signedOut := r.status == http.StatusUnauthorized && r.code() == "signed_out"
-			if signedOut != (who == member || who == admin) {
+			if signedOut != (who != public) {
 				t.Errorf("signed out: %d %s", r.status, r)
 			}
 			r = mem.do(method, path(pattern), "{}", nil)
@@ -208,4 +214,51 @@ func TestSpaceRoutesRefuseOthers(t *testing.T) {
 			want(t, "not a space", ana.do(method, path(strings.Replace(pattern, "{space}", "nope", 1)), "{}", nil), http.StatusNotFound, "not_found")
 		})
 	}
+}
+
+// In a shared space, each route asks its role first: a viewer reads, an editor writes the money, an owner runs the
+// space; a personal space's own routes are refused there to everyone.
+func TestSpaceRoutesByRole(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
+	bo := app.join(t, adm, "bo@kipitspend.test", "Bo")
+	cy := app.join(t, adm, "cy@kipitspend.test", "Cy")
+	var shared struct{ ID string }
+	want(t, "a shared space", ana.do("POST", "/api/spaces", map[string]any{"name": "Flat", "kind": "flat", "currency": "EUR",
+		"members": []map[string]any{{"userId": userID(t, bo), "role": "viewer"}, {"userId": userID(t, cy), "role": "editor"}}}, &shared),
+		http.StatusCreated)
+	for route, who := range routeAccess {
+		method, pattern, _ := strings.Cut(route, " ")
+		// Leaving works for every role: the journeys leave, here it would end the membership the other checks use.
+		if !strings.Contains(pattern, "{space}") || strings.HasSuffix(pattern, "/leave") {
+			continue
+		}
+		p := path(strings.Replace(pattern, "{space}", shared.ID, 1))
+		t.Run(route, func(t *testing.T) {
+			for _, c := range []struct {
+				name    string
+				as      *client
+				refused bool
+			}{{"viewer", bo, who == editor || who == owner}, {"editor", cy, who == owner}} {
+				r := c.as.do(method, p, "{}", nil)
+				switch {
+				case who == personal:
+					want(t, c.name, r, http.StatusConflict, "shared_space_entry")
+				case c.refused:
+					want(t, c.name, r, http.StatusForbidden, "forbidden_role")
+				case r.code() == "forbidden_role" || r.code() == "shared_space_entry":
+					t.Errorf("%s: %d %s", c.name, r.status, r)
+				}
+			}
+		})
+	}
+}
+
+// userID is the signed-in person's account id.
+func userID(t *testing.T, c *client) string {
+	t.Helper()
+	var st struct{ User struct{ ID string } }
+	want(t, "state", c.do("GET", "/api/auth/state", nil, &st), http.StatusOK)
+	return st.User.ID
 }
