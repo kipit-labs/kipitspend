@@ -176,7 +176,9 @@ splits and no plan lines.
 ### Spaces instead of groups (designed 2026-12-19, #46)
 Groups made a second copy of every personal feature (recurring, budgets, import, the overview) and mirror entries
 between the two. The case we have is one person's ledger the family reads, with part of each expense owed back by a
-rule. So money belongs to a **space**, like an organization: one model, every feature in every space. Where this
+rule. So money belongs to a **space**, like an organization: one model, every feature in every space. Drawn in
+`docs/mockups/spaces.html`: the switcher, a shared space's overview, a viewer, members and roles, New space, Add
+with a payer and a rule. Where this
 section and Phase 2 above differ, this one wins; Phase 2 stays as the history of the rules it keeps.
 
 - **A space** has a name, a kind (`personal`, `couple`, `flat`, `trip`, `other`), one currency, optional dates and

@@ -1,0 +1,211 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:var(--font-sans,Geist,sans-serif);color:var(--foreground,#171717);background:var(--background,#fff)}
+h2.cap{font:600 13px/1.4 var(--font-sans,Geist,sans-serif);color:var(--muted-foreground,#737373);margin:28px 0 10px;text-transform:uppercase;letter-spacing:.06em}
+h2.cap:first-child{margin-top:0}
+/* mockup palette: kipitidy dark */
+.m{--bg:#0f0f12;--card:#1a1a1f;--mut:#26262c;--bd:rgba(255,255,255,.09);--fg:#f5f5f7;--fg2:#a1a1aa;--acc:#a3e635;--accfg:#16210a;--neg:#ff6b6b;--pos:#4ade80;
+ background:var(--bg);color:var(--fg);border-radius:14px;padding:16px;font-family:Geist,sans-serif;font-size:13px;box-sizing:border-box}
+.m *{box-sizing:border-box}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.disp{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;letter-spacing:-.02em}
+.mono{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.mut{color:var(--fg2)}
+.btn{background:var(--acc);color:var(--accfg);border:0;border-radius:9px;padding:8px 14px;font-weight:600;font-size:13px;font-family:inherit}
+.btn.ghost{background:var(--mut);color:var(--fg)}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--mut);border:1px solid var(--bd);border-radius:999px;padding:6px 11px;font-size:12.5px}
+.chip.on{background:var(--acc);color:var(--accfg);border-color:transparent;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.bar{height:8px;border-radius:99px;background:var(--mut);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px}
+.li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bd)}
+.li:first-child{border-top:0}
+.ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:15px;flex:none}
+.amt{margin-left:auto;font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+/* desktop frame */
+.desk{display:grid;grid-template-columns:200px 1fr;gap:0;padding:0;overflow:hidden;width:100%;min-width:860px}
+.side{border-right:1px solid var(--bd);padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:#131317}
+.nav{padding:8px 10px;border-radius:8px;color:var(--fg2);display:flex;gap:9px;align-items:center}
+.nav.on{background:var(--mut);color:var(--fg)}
+.navh{font-size:11px;color:var(--fg2);text-transform:uppercase;letter-spacing:.06em;padding:14px 10px 4px}
+.main{padding:20px 24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}
+/* phone frame */
+.phone{width:300px;height:620px;border-radius:34px;border:6px solid #2a2a30;padding:0;overflow:hidden;position:relative;flex:none}
+.ph-in{padding:14px 16px}
+.tabbar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:10px 0 16px;border-top:1px solid var(--bd);background:#131317;font-size:11px;color:var(--fg2)}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px}.tabbar .on{color:var(--acc)}
+.fab{position:absolute;right:16px;bottom:72px;width:52px;height:52px;border-radius:16px;background:var(--acc);color:var(--accfg);display:grid;place-items:center;font-size:26px;font-weight:500;box-shadow:0 8px 24px rgba(163,230,53,.25)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;border-top:1px solid var(--bd);padding:12px 16px 16px}
+.grab{width:36px;height:4px;border-radius:9px;background:#3a3a42;margin:0 auto 12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.keys div{background:var(--mut);border-radius:9px;text-align:center;padding:10px 0;font-size:17px;font-family:'Geist Mono',monospace}
+.donut{width:120px;height:120px;border-radius:50%;background:conic-gradient(#a3e635 0 34%,#38bdf8 34% 55%,#f5c518 55% 70%,#8b5cf6 70% 82%,#ff6b4a 82% 92%,#52525b 92%);position:relative;flex:none}
+.donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--card)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;text-align:left;border-top:1px solid var(--bd)}th{color:var(--fg2);font-weight:500;font-size:12px;border-top:0}
+.r{text-align:right}
+.av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;color:#111}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--mut);color:var(--fg2)}
+.tag.ok{background:rgba(163,230,53,.15);color:var(--acc)}
+.note{font-size:12.5px;color:var(--muted-foreground,#737373);margin:8px 0 0}
+.scroll{overflow-x:auto}
+<style>
+.inc{color:var(--pos)}.seg{display:inline-flex;background:var(--mut);border-radius:9px;padding:3px}.seg span{padding:5px 12px;border-radius:7px;font-size:12.5px}.seg .on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.inp{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;color:var(--fg2)}
+.sel{background:var(--bg);border:1px solid var(--acc);border-radius:8px;padding:5px 8px;font-size:12px}
+.day{font-weight:600;padding:12px 0 2px;display:flex;justify-content:space-between}
+.sw{width:30px;height:18px;border-radius:99px;background:var(--acc);position:relative;flex:none}.sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#16210a}
+.sw.off{background:#3a3a42}.sw.off:after{left:2px;right:auto;background:#888}
+.hl td{background:rgba(163,230,53,.06)}
+.dup td{opacity:.4;text-decoration:line-through}
+.ph-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ph-h .disp{font-size:22px}
+.amt,.chip,.mono,.tag{white-space:nowrap}.c4 .disp{font-size:22px!important}
+<style>
+
+.sp{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px}
+.sp .ico{width:26px;height:26px;border-radius:7px;font-size:12px;font-weight:700}
+.sw-btn{border:1px solid var(--bd);background:var(--card);margin-bottom:10px}
+.pop{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.5);margin:-4px 0 10px}
+.pop .sp.on{background:var(--mut)}
+.role{margin-left:auto;font-size:10.5px;padding:2px 7px;border-radius:99px;background:var(--mut);color:var(--fg2)}
+.role.o{background:rgba(163,230,53,.15);color:var(--acc)}
+.sm{font-size:11.5px}
+.ro{display:flex;gap:8px;align-items:center;background:rgba(56,189,248,.1);color:#7dd3fc;border-radius:9px;padding:7px 10px;font-size:12px;margin-bottom:10px}
+svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrapc{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.dlg{width:380px;flex:none}
+.opt{border:1px solid var(--bd);border-radius:10px;padding:9px 11px;display:flex;gap:10px;align-items:center}
+.opt.on{border-color:var(--acc);background:rgba(163,230,53,.06)}
+</style></head><body>
+<svg style="display:none"><symbol id="ud" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+<symbol id="ck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="pl" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="ey" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="lk" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol></svg>
+
+<h2 class="cap">1 · Desktop: the switcher open, in a shared space</h2>
+<div class="scroll"><div class="m desk">
+ <div class="side">
+  <div class="sp sw-btn"><span class="ico" style="background:#f5c518;color:#111">F</span><div><div style="font-weight:600">Family ledger</div><div class="mut sm">Flat · EUR</div></div><svg style="margin-left:auto;color:var(--fg2)"><use href="#ud"/></svg></div>
+  <div class="pop">
+   <div class="sp"><span class="ico" style="background:#a3e635;color:#16210a">M</span>Personal<span class="role o">you</span></div>
+   <div class="sp on"><span class="ico" style="background:#f5c518;color:#111">F</span>Family ledger<svg style="margin-left:auto;color:var(--acc)"><use href="#ck"/></svg></div>
+   <div class="sp"><span class="ico" style="background:#38bdf8;color:#111">L</span>Lisbon trip<span class="role">viewer</span></div>
+   <div class="sp mut" style="border-top:1px solid var(--bd);border-radius:0;margin-top:4px"><svg><use href="#pl"/></svg>New space</div>
+  </div>
+  <div class="nav on">Overview</div><div class="nav">Activity</div><div class="nav">Members</div><div class="nav">Budgets</div><div class="nav">Recurring</div><div class="nav">Categories</div>
+  <div style="flex:1"></div><div class="nav">Import / export</div><div class="nav">Space settings</div>
+ </div>
+ <div class="main">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><div class="disp" style="font-size:24px">December 2026</div><span class="tag">month by month</span><button class="btn" style="margin-left:auto">+ Add</button></div>
+  <div class="grid3">
+   <div class="card"><div class="mut">Spent</div><div class="disp mono" style="font-size:24px">1 284,60 €</div><div class="mut sm">−8 % vs November</div></div>
+   <div class="card"><div class="mut">Owed to you</div><div class="disp mono" style="font-size:24px;color:var(--acc)">312,40 €</div><div class="mut sm">Anna 204,10 · Léo 108,30</div></div>
+   <div class="card"><div class="mut">Budget left</div><div class="disp mono" style="font-size:24px">415,40 €</div><div class="bar" style="margin-top:8px"><i style="width:76%;background:var(--acc)"></i></div></div>
+  </div>
+  <div class="grid2">
+   <div class="card"><div style="font-weight:600;margin-bottom:6px">Latest</div>
+    <div class="li"><span class="ico" style="background:#1f2a12;color:var(--acc)">G</span><div><div>Carrefour<span class="mut"> · Groceries</span></div><div class="mut sm">Paid by you · Meal vouchers · for all</div></div><span class="amt">−86,20 €</span></div>
+    <div class="li"><span class="ico" style="background:#0c2533;color:#38bdf8">T</span><div><div>Train Lyon<span class="mut"> · Transport</span></div><div class="mut sm">Paid by you · by parts · for Anna</div></div><span class="amt">−54,00 €</span></div>
+    <div class="li"><span class="ico" style="background:#26262c">→</span><div><div>Anna settled November</div><div class="mut sm">Transfer · Anna → you</div></div><span class="amt inc">+188,00 €</span></div>
+   </div>
+   <div class="card"><div style="font-weight:600;margin-bottom:6px">Where everyone stands</div>
+    <div class="li"><span class="av" style="background:#a3e635">M</span>You<span class="role o">owner</span><span class="amt inc">+312,40</span></div>
+    <div class="li"><span class="av" style="background:#f5c518">A</span>Anna<span class="role">editor</span><span class="amt" style="color:var(--neg)">−204,10</span></div>
+    <div class="li"><span class="av" style="background:#8b5cf6">L</span>Léo<span class="tag">guest</span><span class="amt" style="color:var(--neg)">−108,30</span></div>
+    <button class="btn ghost" style="margin-top:10px;width:100%">Settle December</button>
+   </div>
+  </div>
+ </div>
+</div></div>
+<p class="note">Switcher sits in the sidebar header. Personal first, then shared spaces with your role. Members nav item only in shared spaces. URL: <code>/s/{space}/overview</code>.</p>
+
+<h2 class="cap">2 · Phone: switcher in More · personal space unchanged · viewer read-only</h2>
+<div class="wrapc">
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="disp">More</span></div>
+  <div class="mut sm" style="margin:4px 0 6px">Space</div>
+  <div class="card" style="padding:4px">
+   <div class="sp" style="background:var(--mut)"><span class="ico" style="background:#a3e635;color:#16210a">M</span>Personal<svg style="margin-left:auto;color:var(--acc)"><use href="#ck"/></svg></div>
+   <div class="sp"><span class="ico" style="background:#f5c518;color:#111">F</span>Family ledger<span class="role o">owner</span></div>
+   <div class="sp"><span class="ico" style="background:#38bdf8;color:#111">L</span>Lisbon trip<span class="role">viewer</span></div>
+   <div class="sp mut"><svg><use href="#pl"/></svg>New space</div>
+  </div>
+  <div class="card" style="padding:4px 12px;margin-top:12px">
+   <div class="li">Recurring</div><div class="li">Categories</div><div class="li">Import / export</div><div class="li">Settings</div>
+  </div>
+ </div><div class="tabbar"><div>Overview</div><div>Activity</div><div>Budgets</div><div class="on">More</div></div></div>
+
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="ico" style="background:#a3e635;color:#16210a;width:24px;height:24px;font-size:11px;font-weight:700">M</span><span class="disp">December</span></div>
+  <div class="mut">Spent</div><div class="disp mono" style="font-size:34px">1 932,15 €</div>
+  <div class="bar" style="margin:10px 0 14px;display:flex"><i style="width:34%;background:#a3e635;border-radius:0"></i><i style="width:21%;background:#38bdf8;border-radius:0"></i><i style="width:15%;background:#f5c518;border-radius:0"></i><i style="width:12%;background:#8b5cf6;border-radius:0"></i></div>
+  <div class="day"><span>Today</span><span class="mono mut">−23,40</span></div>
+  <div class="li"><span class="ico" style="background:#2a2212;color:#f5c518">F</span>Lunch<span class="amt">−14,90 €</span></div>
+  <div class="li"><span class="ico" style="background:#0c2533;color:#38bdf8">T</span>Metro<span class="amt">−8,50 €</span></div>
+  <p class="mut sm" style="margin-top:14px">Personal space: no payer, no For, no members. Phase 1 app as is.</p>
+ </div><div class="fab">+</div><div class="tabbar"><div class="on">Overview</div><div>Activity</div><div>Budgets</div><div>More</div></div></div>
+
+ <div class="m phone"><div class="ph-in">
+  <div class="ph-h"><span class="ico" style="background:#38bdf8;color:#111;width:24px;height:24px;font-size:11px;font-weight:700">L</span><span class="disp">Lisbon trip</span></div>
+  <div class="ro"><svg><use href="#ey"/></svg>You can read this space, not change it.</div>
+  <div class="card" style="padding:10px 12px">
+   <div class="li"><span class="av" style="background:#38bdf8">S</span>Sam<span class="amt inc">+142,00</span></div>
+   <div class="li"><span class="av" style="background:#a3e635">M</span>You<span class="amt" style="color:var(--neg)">−71,00</span></div>
+   <div class="li"><span class="av" style="background:#ff6b4a">J</span>Jo<span class="amt" style="color:var(--neg)">−71,00</span></div>
+  </div>
+  <div class="day"><span>12 Oct</span><span class="mono mut">−96,00</span></div>
+  <div class="li"><span class="ico" style="background:#2a2212;color:#f5c518">F</span><div>Time Out Market<div class="mut sm">Sam paid · for all</div></div><span class="amt">−96,00 €</span></div>
+  <p class="mut sm" style="margin-top:14px">Viewer: no Add button, rows don't open for edit.</p>
+ </div><div class="tabbar"><div>Overview</div><div class="on">Activity</div><div>Members</div><div>More</div></div></div>
+</div>
+
+<h2 class="cap">3 · Space settings (owner): members & roles · New space</h2>
+<div class="wrapc">
+ <div class="m" style="flex:1;min-width:440px">
+  <div class="disp" style="font-size:20px;margin-bottom:12px">Family ledger · Members</div>
+  <table><tr><th>Member</th><th>Role</th><th class="r">Weight</th><th></th></tr>
+   <tr><td><span class="av" style="background:#a3e635">M</span> You</td><td><span class="sel">Owner ▾</span></td><td class="r mono">1</td><td></td></tr>
+   <tr><td><span class="av" style="background:#f5c518">A</span> Anna</td><td><span class="sel" style="border-color:var(--bd)">Editor ▾</span></td><td class="r mono">1</td><td class="r mut">Remove</td></tr>
+   <tr><td><span class="av" style="background:#ff6b4a">P</span> Papa</td><td><span class="sel" style="border-color:var(--bd)">Viewer ▾</span></td><td class="r mono">1</td><td class="r mut">Remove</td></tr>
+   <tr><td><span class="av" style="background:#8b5cf6">L</span> Léo <span class="tag">guest</span></td><td class="mut sm">Link to a person…</td><td class="r mono">1</td><td class="r mut">Remove</td></tr>
+  </table>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost">+ Person</button><button class="btn ghost">+ Guest by name</button></div>
+  <div class="card" style="margin-top:14px;font-size:12.5px">
+   <b>Owner</b> settings, members, rules, links, delete &nbsp;·&nbsp; <b>Editor</b> entries, recurring, budgets, imports, settle &nbsp;·&nbsp; <b>Viewer</b> reads only<br>
+   <span class="mut">The last owner can't leave or be made editor.</span>
+  </div>
+  <div class="li" style="margin-top:10px;border-top:1px solid var(--bd)"><svg><use href="#lk"/></svg>Share links<span class="mut sm" style="margin-left:8px">1 active · expires 12 Jan</span><span class="amt mut">Manage</span></div>
+ </div>
+ <div class="m dlg">
+  <div class="disp" style="font-size:20px;margin-bottom:12px">New space</div>
+  <div class="mut sm" style="margin-bottom:6px">Kind</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <div class="opt">Couple</div><div class="opt on">Flat / family</div><div class="opt">Trip</div><div class="opt">Other</div>
+  </div>
+  <div class="mut sm" style="margin:12px 0 6px">Name</div><div class="inp" style="color:var(--fg)">Family ledger</div>
+  <div style="display:flex;gap:10px;margin-top:12px"><div style="flex:1"><div class="mut sm" style="margin-bottom:6px">Currency</div><div class="inp" style="color:var(--fg)">EUR</div></div>
+   <div style="flex:1"><div class="mut sm" style="margin-bottom:6px">Month by month</div><div class="sw" style="margin-top:6px"></div></div></div>
+  <div class="mut sm" style="margin:12px 0 6px">Members (you're the owner)</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">You · owner</span><span class="chip">Anna · editor</span><span class="chip">+ Add</span></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn ghost">Cancel</button><button class="btn">Create</button></div>
+ </div>
+</div>
+
+<h2 class="cap">4 · Add in a shared space (editor)</h2>
+<div class="wrapc">
+ <div class="m dlg">
+  <div class="seg"><span class="on">Expense</span><span>Income</span><span>Put in</span><span>Transfer</span></div>
+  <div class="disp mono" style="font-size:34px;margin:14px 0 4px">40,00 €</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><span class="chip on">Food</span><span class="chip">Groceries</span><span class="chip">Transport</span><span class="chip">Other</span></div>
+  <div class="li"><span class="mut" style="width:70px">Paid by</span><span class="chip on">You</span><span class="chip">Anna</span><span class="chip">Pot</span></div>
+  <div class="li"><span class="mut" style="width:70px">For</span><span class="chip on">You</span><span class="chip on">Anna</span><span class="chip on">Léo</span></div>
+  <div class="li"><span class="mut" style="width:70px">Shared by</span><span class="sel">Meal vouchers ▾</span></div>
+  <div class="card" style="margin-top:8px;font-size:12.5px"><div class="mut" style="margin-bottom:4px">Owed back: 12,50 + 15,00 = <b class="mono" style="color:var(--fg)">27,50 €</b></div>
+   <div class="li"><span>Anna</span><span class="amt">13,75</span></div><div class="li"><span>Léo</span><span class="amt">13,75</span></div><div class="li"><span>You</span><span class="amt mut">12,50</span></div></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost">Add another</button><button class="btn">Save</button></div>
+ </div>
+ <p class="note" style="max-width:300px">Same Add as personal, plus Paid by / For / rule. Put in and Transfer only exist in shared spaces. The expense is stored once, here; no mirror in your personal space.</p>
+</div>
+</body></html>
