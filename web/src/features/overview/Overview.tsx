@@ -5,10 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
 import { Meter } from "@/features/budgets/Meter";
+import { TopBar } from "@/features/layout/TopBar";
 import { AddEntry } from "@/features/entries/AddEntry";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { EntrySheet } from "@/features/entries/EntrySheet";
@@ -31,18 +32,20 @@ export function Overview() {
   const { shared } = useCurrentSpace();
   const empty = !shared && o.data && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
   return (
-    <div className="space-y-6">
-      <InstallCard />
-      <PageHeader title={t("nav.overview")} actions={shared ? undefined : <AddEntry />} />
-      {empty ? (
-        <FirstSteps />
-      ) : (
-        <>
-          <MonthPicker month={month} onChange={setMonth} />
-          {o.data && <Month data={o.data} />}
-        </>
-      )}
-    </div>
+    <>
+      <TopBar crumbs={[{ label: t("nav.overview") }]} actions={shared ? undefined : <AddEntry />} />
+      <PageBody>
+        <InstallCard />
+        {empty ? (
+          <FirstSteps />
+        ) : (
+          <>
+            <MonthPicker month={month} onChange={setMonth} />
+            {o.data && <Month data={o.data} />}
+          </>
+        )}
+      </PageBody>
+    </>
   );
 }
 

@@ -3,10 +3,11 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { SortableList } from "@kipit-labs/kipitidy/sortable-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kipit-labs/kipitidy/tabs";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { CategoryIcon } from "@/features/entries/parts";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { categoriesQuery, useCategories } from "@/features/entries/queries";
@@ -24,9 +25,9 @@ export function Categories() {
   // A viewer of a shared space reads them only.
   const edit = useCurrentSpace().canWrite ? setEditing : undefined;
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t("nav.categories")}
+    <>
+      <TopBar
+        crumbs={[{ label: t("nav.categories") }]}
         actions={
           edit && (
             <Button onClick={() => setEditing("new")}>
@@ -36,25 +37,27 @@ export function Categories() {
           )
         }
       />
-      <Tabs value={kind} onValueChange={(k) => setKind(k as Kind)}>
-        <TabsList>
-          <TabsTrigger value="expense">{t("categories.kinds.expense")}</TabsTrigger>
-          <TabsTrigger value="income">{t("categories.kinds.income")}</TabsTrigger>
-        </TabsList>
-        {(["expense", "income"] as const).map((k) => (
-          <TabsContent key={k} value={k} className="space-y-4 pt-2">
-            <Ordered list={all.filter((c) => c.kind === k && !c.archived)} kind={k} onEdit={edit} />
-            <Archived list={all.filter((c) => c.kind === k && c.archived)} onEdit={edit} />
-          </TabsContent>
-        ))}
-      </Tabs>
-      <CategorySheet
-        category={editing === "new" ? undefined : editing}
-        kind={kind}
-        open={!!editing}
-        onOpenChange={(o) => !o && setEditing(undefined)}
-      />
-    </div>
+      <PageBody>
+        <Tabs value={kind} onValueChange={(k) => setKind(k as Kind)}>
+          <TabsList>
+            <TabsTrigger value="expense">{t("categories.kinds.expense")}</TabsTrigger>
+            <TabsTrigger value="income">{t("categories.kinds.income")}</TabsTrigger>
+          </TabsList>
+          {(["expense", "income"] as const).map((k) => (
+            <TabsContent key={k} value={k} className="space-y-4 pt-2">
+              <Ordered list={all.filter((c) => c.kind === k && !c.archived)} kind={k} onEdit={edit} />
+              <Archived list={all.filter((c) => c.kind === k && c.archived)} onEdit={edit} />
+            </TabsContent>
+          ))}
+        </Tabs>
+        <CategorySheet
+          category={editing === "new" ? undefined : editing}
+          kind={kind}
+          open={!!editing}
+          onOpenChange={(o) => !o && setEditing(undefined)}
+        />
+      </PageBody>
+    </>
   );
 }
 
