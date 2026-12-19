@@ -88,7 +88,6 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
   const weighted = value ? split(value, on.map((m) => m.weight)) : [];
   const shareOf = (id: string) => (rule ? byRule?.get(id) : weighted[on.findIndex((m) => m.id === id)]);
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
-  const payer = g.members.find((m) => m.id === paidBy);
 
   const input = (): GroupEntryInput => ({
     kind,
@@ -256,10 +255,6 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
             {tried && !forSomeone && <p className="mt-1 text-sm text-destructive">{t(rule ? "groupEntry.forNobodyElse" : "groupEntry.forNobody")}</p>}
           </fieldset>
         )}
-
-        {payer?.userId === me.id && value ? (
-          <p className="text-sm text-muted-foreground">{t("groupEntry.ownHint", { amount: fmt(value) })}</p>
-        ) : null}
       </div>
       <ResponsiveSheetFooter>
         {entry && (

@@ -35,16 +35,20 @@ type Service struct {
 func NewService(repo domain.CategoryRepository) *Service { return &Service{repo: repo} }
 
 // List is every category of ac's space, archived ones too, by kind and position. The first call seeds them in the
-// person's language.
+// person's language, and so does one on a space with no category of a kind (a group made before spaces).
 func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Category, error) {
 	cs, err := s.repo.ListCategories(ctx, ac.Space.ID)
-	if err != nil || len(cs) > 0 {
+	if err != nil || slices.ContainsFunc(cs, isKind(domain.Expense)) && slices.ContainsFunc(cs, isKind(domain.Income)) {
 		return cs, err
 	}
 	if err := s.repo.SeedCategories(ctx, ac.Space.ID, seed(ac.User.Language)); err != nil {
 		return nil, err
 	}
 	return s.repo.ListCategories(ctx, ac.Space.ID)
+}
+
+func isKind(k domain.Kind) func(domain.Category) bool {
+	return func(c domain.Category) bool { return c.Kind == k }
 }
 
 // New is a category to add.
@@ -56,6 +60,9 @@ type New struct {
 }
 
 func (s *Service) Create(ctx context.Context, ac domain.Access, n New) (domain.Category, error) {
+	if err := ac.Can(domain.Editor); err != nil {
+		return domain.Category{}, err
+	}
 	c := domain.Category{Kind: n.Kind, Name: strings.TrimSpace(n.Name), Icon: n.Icon, Colour: n.Colour}
 	if err := valid(c); err != nil {
 		return domain.Category{}, err
@@ -73,6 +80,9 @@ type Edit struct {
 }
 
 func (s *Service) Update(ctx context.Context, ac domain.Access, id string, e Edit) (domain.Category, error) {
+	if err := ac.Can(domain.Editor); err != nil {
+		return domain.Category{}, err
+	}
 	c, err := s.repo.GetCategory(ctx, ac.Space.ID, id)
 	if err != nil {
 		return domain.Category{}, err
@@ -100,6 +110,9 @@ func (s *Service) Update(ctx context.Context, ac domain.Access, id string, e Edi
 
 // Order puts the space's categories of kind in the order of ids, which lists each of them once.
 func (s *Service) Order(ctx context.Context, ac domain.Access, kind domain.Kind, ids []string) error {
+	if err := ac.Can(domain.Editor); err != nil {
+		return err
+	}
 	cs, err := s.repo.ListCategories(ctx, ac.Space.ID)
 	if err != nil {
 		return err

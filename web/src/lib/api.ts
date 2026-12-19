@@ -82,9 +82,6 @@ export type Entry = EntryInput & {
   homeAmount: number;
   /** The template that made it. */
   recurringId?: string;
-  /** The group's entry that wrote it, and its group: read-only, it changes in the group. */
-  groupEntryId?: string;
-  groupId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -128,8 +125,13 @@ export type Person = { id: string; name: string };
 
 export type GroupKind = "couple" | "flat" | "trip" | "other";
 
-/** A person of this instance (userId), or a guest; their part is weight among the members'. */
-export type Member = { id: string; userId?: string; name: string; weight: number };
+/** What a person member may do: an owner runs the space, an editor writes its entries, a viewer reads. */
+export type Role = "owner" | "editor" | "viewer";
+
+export const ROLES: Role[] = ["owner", "editor", "viewer"];
+
+/** A person of this instance (userId) with their role, or a guest; their part is weight among the members'. */
+export type Member = { id: string; userId?: string; name: string; role?: Role; weight: number };
 
 /** A common pot its members put money into and spend from, in currency. */
 export type Group = {
@@ -148,10 +150,7 @@ export type Group = {
   members: Member[];
 };
 
-/** A group in the list: what came in, was spent and is left, and where the person stands (above 0: ahead). */
-export type GroupCard = Group & { in: number; spent: number; left: number; balance: number };
-
-export type MemberInput = { userId?: string; name?: string; weight?: number };
+export type MemberInput = { userId?: string; name?: string; role?: Role; weight?: number };
 
 /** A new group: the person making it joins with weight; members are the others. */
 export type GroupInput = Pick<Group, "name" | "kind" | "currency" | "starts" | "ends" | "budget"> & {
@@ -160,9 +159,6 @@ export type GroupInput = Pick<Group, "name" | "kind" | "currency" | "starts" | "
 };
 
 export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "starts" | "ends" | "budget" | "monthly">> & { closed?: boolean };
-
-/** One of a group's own spending categories. */
-export type GroupCategory = Pick<Category, "id" | "name" | "icon" | "colour" | "position">;
 
 export type GroupEntryKind = "put_in" | "spent" | "transfer";
 
@@ -210,15 +206,13 @@ export type RuleInput = Omit<Rule, "id">;
 export type ShareLink = { id: string; createdBy?: string; createdAt: string; expiresAt: string };
 
 /** What a share link shows: the group (members without account ids) and its money. */
-export type SharedGroup = { group: Group; categories: GroupCategory[]; rules: Rule[]; entries: GroupEntry[]; summary: Summary; expiresAt: string };
-
-/** The person's own settings for a group: the category ("" for their Shared one) and rate of the entries it writes. */
-export type Mine = { categoryId: string; rate: string };
+export type SharedGroup = { group: Group; categories: Category[]; rules: Rule[]; entries: GroupEntry[]; summary: Summary; expiresAt: string };
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
-/** A space: what money belongs to. A personal one is the person's alone, its name "" (the app names it). */
-export type Space = { id: string; kind: "personal"; name: string; currency: string; role: "owner" };
+/** A space: what money belongs to. A personal one is the person's alone, its name "" (the app names it); a shared one
+ * is a group. role is the person's in it. */
+export type Space = { id: string; kind: "personal" | GroupKind; name: string; currency: string; role: Role };
 
 /** The space the money requests are about: setSpace sets it before any is made. */
 let space = "";
@@ -288,31 +282,30 @@ export const api = {
   orderCategories: (kind: Kind, ids: string[]) => request<void>(sp("/categories/order"), json("PUT", { kind, ids })),
 
   people: () => request<Person[]>("/people"),
-  groups: () => request<GroupCard[]>("/groups"),
-  group: (id: string) => request<Group>(`/groups/${id}`),
-  createGroup: (g: GroupInput) => request<Group>("/groups", json("POST", g)),
-  updateGroup: (id: string, g: GroupEdit) => request<Group>(`/groups/${id}`, json("PATCH", g)),
-  deleteGroup: (id: string) => request<void>(`/groups/${id}`, { method: "DELETE" }),
-  leaveGroup: (id: string) => request<void>(`/groups/${id}/leave`, { method: "POST" }),
-  groupCategories: (id: string) => request<GroupCategory[]>(`/groups/${id}/categories`),
-  addMember: (id: string, m: MemberInput) => request<Member>(`/groups/${id}/members`, json("POST", m)),
-  updateMember: (id: string, member: string, m: MemberInput) => request<Member>(`/groups/${id}/members/${member}`, json("PATCH", m)),
-  removeMember: (id: string, member: string) => request<void>(`/groups/${id}/members/${member}`, { method: "DELETE" }),
-  groupEntries: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/entries?month=${month}`),
-  settle: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/groups/${id}/settle`, json("POST", { month })),
-  addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries`, json("POST", e)),
-  putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/groups/${id}/entries/${entry}`, json("PUT", e)),
-  deleteGroupEntry: (id: string, entry: string) => request<void>(`/groups/${id}/entries/${entry}`, { method: "DELETE" }),
-  rules: (id: string) => request<Rule[]>(`/groups/${id}/rules`),
-  addRule: (id: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules`, json("POST", r)),
-  putRule: (id: string, rule: string, r: RuleInput) => request<Rule>(`/groups/${id}/rules/${rule}`, json("PUT", r)),
-  deleteRule: (id: string, rule: string) => request<void>(`/groups/${id}/rules/${rule}`, { method: "DELETE" }),
-  links: (id: string) => request<ShareLink[]>(`/groups/${id}/links`),
-  createLink: (id: string, days: number) => request<ShareLink & { token: string }>(`/groups/${id}/links`, json("POST", { days })),
-  deleteLink: (id: string, link: string) => request<void>(`/groups/${id}/links/${link}`, { method: "DELETE" }),
+  group: (id: string) => request<Group>(`/spaces/${id}`),
+  createGroup: (g: GroupInput) => request<Group>("/spaces", json("POST", g)),
+  updateGroup: (id: string, g: GroupEdit) => request<Group>(`/spaces/${id}`, json("PATCH", g)),
+  deleteGroup: (id: string) => request<void>(`/spaces/${id}`, { method: "DELETE" }),
+  leaveGroup: (id: string) => request<void>(`/spaces/${id}/leave`, { method: "POST" }),
+  /** A shared space's spending categories. */
+  groupCategories: (id: string) =>
+    request<Category[]>(`/spaces/${id}/categories`).then((cs) => cs.filter((c) => c.kind === "expense")),
+  addMember: (id: string, m: MemberInput) => request<Member>(`/spaces/${id}/members`, json("POST", m)),
+  updateMember: (id: string, member: string, m: MemberInput) => request<Member>(`/spaces/${id}/members/${member}`, json("PATCH", m)),
+  removeMember: (id: string, member: string) => request<void>(`/spaces/${id}/members/${member}`, { method: "DELETE" }),
+  groupEntries: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/spaces/${id}/ledger?month=${month}`),
+  settle: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/spaces/${id}/settle`, json("POST", { month })),
+  addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/spaces/${id}/ledger`, json("POST", e)),
+  putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/spaces/${id}/ledger/${entry}`, json("PUT", e)),
+  deleteGroupEntry: (id: string, entry: string) => request<void>(`/spaces/${id}/ledger/${entry}`, { method: "DELETE" }),
+  rules: (id: string) => request<Rule[]>(`/spaces/${id}/rules`),
+  addRule: (id: string, r: RuleInput) => request<Rule>(`/spaces/${id}/rules`, json("POST", r)),
+  putRule: (id: string, rule: string, r: RuleInput) => request<Rule>(`/spaces/${id}/rules/${rule}`, json("PUT", r)),
+  deleteRule: (id: string, rule: string) => request<void>(`/spaces/${id}/rules/${rule}`, { method: "DELETE" }),
+  links: (id: string) => request<ShareLink[]>(`/spaces/${id}/links`),
+  createLink: (id: string, days: number) => request<ShareLink & { token: string }>(`/spaces/${id}/links`, json("POST", { days })),
+  deleteLink: (id: string, link: string) => request<void>(`/spaces/${id}/links/${link}`, { method: "DELETE" }),
   shared: (token: string, month: string) => request<SharedGroup>(`/shared/${encodeURIComponent(token)}?month=${month}`),
-  mine: (id: string) => request<Mine>(`/groups/${id}/mine`),
-  setMine: (id: string, m: Mine) => request<Mine>(`/groups/${id}/mine`, json("PUT", m)),
 
   methods: () => request<PaymentMethod[]>("/payment-methods"),
   createMethod: (name: string) => request<PaymentMethod>("/payment-methods", json("POST", { name })),

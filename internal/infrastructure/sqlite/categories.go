@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/uptrace/bun"
@@ -51,13 +52,19 @@ func (s *Store) ListCategories(ctx context.Context, space string) ([]domain.Cate
 
 func (s *Store) SeedCategories(ctx context.Context, space string, cs []domain.Category) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if n, err := tx.NewSelect().Model((*categoryRow)(nil)).Where("space_id = ?", space).Count(ctx); err != nil || n > 0 {
+		var have []domain.Kind
+		if err := tx.NewSelect().Model((*categoryRow)(nil)).ColumnExpr("DISTINCT kind").Where("space_id = ?", space).Scan(ctx, &have); err != nil {
 			return mapErr(err)
 		}
-		rows := make([]categoryRow, len(cs))
-		for i, c := range cs {
-			c.ID = ids.New()
-			rows[i] = newCategoryRow(space, c)
+		var rows []categoryRow
+		for _, c := range cs {
+			if !slices.Contains(have, c.Kind) {
+				c.ID = ids.New()
+				rows = append(rows, newCategoryRow(space, c))
+			}
+		}
+		if len(rows) == 0 {
+			return nil
 		}
 		_, err := tx.NewInsert().Model(&rows).Exec(ctx)
 		return mapErr(err)

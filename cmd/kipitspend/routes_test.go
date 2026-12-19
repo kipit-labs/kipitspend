@@ -63,62 +63,58 @@ func (noHome) SignOutURL(context.Context, string) (string, error) { return "", n
 
 // ownRoutes are kipitspend's own API routes and who may call them.
 var ownRoutes = map[string]access{
-	"GET /api/health":                           public,
-	"GET /api/spaces":                           member,
-	"GET /api/auth/oidc/start":                  public,
-	"GET /api/auth/oidc/callback":               public,
-	"POST /api/kipitid/poke":                    public,
-	"GET /api/spaces/{space}/overview":          member,
-	"GET /api/spaces/{space}/entries":           member,
-	"POST /api/spaces/{space}/entries":          member,
-	"PUT /api/spaces/{space}/entries/{id}":      member,
-	"DELETE /api/spaces/{space}/entries/{id}":   member,
-	"GET /api/rates/last":                       member,
-	"GET /api/spaces/{space}/categories":        member,
-	"POST /api/spaces/{space}/categories":       member,
-	"PATCH /api/spaces/{space}/categories/{id}": member,
-	"PUT /api/spaces/{space}/categories/order":  member,
-	"GET /api/spaces/{space}/budgets":           member,
-	"PUT /api/spaces/{space}/budgets":           member,
-	"GET /api/spaces/{space}/recurring":         member,
-	"POST /api/spaces/{space}/recurring":        member,
-	"PUT /api/spaces/{space}/recurring/{id}":    member,
-	"PATCH /api/spaces/{space}/recurring/{id}":  member,
-	"DELETE /api/spaces/{space}/recurring/{id}": member,
-	"POST /api/spaces/{space}/recurring/run":    member,
-	"POST /api/spaces/{space}/imports/check":    member,
-	"POST /api/spaces/{space}/imports":          member,
-	"GET /api/imports/mappings/{key}":           member,
-	"GET /api/spaces/{space}/export.csv":        member,
-	"GET /api/payment-methods":                  member,
-	"POST /api/payment-methods":                 member,
-	"PATCH /api/payment-methods/{id}":           member,
-	"GET /api/people":                           member,
-	"GET /api/groups":                           member,
-	"POST /api/groups":                          member,
-	"GET /api/groups/{id}":                      member,
-	"PATCH /api/groups/{id}":                    member,
-	"DELETE /api/groups/{id}":                   member,
-	"POST /api/groups/{id}/leave":               member,
-	"GET /api/groups/{id}/categories":           member,
-	"POST /api/groups/{id}/members":             member,
-	"PATCH /api/groups/{id}/members/{member}":   member,
-	"DELETE /api/groups/{id}/members/{member}":  member,
-	"GET /api/groups/{id}/entries":              member,
-	"POST /api/groups/{id}/entries":             member,
-	"PUT /api/groups/{id}/entries/{entry}":      member,
-	"DELETE /api/groups/{id}/entries/{entry}":   member,
-	"POST /api/groups/{id}/settle":              member,
-	"GET /api/groups/{id}/rules":                member,
-	"POST /api/groups/{id}/rules":               member,
-	"PUT /api/groups/{id}/rules/{rule}":         member,
-	"DELETE /api/groups/{id}/rules/{rule}":      member,
-	"GET /api/groups/{id}/links":                member,
-	"POST /api/groups/{id}/links":               member,
-	"DELETE /api/groups/{id}/links/{link}":      member,
-	"GET /api/shared/{token}":                   public,
-	"GET /api/groups/{id}/mine":                 member,
-	"PUT /api/groups/{id}/mine":                 member,
+	"GET /api/health":                             public,
+	"GET /api/spaces":                             member,
+	"GET /api/auth/oidc/start":                    public,
+	"GET /api/auth/oidc/callback":                 public,
+	"POST /api/kipitid/poke":                      public,
+	"GET /api/spaces/{space}/overview":            member,
+	"GET /api/spaces/{space}/entries":             member,
+	"POST /api/spaces/{space}/entries":            member,
+	"PUT /api/spaces/{space}/entries/{id}":        member,
+	"DELETE /api/spaces/{space}/entries/{id}":     member,
+	"GET /api/rates/last":                         member,
+	"GET /api/spaces/{space}/categories":          member,
+	"POST /api/spaces/{space}/categories":         member,
+	"PATCH /api/spaces/{space}/categories/{id}":   member,
+	"PUT /api/spaces/{space}/categories/order":    member,
+	"GET /api/spaces/{space}/budgets":             member,
+	"PUT /api/spaces/{space}/budgets":             member,
+	"GET /api/spaces/{space}/recurring":           member,
+	"POST /api/spaces/{space}/recurring":          member,
+	"PUT /api/spaces/{space}/recurring/{id}":      member,
+	"PATCH /api/spaces/{space}/recurring/{id}":    member,
+	"DELETE /api/spaces/{space}/recurring/{id}":   member,
+	"POST /api/spaces/{space}/recurring/run":      member,
+	"POST /api/spaces/{space}/imports/check":      member,
+	"POST /api/spaces/{space}/imports":            member,
+	"GET /api/imports/mappings/{key}":             member,
+	"GET /api/spaces/{space}/export.csv":          member,
+	"GET /api/payment-methods":                    member,
+	"POST /api/payment-methods":                   member,
+	"PATCH /api/payment-methods/{id}":             member,
+	"GET /api/people":                             member,
+	"POST /api/spaces":                            member,
+	"GET /api/spaces/{space}":                     member,
+	"PATCH /api/spaces/{space}":                   member,
+	"DELETE /api/spaces/{space}":                  member,
+	"POST /api/spaces/{space}/leave":              member,
+	"POST /api/spaces/{space}/members":            member,
+	"PATCH /api/spaces/{space}/members/{member}":  member,
+	"DELETE /api/spaces/{space}/members/{member}": member,
+	"GET /api/spaces/{space}/ledger":              member,
+	"POST /api/spaces/{space}/ledger":             member,
+	"PUT /api/spaces/{space}/ledger/{entry}":      member,
+	"DELETE /api/spaces/{space}/ledger/{entry}":   member,
+	"POST /api/spaces/{space}/settle":             member,
+	"GET /api/spaces/{space}/rules":               member,
+	"POST /api/spaces/{space}/rules":              member,
+	"PUT /api/spaces/{space}/rules/{rule}":        member,
+	"DELETE /api/spaces/{space}/rules/{rule}":     member,
+	"GET /api/spaces/{space}/links":               member,
+	"POST /api/spaces/{space}/links":              member,
+	"DELETE /api/spaces/{space}/links/{link}":     member,
+	"GET /api/shared/{token}":                     public,
 }
 
 func path(pattern string) string {
@@ -196,15 +192,19 @@ func TestSpaceRoutesRefuseOthers(t *testing.T) {
 	app := newTestApp(t)
 	adm := app.setUp(t)
 	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
-	theirs := strings.TrimPrefix(ana.mine(""), "/api/spaces/")
+	var shared struct{ ID string }
+	want(t, "a shared space", ana.do("POST", "/api/spaces", map[string]any{"name": "Flat", "kind": "flat", "currency": "EUR"}, &shared),
+		http.StatusCreated)
 	for route := range routeAccess {
 		method, pattern, _ := strings.Cut(route, " ")
 		if !strings.Contains(pattern, "{space}") {
 			continue
 		}
 		t.Run(route, func(t *testing.T) {
-			p := strings.Replace(pattern, "{space}", theirs, 1)
-			want(t, "admin", adm.do(method, path(p), "{}", nil), http.StatusNotFound, "not_found")
+			for _, theirs := range []string{strings.TrimPrefix(ana.mine(""), "/api/spaces/"), shared.ID} {
+				p := strings.Replace(pattern, "{space}", theirs, 1)
+				want(t, "admin", adm.do(method, path(p), "{}", nil), http.StatusNotFound, "not_found")
+			}
 			want(t, "not a space", ana.do(method, path(strings.Replace(pattern, "{space}", "nope", 1)), "{}", nil), http.StatusNotFound, "not_found")
 		})
 	}

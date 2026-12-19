@@ -31,11 +31,19 @@ type RuleInput struct {
 	Default  bool             `json:"default"`
 }
 
-func (s *Service) Rules(ctx context.Context, user, group string) ([]domain.Rule, error) {
+func (s *Service) Rules(ctx context.Context, ac domain.Access) ([]domain.Rule, error) {
+	user, group, err := in(ac, domain.Viewer)
+	if err != nil {
+		return nil, err
+	}
 	return s.repo.Rules(ctx, user, group)
 }
 
-func (s *Service) AddRule(ctx context.Context, user, group string, in RuleInput) (domain.Rule, error) {
+func (s *Service) AddRule(ctx context.Context, ac domain.Access, ri RuleInput) (domain.Rule, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return domain.Rule{}, err
+	}
 	rs, err := s.repo.Rules(ctx, user, group)
 	if err != nil {
 		return domain.Rule{}, err
@@ -43,11 +51,15 @@ func (s *Service) AddRule(ctx context.Context, user, group string, in RuleInput)
 	if len(rs) >= MaxRules {
 		return domain.Rule{}, ruleErr("rules")
 	}
-	return s.putRule(ctx, user, group, ids.New(), in)
+	return s.putRule(ctx, user, group, ids.New(), ri)
 }
 
 // PutRule replaces the group's rule of id; the entries shared by it keep their shares until they are edited.
-func (s *Service) PutRule(ctx context.Context, user, group, id string, in RuleInput) (domain.Rule, error) {
+func (s *Service) PutRule(ctx context.Context, ac domain.Access, id string, ri RuleInput) (domain.Rule, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return domain.Rule{}, err
+	}
 	rs, err := s.repo.Rules(ctx, user, group)
 	if err != nil {
 		return domain.Rule{}, err
@@ -55,7 +67,7 @@ func (s *Service) PutRule(ctx context.Context, user, group, id string, in RuleIn
 	if !slices.ContainsFunc(rs, func(r domain.Rule) bool { return r.ID == id }) {
 		return domain.Rule{}, domain.ErrNotFound
 	}
-	return s.putRule(ctx, user, group, id, in)
+	return s.putRule(ctx, user, group, id, ri)
 }
 
 func (s *Service) putRule(ctx context.Context, user, group, id string, in RuleInput) (domain.Rule, error) {
@@ -69,7 +81,11 @@ func (s *Service) putRule(ctx context.Context, user, group, id string, in RuleIn
 	return s.repo.PutRule(ctx, user, group, r)
 }
 
-func (s *Service) DeleteRule(ctx context.Context, user, group, id string) error {
+func (s *Service) DeleteRule(ctx context.Context, ac domain.Access, id string) error {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return err
+	}
 	return s.repo.DeleteRule(ctx, user, group, id)
 }
 

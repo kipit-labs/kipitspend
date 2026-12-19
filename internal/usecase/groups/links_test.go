@@ -48,25 +48,25 @@ func (w *world) Shared(_ context.Context, hash []byte, now time.Time) (domain.Sh
 func TestShareLinks(t *testing.T) {
 	s, w := newWorld()
 	for _, days := range []int{0, -1, 366} {
-		_, err := s.CreateLink(ctx, "ana", "g", LinkInput{Days: days})
+		_, err := s.CreateLink(ctx, anaIn, LinkInput{Days: days})
 		var ce *domain.Error
 		if !errors.As(err, &ce) || ce.Code != "invalid_link" {
 			t.Errorf("%d days: %v", days, err)
 		}
 	}
-	l, err := s.CreateLink(ctx, "ana", "g", LinkInput{Days: 7})
+	l, err := s.CreateLink(ctx, anaIn, LinkInput{Days: 7})
 	now := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 	if err != nil || len(l.Token) < 43 || l.CreatedBy != "ana" || !l.ExpiresAt.Equal(now.AddDate(0, 0, 7)) {
 		t.Fatalf("link %+v, %v", l, err)
 	}
-	if other, _ := s.CreateLink(ctx, "ana", "g", LinkInput{Days: 1}); other.Token == l.Token {
+	if other, _ := s.CreateLink(ctx, anaIn, LinkInput{Days: 1}); other.Token == l.Token {
 		t.Fatal("the same token twice")
 	}
 	if bytes.Contains(w.links[0].hash, []byte(l.Token)) || len(w.links[0].hash) != 32 {
 		t.Fatalf("kept %x", w.links[0].hash)
 	}
 
-	if _, err := s.AddEntry(ctx, "ana", "g", EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 500, MemberID: "m-ana"}); err != nil {
+	if _, err := s.AddEntry(ctx, anaIn, EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 500, MemberID: "m-ana"}); err != nil {
 		t.Fatal(err)
 	}
 	v, err := s.Shared(ctx, l.Token, "")
@@ -96,25 +96,25 @@ func TestShareLinks(t *testing.T) {
 		}
 	}
 
-	if ls, _ := s.Links(ctx, "ana", "g"); len(ls) != 2 {
+	if ls, _ := s.Links(ctx, anaIn); len(ls) != 2 {
 		t.Fatalf("links %+v", ls)
 	}
-	if err := s.DeleteLink(ctx, "ana", "g", l.ID); err != nil {
+	if err := s.DeleteLink(ctx, anaIn, l.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Shared(ctx, l.Token, ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("revoked: %v", err)
 	}
 	for range MaxLinks - 1 {
-		if _, err := s.CreateLink(ctx, "ana", "g", LinkInput{Days: 1}); err != nil {
+		if _, err := s.CreateLink(ctx, anaIn, LinkInput{Days: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.CreateLink(ctx, "ana", "g", LinkInput{Days: 1}); err == nil {
+	if _, err := s.CreateLink(ctx, anaIn, LinkInput{Days: 1}); err == nil {
 		t.Fatal("one link too many")
 	}
 	w.fail = "Links"
-	if _, err := s.CreateLink(ctx, "ana", "g", LinkInput{Days: 1}); !errors.Is(err, errDisk) {
+	if _, err := s.CreateLink(ctx, anaIn, LinkInput{Days: 1}); !errors.Is(err, errDisk) {
 		t.Fatalf("links failing: %v", err)
 	}
 }

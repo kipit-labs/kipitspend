@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -60,23 +61,30 @@ func TestPersonalSpace(t *testing.T) {
 	}
 }
 
-// A database from before spaces: each person's money moves to their personal space, nothing lost, their home
-// currency its currency, and their templates still run by their today.
-func TestMigrateToSpaces(t *testing.T) {
-	ctx := context.Background()
+// migratedBefore is a new database file migrated up to the migration named version, not included.
+func migratedBefore(t *testing.T, version string) (string, *sql.DB) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "k.db")
 	before := fstest.MapFS{}
 	all, _ := fs.ReadDir(migrations, "migrations")
 	for _, e := range all {
-		if e.Name() < "00012" {
+		if e.Name() < version {
 			b, _ := fs.ReadFile(migrations, "migrations/"+e.Name())
 			before[e.Name()] = &fstest.MapFile{Data: b}
 		}
 	}
-	sqldb, err := openDB(ctx, path, before)
+	sqldb, err := openDB(context.Background(), path, before)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return path, sqldb
+}
+
+// A database from before spaces: each person's money moves to their personal space, nothing lost, their home
+// currency its currency, and their templates still run by their today.
+func TestMigrateToSpaces(t *testing.T) {
+	ctx := context.Background()
+	path, sqldb := migratedBefore(t, "00012")
 	old := &Store{db: bun.NewDB(sqldb, sqlitedialect.New())}
 	a, err := old.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "a@b.c", Name: "A", PasswordHash: "h"}})
 	if err != nil {

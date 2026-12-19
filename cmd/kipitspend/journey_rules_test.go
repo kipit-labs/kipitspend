@@ -20,12 +20,11 @@ func TestJourneyRules(t *testing.T) {
 	bo := app.join(t, adm, "bo@kipitspend.test", "Bo")
 
 	var g groupJSON
-	want(t, "create", ana.do("POST", "/api/groups", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
+	want(t, "create", ana.do("POST", "/api/spaces", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
 		"members": []map[string]any{{"name": "Mum"}}}, &g), http.StatusCreated)
 	anaM, mum := g.Members[0].ID, g.Members[1].ID
-	base := "/api/groups/" + g.ID
-	var cats []struct{ ID string }
-	ana.do("GET", base+"/categories", nil, &cats)
+	base := "/api/spaces/" + g.ID
+	food := byName(t, spaceCategories(t, ana, base), "expense", "Food")
 
 	meals := map[string]any{"name": "Meals", "default": true, "brackets": []map[string]int64{{"upTo": 2500, "bp": 5000}, {"upTo": 0, "bp": 10000}}}
 	var r ruleJSON
@@ -38,7 +37,7 @@ func TestJourneyRules(t *testing.T) {
 		t.Fatalf("rules %+v", rs)
 	}
 
-	dinner := map[string]any{"kind": "spent", "date": "2027-01-15", "amount": 4000, "categoryId": cats[0].ID, "memberId": anaM,
+	dinner := map[string]any{"kind": "spent", "date": "2027-01-15", "amount": 4000, "categoryId": food, "memberId": anaM,
 		"ruleId": r.ID, "for": []string{mum}}
 	var e struct {
 		ID, RuleID string
@@ -47,14 +46,14 @@ func TestJourneyRules(t *testing.T) {
 			Amount   int64
 		}
 	}
-	want(t, "dinner", ana.do("POST", base+"/entries", dinner, &e), http.StatusCreated)
+	want(t, "dinner", ana.do("POST", base+"/ledger", dinner, &e), http.StatusCreated)
 	if e.RuleID != r.ID || len(e.Shares) != 2 || e.Shares[0].Amount != 1250 || e.Shares[1].MemberID != mum || e.Shares[1].Amount != 2750 {
 		t.Fatalf("dinner %+v", e)
 	}
-	fromPot := map[string]any{"kind": "spent", "date": "2027-01-15", "amount": 4000, "categoryId": cats[0].ID, "ruleId": r.ID}
-	want(t, "from the pot", ana.do("POST", base+"/entries", fromPot, nil), http.StatusBadRequest, "rule_needs_payer")
+	fromPot := map[string]any{"kind": "spent", "date": "2027-01-15", "amount": 4000, "categoryId": food, "ruleId": r.ID}
+	want(t, "from the pot", ana.do("POST", base+"/ledger", fromPot, nil), http.StatusBadRequest, "rule_needs_payer")
 	var ge groupEntries
-	want(t, "entries", ana.do("GET", base+"/entries", nil, &ge), http.StatusOK)
+	want(t, "entries", ana.do("GET", base+"/ledger", nil, &ge), http.StatusOK)
 	if b := ge.Summary.Balances; b[0].Balance != 2750 || b[1].Balance != -2750 {
 		t.Fatalf("balances %+v", b)
 	}
@@ -78,7 +77,7 @@ func TestJourneyRules(t *testing.T) {
 	}
 	want(t, "delete", ana.do("DELETE", base+"/rules/"+r.ID, nil, nil), http.StatusNoContent)
 	want(t, "deleted", ana.do("PUT", base+"/rules/"+r.ID, meals, nil), http.StatusNotFound, "not_found")
-	want(t, "entries after", ana.do("GET", base+"/entries", nil, &ge), http.StatusOK)
+	want(t, "entries after", ana.do("GET", base+"/ledger", nil, &ge), http.StatusOK)
 	if len(ge.Entries) != 1 || ge.Entries[0].Shares[1].Amount != 2750 {
 		t.Fatalf("the dinner keeps its shares: %+v", ge.Entries)
 	}

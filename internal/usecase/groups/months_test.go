@@ -45,16 +45,16 @@ func TestMonthOf(t *testing.T) {
 // Settling December records the payments that bring everyone to zero as it ends, on its last day; the current month's
 // on today. A bad month is refused.
 func TestSettle(t *testing.T) {
-	s, w := newWorld() // today is 2027-01-15
+	s, _ := newWorld() // today is 2027-01-15
 	for _, e := range []EntryInput{
 		{Kind: domain.Spent, Date: "2026-12-10", Amount: 600, CategoryID: "food", MemberID: "m-ana", For: []string{"m-bo", "m-sam"}},
 		{Kind: domain.Spent, Date: "2027-01-02", Amount: 300, CategoryID: "food", MemberID: "m-ana", For: []string{"m-sam"}},
 	} {
-		if _, err := s.AddEntry(ctx, "ana", "g", e); err != nil {
+		if _, err := s.AddEntry(ctx, anaIn, e); err != nil {
 			t.Fatal(err)
 		}
 	}
-	m, err := s.Settle(ctx, w.users["ana"], "g", "2026-12")
+	m, err := s.Settle(ctx, anaIn, "2026-12")
 	if err != nil || len(m.Summary.Close) != 0 || len(m.Entries) != 3 {
 		t.Fatalf("december settled: %+v, %v", m, err)
 	}
@@ -71,19 +71,19 @@ func TestSettle(t *testing.T) {
 			t.Fatalf("payment %+v", e)
 		}
 	}
-	jan, err := s.Settle(ctx, w.users["ana"], "g", "2027-01")
+	jan, err := s.Settle(ctx, anaIn, "2027-01")
 	if p := paid(jan.Entries); err != nil || len(jan.Summary.Close) != 0 || len(p) != 1 || p[0].Date != "2027-01-15" || p[0].Amount != 300 {
 		t.Fatalf("january settled today: %+v, %v", jan, err)
 	}
-	if again, err := s.Settle(ctx, w.users["ana"], "g", "2027-01"); err != nil || len(again.Entries) != len(jan.Entries) {
+	if again, err := s.Settle(ctx, anaIn, "2027-01"); err != nil || len(again.Entries) != len(jan.Entries) {
 		t.Fatalf("settled twice: %+v, %v", again, err)
 	}
 	for _, bad := range []string{"", "2027-13", "2027-1", "nope"} {
 		var ce *domain.Error
-		if _, err := s.Settle(ctx, w.users["ana"], "g", bad); !errors.As(err, &ce) || ce.Code != "invalid_group" {
+		if _, err := s.Settle(ctx, anaIn, bad); !errors.As(err, &ce) || ce.Code != "invalid_group" {
 			t.Errorf("month %q: %v", bad, err)
 		}
-		if _, err := s.Entries(ctx, "ana", "g", bad); bad != "" && (!errors.As(err, &ce) || ce.Code != "invalid_group") {
+		if _, err := s.Entries(ctx, anaIn, bad); bad != "" && (!errors.As(err, &ce) || ce.Code != "invalid_group") {
 			t.Errorf("month %q read: %v", bad, err)
 		}
 	}
@@ -108,7 +108,7 @@ func TestMonthly(t *testing.T) {
 	}
 	yes := true
 	f.g.ID = "g" // the fake keeps the group as given, without its id
-	g, err := s.Update(ctx, "ana", "g", Change{Monthly: &yes})
+	g, err := s.Update(ctx, anaIn, Change{Monthly: &yes})
 	if err != nil || !g.Monthly {
 		t.Fatalf("turned on: %+v, %v", g, err)
 	}

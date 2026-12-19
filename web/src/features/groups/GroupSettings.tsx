@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -16,18 +16,18 @@ import {
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
 } from "@kipit-labs/kipitidy/responsive-sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@kipit-labs/kipitidy/select";
 
-import { useCategories } from "@/features/entries/queries";
-import { api, type Group, type Member, type MemberInput } from "@/lib/api";
+import { api, ROLES, type Group, type Member, type MemberInput, type Role } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { digits, formatInput, parseAmount } from "@/lib/money";
 
-import { refreshGroup, usePeople } from "./queries";
+import { refreshGroup, usePeople, useRole } from "./queries";
 import { Rules } from "./Rules";
 import { ShareLinks } from "./ShareLinks";
 
-/** A group's settings: its name, budget and whether it's closed, its members and parts, the person's own category and
- * rate for it; leaving it, deleting it. Members change at once, the rest on Save. */
+/** A shared space's settings, an owner's: its name, budget and whether it's closed, its members, their roles and parts,
+ * rules and links; deleting it. Anyone may leave it. Members change at once, the rest on Save. */
 export function GroupSettings({ group: g, open, onOpenChange }: { group: Group; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   return (
@@ -43,31 +43,19 @@ export function GroupSettings({ group: g, open, onOpenChange }: { group: Group; 
   );
 }
 
-// Radix selects take no "" value: this one stands for none, the Shared category.
-const SHARED = "shared";
-
 function Fields({ group: g, close }: { group: Group; close: () => void }) {
   const { t, i18n } = useTranslation();
-  const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const mine = useQuery({ queryKey: ["groups", g.id, "mine"], queryFn: () => api.mine(g.id) }).data;
-  const cats = (useCategories().data ?? []).filter((c) => c.kind === "expense" && !c.archived);
+  const { isOwner } = useRole(g.members);
   const [name, setName] = useState(g.name);
   const [budget, setBudget] = useState(g.budget ? formatInput(g.budget, digits(g.currency), i18n.language) : "");
   const [closed, setClosed] = useState(!!g.closedAt);
   const [monthly, setMonthly] = useState(g.monthly);
-  const [category, setCategory] = useState<string>();
-  const [rate, setRate] = useState<string>();
-  const foreign = g.currency !== me.homeCurrency;
   const budgetAmount = budget.trim() ? parseAmount(budget, digits(g.currency)) : 0;
 
   const save = useMutation({
-    mutationFn: async () => {
-      await api.updateGroup(g.id, { name, budget: budgetAmount ?? 0, closed, monthly });
-      if (category !== undefined || rate !== undefined)
-        await api.setMine(g.id, { categoryId: category === SHARED ? "" : (category ?? mine?.categoryId ?? ""), rate: rate ?? mine?.rate ?? "" });
-    },
+    mutationFn: () => api.updateGroup(g.id, { name, budget: budgetAmount ?? 0, closed, monthly }),
     onSuccess: () => {
       refreshGroup(qc);
       close();
@@ -77,7 +65,7 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
     mutationFn: (leave: boolean) => (leave ? api.leaveGroup(g.id) : api.deleteGroup(g.id)),
     onSuccess: () => {
       refreshGroup(qc);
-      void navigate("/groups");
+      void navigate("/");
     },
   });
 
@@ -89,44 +77,27 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
         if (name.trim() && budgetAmount !== null) save.mutate();
       }}
     >
-      <div className="space-y-4 px-4 pb-4">
-        <FloatingInput label={t("groups.name")} required maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-        <FloatingInput
-          label={t("groups.budget")}
-          inputMode="decimal"
-          autoComplete="off"
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-          aria-invalid={budgetAmount === null}
-          description={budgetAmount === null ? t("errors.invalid_amount") : undefined}
-        />
-        <CheckboxField label={t("groups.monthly")} description={t("groups.monthlyHint")} checked={monthly} onCheckedChange={setMonthly} />
-        <CheckboxField label={t("groups.closeIt")} checked={closed} onCheckedChange={setClosed} />
-        <Members group={g} />
-        <Rules group={g} />
-        <ShareLinks group={g} />
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm text-muted-foreground">{t("groups.yours")}</legend>
-          {mine && (
-            <FloatingSelect
-              label={t("groups.myCategory")}
-              value={category ?? (mine.categoryId || SHARED)}
-              onValueChange={setCategory}
-              options={[{ value: SHARED, label: t("groups.sharedCategory") }, ...cats.map((c) => ({ value: c.id, label: c.name }))]}
-            />
-          )}
-          {mine && foreign && (
-            <FloatingInput
-              label={t("groups.myRate", { from: g.currency, to: me.homeCurrency })}
-              inputMode="decimal"
-              autoComplete="off"
-              value={rate ?? mine.rate}
-              onChange={(e) => setRate(e.target.value)}
-              description={t("groups.myRateHint")}
-            />
-          )}
-        </fieldset>
-      </div>
+      {isOwner ? (
+        <div className="space-y-4 px-4 pb-4">
+          <FloatingInput label={t("groups.name")} required maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+          <FloatingInput
+            label={t("groups.budget")}
+            inputMode="decimal"
+            autoComplete="off"
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            aria-invalid={budgetAmount === null}
+            description={budgetAmount === null ? t("errors.invalid_amount") : undefined}
+          />
+          <CheckboxField label={t("groups.monthly")} description={t("groups.monthlyHint")} checked={monthly} onCheckedChange={setMonthly} />
+          <CheckboxField label={t("groups.closeIt")} checked={closed} onCheckedChange={setClosed} />
+          <Members group={g} />
+          <Rules group={g} />
+          <ShareLinks group={g} />
+        </div>
+      ) : (
+        <p className="px-4 pb-4 text-sm text-muted-foreground">{t("groups.ownersOnly")}</p>
+      )}
       <ResponsiveSheetFooter>
         <ConfirmDialog
           trigger={
@@ -141,28 +112,33 @@ function Fields({ group: g, close }: { group: Group; close: () => void }) {
           destructive
           onConfirm={() => gone.mutate(true)}
         />
-        <ConfirmDialog
-          trigger={
-            <Button type="button" variant="destructive" disabled={gone.isPending}>
-              {t("groups.delete")}
+        {isOwner && (
+          <>
+            <ConfirmDialog
+              trigger={
+                <Button type="button" variant="destructive" disabled={gone.isPending}>
+                  {t("groups.delete")}
+                </Button>
+              }
+              title={t("groups.deleteTitle", { name: g.name })}
+              description={t("groups.deleteHint")}
+              confirmLabel={t("groups.delete")}
+              cancelLabel={t("groups.cancel")}
+              destructive
+              onConfirm={() => gone.mutate(false)}
+            />
+            <Button type="submit" loading={save.isPending}>
+              {t("entry.save")}
             </Button>
-          }
-          title={t("groups.deleteTitle", { name: g.name })}
-          description={t("groups.deleteHint")}
-          confirmLabel={t("groups.delete")}
-          cancelLabel={t("groups.cancel")}
-          destructive
-          onConfirm={() => gone.mutate(false)}
-        />
-        <Button type="submit" loading={save.isPending}>
-          {t("entry.save")}
-        </Button>
+          </>
+        )}
       </ResponsiveSheetFooter>
     </form>
   );
 }
 
-/** The members and their parts, changed at once: a part on leaving its field, a member added or removed on a tap. */
+/** The members, their roles and parts, changed at once: a part on leaving its field, a role on picking it, a member
+ * added or removed on a tap. */
 function Members({ group: g }: { group: Group }) {
   const { t } = useTranslation();
   const me = useMe();
@@ -199,6 +175,20 @@ function Members({ group: g }: { group: Group }) {
               }}
               className="h-8 w-14 rounded-md border bg-background px-2 text-right tabular-nums"
             />
+            {m.role && (
+              <Select value={m.role} onValueChange={(role) => update.mutate({ id: m.id, m: { role: role as Role } })}>
+                <SelectTrigger size="sm" aria-label={t("groups.roleOf", { name: label(m) })}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {t(`roles.${r}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {m.userId !== me.id ? (
               <Button type="button" variant="ghost" size="icon-sm" aria-label={t("groups.removeMember", { name: m.name })} onClick={() => remove.mutate(m.id)}>
                 <X />

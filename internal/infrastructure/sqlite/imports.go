@@ -73,7 +73,7 @@ func (s *Store) EachEntry(ctx context.Context, space string, fn func(domain.Entr
 	var after domain.Cursor
 	for {
 		var page []entryRow
-		q := s.db.NewSelect().Model(&page).Where("space_id = ?", space)
+		q := s.db.NewSelect().Model(&page).Where("space_id = ? AND kind IN ('expense', 'income')", space)
 		if after.ID != "" {
 			q = q.Where("(date, id) > (?, ?)", after.Date, after.ID)
 		}

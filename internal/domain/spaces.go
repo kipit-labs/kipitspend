@@ -1,16 +1,30 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
 // SpaceKind is what a space is for. A personal space is made with its person, has them alone, and goes with them.
 type SpaceKind string
 
 const Personal SpaceKind = "personal"
 
-// Role is what a person member may do in a space.
+// Role is what a person member may do in a space: an owner everything (settings, members, rules, links, deleting
+// it), an editor its money (entries, templates, categories, budgets, imports, settling a month), a viewer read it.
 type Role string
 
-const Owner Role = "owner"
+const (
+	Owner  Role = "owner"
+	Editor Role = "editor"
+	Viewer Role = "viewer"
+)
+
+// Roles are the roles there are, the most a member may do first.
+var Roles = []Role{Owner, Editor, Viewer}
+
+// ErrRole is something the reader's role in the space doesn't allow.
+var ErrRole = Coded(ErrForbidden, "forbidden_role", "your role in this space doesn't allow it")
 
 // Space is what money belongs to: entries, categories, budgets, recurring templates. Currency is what its totals are
 // in. Role is the reader's in it.
@@ -27,6 +41,14 @@ type Space struct {
 type Access struct {
 	Space Space
 	User  User
+}
+
+// Can is ErrRole unless the person's role allows what needs at least role.
+func (a Access) Can(role Role) error {
+	if i := slices.Index(Roles, a.Space.Role); i < 0 || i > slices.Index(Roles, role) {
+		return ErrRole
+	}
+	return nil
 }
 
 // PersonalAccess is u in their personal space, whose id is theirs: the groups' entries write there.

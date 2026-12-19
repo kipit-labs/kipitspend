@@ -14,8 +14,10 @@ import (
 
 var _ domain.GroupRepository = (*Store)(nil)
 
-type potRow struct {
-	bun.BaseModel `bun:"table:pots,alias:p"`
+// A group is a shared space: the spaces' rows but personal ones.
+
+type spaceRow struct {
+	bun.BaseModel `bun:"table:spaces,alias:p"`
 
 	ID        string `bun:"id,pk"`
 	Name      string
@@ -29,49 +31,38 @@ type potRow struct {
 	CreatedAt time.Time
 }
 
-func newPotRow(g domain.Group) potRow {
-	return potRow{ID: g.ID, Name: g.Name, Kind: g.Kind, Currency: g.Currency, Starts: g.Starts, Ends: g.Ends, Budget: g.Budget,
+func newSpaceRow(g domain.Group) spaceRow {
+	return spaceRow{ID: g.ID, Name: g.Name, Kind: g.Kind, Currency: g.Currency, Starts: g.Starts, Ends: g.Ends, Budget: g.Budget,
 		Monthly: g.Monthly, ClosedAt: tsp(g.ClosedAt), CreatedAt: stamp(g.CreatedAt)}
 }
 
-func (r potRow) domain(members []domain.Member) domain.Group {
+func (r spaceRow) domain(members []domain.Member) domain.Group {
 	return domain.Group{ID: r.ID, Name: r.Name, Kind: r.Kind, Currency: r.Currency, Starts: r.Starts, Ends: r.Ends, Budget: r.Budget,
 		Monthly: r.Monthly, ClosedAt: r.ClosedAt, CreatedAt: r.CreatedAt, Members: members}
 }
 
-type potMemberRow struct {
-	bun.BaseModel `bun:"table:pot_members,alias:pm"`
+type memberRow struct {
+	bun.BaseModel `bun:"table:space_members,alias:sm"`
 
-	ID         string `bun:"id,pk"`
-	PotID      string
-	UserID     string `bun:",nullzero"`
-	Name       string
-	Weight     int64
-	CategoryID string `bun:",nullzero"`
-	Rate       string `bun:",nullzero"`
-	Position   int
-	CreatedAt  time.Time
+	ID        string `bun:"id,pk"`
+	SpaceID   string
+	UserID    string `bun:",nullzero"`
+	Name      string
+	Role      domain.Role `bun:",nullzero"`
+	Weight    int64
+	Position  int
+	CreatedAt time.Time
 }
 
-type potCategoryRow struct {
-	bun.BaseModel `bun:"table:pot_categories,alias:pc"`
-
-	ID       string `bun:"id,pk"`
-	PotID    string
-	Name     string
-	Icon     string
-	Colour   string
-	Position int
-}
-
-// mine limits q, on pots as p, to the groups user is a member of.
+// mine limits q, on spaces as p, to the shared spaces user is a member of.
 func mine(q *bun.SelectQuery, user string) *bun.SelectQuery {
-	return q.Where("EXISTS (SELECT 1 FROM pot_members m WHERE m.pot_id = p.id AND m.user_id = ?)", user)
+	return q.Where("p.kind != 'personal' AND EXISTS (SELECT 1 FROM space_members m WHERE m.space_id = p.id AND m.user_id = ?)", user)
 }
 
-// isMember is ErrNotFound unless user is a member of group.
+// isMember is ErrNotFound unless user is a member of the shared space group.
 func isMember(ctx context.Context, db bun.IDB, user, group string) error {
-	ok, err := db.NewSelect().Table("pot_members").Where("pot_id = ? AND user_id = ?", group, user).Exists(ctx)
+	ok, err := db.NewSelect().TableExpr("space_members AS m").Join("JOIN spaces AS sp ON sp.id = m.space_id AND sp.kind != 'personal'").
+		Where("m.space_id = ? AND m.user_id = ?", group, user).Exists(ctx)
 	if err != nil {
 		return err
 	}
@@ -81,51 +72,29 @@ func isMember(ctx context.Context, db bun.IDB, user, group string) error {
 	return nil
 }
 
-// members are the members of the groups of ids, by group, in order: a person by their current name.
+// members are the members of the spaces of ids, by space, in order: a person by their current name.
 func members(ctx context.Context, db bun.IDB, ids ...string) (map[string][]domain.Member, error) {
 	var rows []struct {
-		PotID  string
-		ID     string
-		UserID sql.NullString
-		Name   string
-		Weight int64
+		SpaceID string
+		ID      string
+		UserID  sql.NullString
+		Name    string
+		Role    sql.NullString
+		Weight  int64
 	}
-	err := db.NewSelect().TableExpr("pot_members AS pm").
-		ColumnExpr("pm.pot_id, pm.id, pm.user_id, coalesce(u.name, pm.name) AS name, pm.weight").
-		Join("LEFT JOIN users AS u ON u.id = pm.user_id").
-		Where("pm.pot_id IN (?)", bun.List(ids)).Order("pm.pot_id", "pm.position", "pm.id").Scan(ctx, &rows)
+	err := db.NewSelect().TableExpr("space_members AS sm").
+		ColumnExpr("sm.space_id, sm.id, sm.user_id, coalesce(u.name, sm.name) AS name, sm.role, sm.weight").
+		Join("LEFT JOIN users AS u ON u.id = sm.user_id").
+		Where("sm.space_id IN (?)", bun.List(ids)).Order("sm.space_id", "sm.position", "sm.id").Scan(ctx, &rows)
 	out := map[string][]domain.Member{}
 	for _, r := range rows {
-		out[r.PotID] = append(out[r.PotID], domain.Member{ID: r.ID, UserID: r.UserID.String, Name: r.Name, Weight: r.Weight})
+		out[r.SpaceID] = append(out[r.SpaceID], domain.Member{ID: r.ID, UserID: r.UserID.String, Name: r.Name, Role: domain.Role(r.Role.String), Weight: r.Weight})
 	}
 	return out, err
 }
 
-func (s *Store) ListGroups(ctx context.Context, user string) ([]domain.Group, error) {
-	var rows []potRow
-	if err := mine(s.db.NewSelect().Model(&rows), user).Order("p.created_at", "p.id").Scan(ctx); err != nil {
-		return nil, mapErr(err)
-	}
-	if len(rows) == 0 {
-		return []domain.Group{}, nil
-	}
-	potIDs := make([]string, len(rows))
-	for i, r := range rows {
-		potIDs[i] = r.ID
-	}
-	ms, err := members(ctx, s.db, potIDs...)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.Group, len(rows))
-	for i, r := range rows {
-		out[i] = r.domain(ms[r.ID])
-	}
-	return out, nil
-}
-
 func (s *Store) GetGroup(ctx context.Context, user, id string) (domain.Group, error) {
-	var r potRow
+	var r spaceRow
 	if err := mine(s.db.NewSelect().Model(&r), user).Where("p.id = ?", id).Scan(ctx); err != nil {
 		return domain.Group{}, mapErr(err)
 	}
@@ -133,24 +102,28 @@ func (s *Store) GetGroup(ctx context.Context, user, id string) (domain.Group, er
 	return r.domain(ms[id]), err
 }
 
-func (s *Store) CreateGroup(ctx context.Context, user string, g domain.Group, cs []domain.GroupCategory) (domain.Group, error) {
+func (s *Store) CreateGroup(ctx context.Context, user string, g domain.Group, cs []domain.Category) (domain.Group, error) {
 	g.ID = ids.New()
 	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		p := newPotRow(g)
+		p := newSpaceRow(g)
 		if _, err := tx.NewInsert().Model(&p).Exec(ctx); err != nil {
 			return err
 		}
 		for i := range g.Members {
 			g.Members[i].ID = ids.New()
 			m := g.Members[i]
-			r := potMemberRow{ID: m.ID, PotID: g.ID, UserID: m.UserID, Name: m.Name, Weight: m.Weight, Position: i, CreatedAt: p.CreatedAt}
+			r := memberRow{ID: m.ID, SpaceID: g.ID, UserID: m.UserID, Name: m.Name, Role: m.Role, Weight: m.Weight, Position: i, CreatedAt: p.CreatedAt}
 			if _, err := tx.NewInsert().Model(&r).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		for _, c := range cs {
-			r := potCategoryRow{ID: ids.New(), PotID: g.ID, Name: c.Name, Icon: c.Icon, Colour: c.Colour, Position: c.Position}
-			if _, err := tx.NewInsert().Model(&r).Exec(ctx); err != nil {
+		if len(cs) > 0 {
+			rows := make([]categoryRow, len(cs))
+			for i, c := range cs {
+				c.ID = ids.New()
+				rows[i] = newCategoryRow(g.ID, c)
+			}
+			if _, err := tx.NewInsert().Model(&rows).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -166,7 +139,7 @@ func (s *Store) UpdateGroup(ctx context.Context, user string, g domain.Group) er
 	if err := isMember(ctx, s.db, user, g.ID); err != nil {
 		return err
 	}
-	r := newPotRow(g)
+	r := newSpaceRow(g)
 	return affected(s.db.NewUpdate().Model(&r).Column("name", "kind", "starts", "ends", "budget", "monthly", "closed_at").
 		Where("id = ?", g.ID).Exec(ctx))
 }
@@ -175,7 +148,7 @@ func (s *Store) DeleteGroup(ctx context.Context, user, id string) error {
 	if err := isMember(ctx, s.db, user, id); err != nil {
 		return err
 	}
-	return affected(s.db.NewDelete().Model((*potRow)(nil)).Where("id = ?", id).Exec(ctx))
+	return affected(s.db.NewDelete().Model((*spaceRow)(nil)).Where("id = ?", id).Exec(ctx))
 }
 
 func (s *Store) AddMember(ctx context.Context, user, group string, m domain.Member) (domain.Member, error) {
@@ -183,9 +156,9 @@ func (s *Store) AddMember(ctx context.Context, user, group string, m domain.Memb
 		return domain.Member{}, err
 	}
 	m.ID = ids.New()
-	r := potMemberRow{ID: m.ID, PotID: group, UserID: m.UserID, Name: m.Name, Weight: m.Weight, CreatedAt: now()}
+	r := memberRow{ID: m.ID, SpaceID: group, UserID: m.UserID, Name: m.Name, Role: m.Role, Weight: m.Weight, CreatedAt: now()}
 	_, err := s.db.NewInsert().Model(&r).
-		Value("position", "(SELECT coalesce(max(position) + 1, 0) FROM pot_members WHERE pot_id = ?)", group).Exec(ctx)
+		Value("position", "(SELECT coalesce(max(position) + 1, 0) FROM space_members WHERE space_id = ?)", group).Exec(ctx)
 	return m, mapErr(err)
 }
 
@@ -193,9 +166,9 @@ func (s *Store) UpdateMember(ctx context.Context, user, group string, m domain.M
 	if err := isMember(ctx, s.db, user, group); err != nil {
 		return err
 	}
-	r := potMemberRow{ID: m.ID, UserID: m.UserID, Name: m.Name, Weight: m.Weight}
-	return affected(s.db.NewUpdate().Model(&r).Column("user_id", "name", "weight").
-		Where("id = ? AND pot_id = ?", m.ID, group).Exec(ctx))
+	r := memberRow{ID: m.ID, UserID: m.UserID, Name: m.Name, Role: m.Role, Weight: m.Weight}
+	return affected(s.db.NewUpdate().Model(&r).Column("user_id", "name", "role", "weight").
+		Where("id = ? AND space_id = ?", m.ID, group).Exec(ctx))
 }
 
 func (s *Store) RemoveMember(ctx context.Context, user, group, member string) error {
@@ -203,7 +176,7 @@ func (s *Store) RemoveMember(ctx context.Context, user, group, member string) er
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
-		if err := affected(tx.NewDelete().Model((*potMemberRow)(nil)).Where("id = ? AND pot_id = ?", member, group).Exec(ctx)); err != nil {
+		if err := affected(tx.NewDelete().Model((*memberRow)(nil)).Where("id = ? AND space_id = ?", member, group).Exec(ctx)); err != nil {
 			return err
 		}
 		return dropIfNobody(ctx, tx, group)
@@ -212,17 +185,13 @@ func (s *Store) RemoveMember(ctx context.Context, user, group, member string) er
 
 func (s *Store) LeaveGroup(ctx context.Context, user, group string) error {
 	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		res, err := tx.NewUpdate().Table("pot_members").
-			Set("name = (SELECT name FROM users WHERE id = ?)", user).
-			Set("user_id = NULL, category_id = NULL, rate = NULL").
-			Where("pot_id = ? AND user_id = ?", group, user).Exec(ctx)
-		if err := affected(res, err); err != nil {
+		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
-		// What they put in stays theirs, an entry like any other now (in their personal space, whose id is theirs).
-		_, err = tx.NewUpdate().Table("entries").Set("pot_entry_id = NULL").Where("space_id = ?", user).
-			Where("pot_entry_id IN (SELECT id FROM pot_entries WHERE pot_id = ?)", group).Exec(ctx)
-		if err != nil {
+		res, err := tx.NewUpdate().Table("space_members").
+			Set("name = (SELECT name FROM users WHERE id = ?)", user).Set("user_id = NULL, role = NULL").
+			Where("space_id = ? AND user_id = ?", group, user).Exec(ctx)
+		if err := affected(res, err); err != nil {
 			return err
 		}
 		return dropIfNobody(ctx, tx, group)
@@ -231,36 +200,23 @@ func (s *Store) LeaveGroup(ctx context.Context, user, group string) error {
 
 // dropIfNobody deletes group once no person of this instance is a member: nobody could see it anymore.
 func dropIfNobody(ctx context.Context, tx bun.Tx, group string) error {
-	_, err := tx.NewDelete().Model((*potRow)(nil)).Where("id = ?", group).
-		Where("NOT EXISTS (SELECT 1 FROM pot_members WHERE pot_id = ? AND user_id IS NOT NULL)", group).Exec(ctx)
+	_, err := tx.NewDelete().Model((*spaceRow)(nil)).Where("id = ? AND kind != 'personal'", group).
+		Where("NOT EXISTS (SELECT 1 FROM space_members WHERE space_id = ? AND user_id IS NOT NULL)", group).Exec(ctx)
 	return err
 }
 
-func (s *Store) Mine(ctx context.Context, user, group string) (domain.Mine, error) {
-	var r potMemberRow
-	err := s.db.NewSelect().Model(&r).Column("category_id", "rate").Where("pot_id = ? AND user_id = ?", group, user).Scan(ctx)
-	return domain.Mine{CategoryID: r.CategoryID, Rate: r.Rate}, mapErr(err)
-}
-
-func (s *Store) SetMine(ctx context.Context, user, group string, m domain.Mine) error {
-	r := potMemberRow{CategoryID: m.CategoryID, Rate: m.Rate}
-	return affected(s.db.NewUpdate().Model(&r).Column("category_id", "rate").
-		Where("pot_id = ? AND user_id = ?", group, user).Exec(ctx))
-}
-
-func (s *Store) GroupCategories(ctx context.Context, user, group string) ([]domain.GroupCategory, error) {
+func (s *Store) GroupCategories(ctx context.Context, user, group string) ([]domain.Category, error) {
 	if err := isMember(ctx, s.db, user, group); err != nil {
 		return nil, err
 	}
-	var rows []potCategoryRow
-	if err := s.db.NewSelect().Model(&rows).Where("pot_id = ?", group).Order("position", "id").Scan(ctx); err != nil {
-		return nil, mapErr(err)
+	cs, err := s.ListCategories(ctx, group)
+	out := []domain.Category{}
+	for _, c := range cs {
+		if c.Kind == domain.Expense {
+			out = append(out, c)
+		}
 	}
-	out := make([]domain.GroupCategory, len(rows))
-	for i, r := range rows {
-		out[i] = domain.GroupCategory{ID: r.ID, Name: r.Name, Icon: r.Icon, Colour: r.Colour, Position: r.Position}
-	}
-	return out, nil
+	return out, err
 }
 
 func (s *Store) ListPeople(ctx context.Context) ([]domain.Person, error) {

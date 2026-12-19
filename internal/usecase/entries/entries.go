@@ -26,8 +26,8 @@ var (
 	ErrRate             = domain.Coded(domain.ErrInvalid, "invalid_rate", "another currency needs a rate above 0, 6 decimals at most")
 	ErrKindMismatch     = domain.Coded(domain.ErrInvalid, "category_kind_mismatch", "the category is of the other kind")
 	ErrCategoryArchived = domain.Coded(domain.ErrInvalid, "category_archived", "the category is archived")
-	// ErrFromGroup is an entry a group wrote: it changes in the group.
-	ErrFromGroup = domain.Coded(domain.ErrForbidden, "from_group", "a group wrote this entry: change it in the group")
+	// ErrShared is an entry without who paid in a shared space: its entries are added in its activity, for now.
+	ErrShared = domain.Coded(domain.ErrConflict, "shared_space_entry", "a shared space's entries say who paid: add them in its activity")
 )
 
 type Service struct {
@@ -66,22 +66,15 @@ func (s *Service) Put(ctx context.Context, ac domain.Access, id string, in Input
 	if !ids.Valid(id) {
 		return domain.Entry{}, domain.ErrNotFound
 	}
-	if err := s.notFromGroup(ctx, ac.Space.ID, id); err != nil {
-		return domain.Entry{}, err
-	}
 	return s.put(ctx, ac, id, in, true)
 }
 
-// notFromGroup is ErrFromGroup for an entry of space's a group wrote.
-func (s *Service) notFromGroup(ctx context.Context, space, id string) error {
-	old, err := s.entries.GetEntry(ctx, space, id)
-	if err == nil && old.GroupEntryID != "" {
-		return ErrFromGroup
+// Writable is ac's role allowing to change the space's entries, in a personal space: ErrShared in a shared one.
+func Writable(ac domain.Access) error {
+	if ac.Space.Kind != domain.Personal {
+		return ErrShared
 	}
-	if domain.IsKind(err, domain.ErrNotFound) {
-		return nil
-	}
-	return err
+	return ac.Can(domain.Editor)
 }
 
 func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input, mayExist bool) (domain.Entry, error) {
@@ -111,6 +104,9 @@ func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input
 // home amount worked out. An archived category passes only when kept, asked then, is the category of what is edited:
 // it keeps it.
 func (s *Service) Check(ctx context.Context, ac domain.Access, in Input, kept func() string) (domain.Entry, error) {
+	if err := Writable(ac); err != nil {
+		return domain.Entry{}, err
+	}
 	e, err := Make(ac.Space.Currency, in)
 	if err != nil {
 		return domain.Entry{}, err
@@ -175,7 +171,7 @@ func Make(currency string, in Input) (domain.Entry, error) {
 }
 
 func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
-	if err := s.notFromGroup(ctx, ac.Space.ID, id); err != nil {
+	if err := Writable(ac); err != nil {
 		return err
 	}
 	return s.entries.DeleteEntry(ctx, ac.Space.ID, id)
@@ -225,9 +221,7 @@ func (s *Service) LastRate(ctx context.Context, owner, from, to string) (string,
 }
 
 // NoteKey is a note as compared: lowercased, its spaces collapsed.
-func NoteKey(note string) string {
-	return strings.Join(strings.Fields(strings.ToLower(note)), " ")
-}
+func NoteKey(note string) string { return domain.NoteKey(note) }
 
 func invalid(field string) error {
 	err := *ErrInvalid

@@ -1,4 +1,5 @@
-// Package groups holds the groups: common pots for a couple, a flat or friends on a trip, their members and parts.
+// Package groups holds the shared spaces (a group is one): a couple's, a flat's or friends' on a trip, their members,
+// roles and parts, the entries' shares, rules, months and share links.
 package groups
 
 import (
@@ -11,7 +12,6 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/money"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
-	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 )
 
 const (
@@ -31,6 +31,10 @@ var (
 	ErrMember      = domain.Coded(domain.ErrInvalid, "invalid_member", "a member is a person of this instance or a guest's name, with a part from 1 to 100")
 	ErrMemberTaken = domain.Coded(domain.ErrConflict, "member_taken", "this person is already a member")
 	ErrMemberUsed  = domain.Coded(domain.ErrConflict, "member_used", "the group's entries name this member")
+	// ErrPersonal is a shared space's part asked of a personal space: it has its person alone.
+	ErrPersonal = domain.Coded(domain.ErrInvalid, "personal_space", "a personal space has no members, rules or links")
+	// ErrLastOwner is the last owner leaving, going, or made something else: a space always keeps one.
+	ErrLastOwner = domain.Coded(domain.ErrConflict, "last_owner", "a space keeps an owner: make someone else one first")
 )
 
 var kinds = []domain.GroupKind{domain.Couple, domain.Flat, domain.Trip, domain.OtherGroup}
@@ -38,28 +42,27 @@ var kinds = []domain.GroupKind{domain.Couple, domain.Flat, domain.Trip, domain.O
 type Service struct {
 	repo    domain.GroupRepository
 	entries domain.GroupEntryRepository
-	users   domain.UserRepository
-	// categories checks a person's own category; cats lists theirs (seeded the first time) and adds the Shared one.
-	categories domain.CategoryRepository
-	cats       *categories.Service
-	// ledger is the people's own entries: the rate they last used.
-	ledger domain.EntryRepository
-	links  domain.LinkRepository
-	clock  domain.Clock
+	links   domain.LinkRepository
+	clock   domain.Clock
 }
 
 // Repos are the repositories the groups use.
 type Repos struct {
-	Groups     domain.GroupRepository
-	Entries    domain.GroupEntryRepository
-	Users      domain.UserRepository
-	Categories domain.CategoryRepository
-	Ledger     domain.EntryRepository
-	Links      domain.LinkRepository
+	Groups  domain.GroupRepository
+	Entries domain.GroupEntryRepository
+	Links   domain.LinkRepository
 }
 
-func NewService(r Repos, cats *categories.Service, clock domain.Clock) *Service {
-	return &Service{repo: r.Groups, entries: r.Entries, users: r.Users, categories: r.Categories, cats: cats, ledger: r.Ledger, links: r.Links, clock: clock}
+func NewService(r Repos, clock domain.Clock) *Service {
+	return &Service{repo: r.Groups, entries: r.Entries, links: r.Links, clock: clock}
+}
+
+// in is ac's person and space, once the space is a shared one and their role is role or more.
+func in(ac domain.Access, role domain.Role) (user, group string, err error) {
+	if ac.Space.Kind == domain.Personal {
+		return "", "", ErrPersonal
+	}
+	return ac.User.ID, ac.Space.ID, ac.Can(role)
 }
 
 // Input is a group as typed. Members are the others besides the person creating it, who joins with Weight. Monthly
@@ -76,56 +79,26 @@ type Input struct {
 	Monthly  *bool            `json:"monthly"`
 }
 
-// MemberInput is a person of this instance (UserID) or a guest (Name), and their part; a zero Weight is 1.
+// MemberInput is a person of this instance (UserID) with a Role (an editor for ""), or a guest (Name), and their part;
+// a zero Weight is 1.
 type MemberInput struct {
-	UserID string `json:"userId"`
-	Name   string `json:"name"`
-	Weight int64  `json:"weight"`
+	UserID string      `json:"userId"`
+	Name   string      `json:"name"`
+	Role   domain.Role `json:"role"`
+	Weight int64       `json:"weight"`
 }
 
-// Card is a group in the list: its summary's totals and where user stands.
-type Card struct {
-	domain.Group
-	In      int64 `json:"in"`
-	Spent   int64 `json:"spent"`
-	Left    int64 `json:"left"`
-	Balance int64 `json:"balance"`
-}
-
-// List is user's groups, each with its totals.
-func (s *Service) List(ctx context.Context, user string) ([]Card, error) {
-	gs, err := s.repo.ListGroups(ctx, user)
+func (s *Service) Get(ctx context.Context, ac domain.Access) (domain.Group, error) {
+	user, group, err := in(ac, domain.Viewer)
 	if err != nil {
-		return nil, err
+		return domain.Group{}, err
 	}
-	out := make([]Card, len(gs))
-	for i, g := range gs {
-		es, err := s.entries.ListGroupEntries(ctx, user, g.ID)
-		if err != nil {
-			return nil, err
-		}
-		sum := Summarize(g.Members, es)
-		out[i] = Card{Group: g, In: sum.In, Spent: sum.Spent, Left: sum.Left}
-		for j, m := range g.Members {
-			if m.UserID == user {
-				out[i].Balance = sum.Balances[j].Balance
-			}
-		}
-	}
-	return out, nil
-}
-
-func (s *Service) Get(ctx context.Context, user, id string) (domain.Group, error) {
-	return s.repo.GetGroup(ctx, user, id)
+	return s.repo.GetGroup(ctx, user, group)
 }
 
 func (s *Service) People(ctx context.Context) ([]domain.Person, error) { return s.repo.ListPeople(ctx) }
 
-func (s *Service) Categories(ctx context.Context, user, id string) ([]domain.GroupCategory, error) {
-	return s.repo.GroupCategories(ctx, user, id)
-}
-
-// Create makes a group of me's with the members of in, me first, and the group's categories in me's language.
+// Create makes a shared space with the members of in, me first as its owner, and its categories in me's language.
 func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.Group, error) {
 	g := domain.Group{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Currency: in.Currency, Starts: in.Starts, Ends: in.Ends,
 		Budget: in.Budget, Monthly: in.Kind != domain.Trip, CreatedAt: s.clock.Now()}
@@ -140,7 +113,7 @@ func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.
 	if err != nil {
 		return domain.Group{}, err
 	}
-	g.Members = []domain.Member{{UserID: me.ID, Name: me.Name, Weight: or1(in.Weight)}}
+	g.Members = []domain.Member{{UserID: me.ID, Name: me.Name, Role: domain.Owner, Weight: or1(in.Weight)}}
 	for _, mi := range in.Members {
 		m, err := member(mi, people)
 		if err != nil {
@@ -154,7 +127,7 @@ func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.
 	if !validWeight(g.Members[0].Weight) {
 		return domain.Group{}, memberErr("weight")
 	}
-	return s.repo.CreateGroup(ctx, me.ID, g, categories.GroupSeed(me.Language))
+	return s.repo.CreateGroup(ctx, me.ID, g, categories.Seed(me.Language))
 }
 
 // Change is what Update changes; nil fields stay. The currency stays what it was made with.
@@ -168,7 +141,11 @@ type Change struct {
 	Monthly *bool             `json:"monthly"`
 }
 
-func (s *Service) Update(ctx context.Context, user, id string, c Change) (domain.Group, error) {
+func (s *Service) Update(ctx context.Context, ac domain.Access, c Change) (domain.Group, error) {
+	user, id, err := in(ac, domain.Owner)
+	if err != nil {
+		return domain.Group{}, err
+	}
 	g, err := s.repo.GetGroup(ctx, user, id)
 	if err != nil {
 		return domain.Group{}, err
@@ -192,30 +169,47 @@ func (s *Service) Update(ctx context.Context, user, id string, c Change) (domain
 	if err := valid(g); err != nil {
 		return domain.Group{}, err
 	}
-	renamed := c.Name != nil
-	if err := s.repo.UpdateGroup(ctx, user, g); err != nil || !renamed {
-		return g, err
-	}
-	// The name is in the notes of the people's own entries.
-	for _, m := range g.Members {
-		if m.UserID != "" {
-			if err := s.resync(ctx, m.UserID, g); err != nil {
-				return domain.Group{}, err
-			}
-		}
-	}
-	return g, nil
+	return g, s.repo.UpdateGroup(ctx, user, g)
 }
 
-func (s *Service) Delete(ctx context.Context, user, id string) error {
+func (s *Service) Delete(ctx context.Context, ac domain.Access) error {
+	user, id, err := in(ac, domain.Owner)
+	if err != nil {
+		return err
+	}
 	return s.repo.DeleteGroup(ctx, user, id)
 }
 
-func (s *Service) Leave(ctx context.Context, user, id string) error {
+// Leave makes the person a guest of the space by their name; its last owner stays while other people are members.
+func (s *Service) Leave(ctx context.Context, ac domain.Access) error {
+	user, id, err := in(ac, domain.Viewer)
+	if err != nil {
+		return err
+	}
+	g, err := s.repo.GetGroup(ctx, user, id)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(g.Members, func(m domain.Member) bool { return m.UserID == user })
+	if lastOwner(g.Members, i) && slices.ContainsFunc(g.Members, func(m domain.Member) bool { return m.UserID != "" && m.UserID != user }) {
+		return ErrLastOwner
+	}
 	return s.repo.LeaveGroup(ctx, user, id)
 }
 
-func (s *Service) AddMember(ctx context.Context, user, group string, in MemberInput) (domain.Member, error) {
+// lastOwner is whether members[i] is the only owner.
+func lastOwner(members []domain.Member, i int) bool {
+	if i < 0 || members[i].Role != domain.Owner {
+		return false
+	}
+	return !slices.ContainsFunc(members, func(m domain.Member) bool { return m.ID != members[i].ID && m.Role == domain.Owner })
+}
+
+func (s *Service) AddMember(ctx context.Context, ac domain.Access, in MemberInput) (domain.Member, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return domain.Member{}, err
+	}
 	g, err := s.repo.GetGroup(ctx, user, group)
 	if err != nil {
 		return domain.Member{}, err
@@ -235,14 +229,20 @@ func (s *Service) AddMember(ctx context.Context, user, group string, in MemberIn
 	return m, taken(err)
 }
 
-// MemberChange changes a member's part, a guest's name, or makes a guest the person of UserID; nil fields stay.
+// MemberChange changes a member's part, a person's role, a guest's name, or makes a guest the person of UserID (an
+// editor unless Role says); nil fields stay.
 type MemberChange struct {
-	Weight *int64  `json:"weight"`
-	Name   *string `json:"name"`
-	UserID *string `json:"userId"`
+	Weight *int64       `json:"weight"`
+	Role   *domain.Role `json:"role"`
+	Name   *string      `json:"name"`
+	UserID *string      `json:"userId"`
 }
 
-func (s *Service) UpdateMember(ctx context.Context, user, group, id string, c MemberChange) (domain.Member, error) {
+func (s *Service) UpdateMember(ctx context.Context, ac domain.Access, id string, c MemberChange) (domain.Member, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return domain.Member{}, err
+	}
 	g, err := s.repo.GetGroup(ctx, user, group)
 	if err != nil {
 		return domain.Member{}, err
@@ -274,58 +274,42 @@ func (s *Service) UpdateMember(ctx context.Context, user, group, id string, c Me
 		if !ok {
 			return domain.Member{}, memberErr("userId")
 		}
-		m.UserID, m.Name = *c.UserID, name
+		m.UserID, m.Name, m.Role = *c.UserID, name, domain.Editor
 	}
-	if err := taken(s.repo.UpdateMember(ctx, user, group, m)); err != nil || c.UserID == nil {
-		return m, err
+	if c.Role != nil {
+		if m.UserID == "" || !slices.Contains(domain.Roles, *c.Role) {
+			return domain.Member{}, memberErr("role")
+		}
+		if *c.Role != domain.Owner && lastOwner(g.Members, i) {
+			return domain.Member{}, ErrLastOwner
+		}
+		m.Role = *c.Role
 	}
-	// What the guest put in becomes the person's own.
-	g.Members = slices.Clone(g.Members)
-	g.Members[i] = m
-	return m, s.resync(ctx, m.UserID, g)
+	return m, taken(s.repo.UpdateMember(ctx, user, group, m))
 }
 
-func (s *Service) RemoveMember(ctx context.Context, user, group, id string) error {
-	err := s.repo.RemoveMember(ctx, user, group, id)
+func (s *Service) RemoveMember(ctx context.Context, ac domain.Access, id string) error {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return err
+	}
+	g, err := s.repo.GetGroup(ctx, user, group)
+	if err != nil {
+		return err
+	}
+	if lastOwner(g.Members, slices.IndexFunc(g.Members, func(m domain.Member) bool { return m.ID == id })) {
+		return ErrLastOwner
+	}
+	err = s.repo.RemoveMember(ctx, user, group, id)
 	if domain.IsKind(err, domain.ErrConflict) {
 		return ErrMemberUsed
 	}
 	return err
 }
 
-func (s *Service) Mine(ctx context.Context, user, group string) (domain.Mine, error) {
-	return s.repo.Mine(ctx, user, group)
-}
-
-// SetMine sets me's category and rate for the group: an expense category of theirs, not archived, and a rate when
-// the group's currency isn't their home one (none otherwise).
-func (s *Service) SetMine(ctx context.Context, me domain.User, group string, m domain.Mine) (domain.Mine, error) {
-	g, err := s.repo.GetGroup(ctx, me.ID, group)
-	if err != nil {
-		return domain.Mine{}, err
-	}
-	if m.CategoryID != "" {
-		c, err := s.categories.GetCategory(ctx, me.ID, m.CategoryID)
-		if domain.IsKind(err, domain.ErrNotFound) || err == nil && (c.Kind != domain.Expense || c.Archived) {
-			return domain.Mine{}, memberErr("categoryId")
-		}
-		if err != nil {
-			return domain.Mine{}, err
-		}
-	}
-	m.Rate = strings.TrimSpace(m.Rate)
-	switch {
-	case g.Currency == me.HomeCurrency:
-		m.Rate = ""
-	case m.Rate != "":
-		if _, err := money.ParseRate(m.Rate); err != nil {
-			return domain.Mine{}, entries.ErrRate
-		}
-	}
-	if err := s.repo.SetMine(ctx, me.ID, group, m); err != nil {
-		return domain.Mine{}, err
-	}
-	return m, s.resync(ctx, me.ID, g)
+// owner is in(ac, domain.Owner).
+func (s *Service) owner(ac domain.Access) (user, group string, err error) {
+	return in(ac, domain.Owner)
 }
 
 // people are the names of everyone who can be made a member, by id.
@@ -342,7 +326,7 @@ func (s *Service) people(ctx context.Context) (map[string]string, error) {
 }
 
 func member(in MemberInput, people map[string]string) (domain.Member, error) {
-	m := domain.Member{UserID: in.UserID, Weight: or1(in.Weight)}
+	m := domain.Member{UserID: in.UserID, Role: in.Role, Weight: or1(in.Weight)}
 	if !validWeight(m.Weight) {
 		return domain.Member{}, memberErr("weight")
 	}
@@ -352,9 +336,15 @@ func member(in MemberInput, people map[string]string) (domain.Member, error) {
 			return domain.Member{}, memberErr("userId")
 		}
 		m.Name = name
+		if m.Role == "" {
+			m.Role = domain.Editor
+		}
+		if !slices.Contains(domain.Roles, m.Role) {
+			return domain.Member{}, memberErr("role")
+		}
 		return m, nil
 	}
-	m.Name = strings.TrimSpace(in.Name)
+	m.Name, m.Role = strings.TrimSpace(in.Name), ""
 	if !validName(m.Name) {
 		return domain.Member{}, memberErr("name")
 	}

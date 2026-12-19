@@ -19,10 +19,11 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 
 import { isLanguage, setLanguage } from "@/i18n";
-import { api, fetcher, setSpace } from "@/lib/api";
+import { fetcher, setSpace } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 import { useOnline } from "@/lib/online";
 
+import { useSpaces } from "./features/groups/queries";
 import { Layout } from "./features/layout/Layout";
 
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
@@ -94,7 +95,7 @@ function Screen() {
 
 /** The app in the person's personal space: the money requests go to it. */
 function InSpace() {
-  const spaces = useQuery({ queryKey: ["spaces"], queryFn: api.spaces, staleTime: Infinity });
+  const spaces = useSpaces();
   if (spaces.isPending) return <Loading className="min-h-svh items-center" />;
   if (spaces.isError) return <Failed offline={false} retry={() => spaces.refetch()} />;
   // The first is the personal one; set before any page asks for money.

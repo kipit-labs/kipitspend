@@ -271,3 +271,15 @@ func TestOverview(t *testing.T) {
 		t.Fatalf("bad month: %v", err)
 	}
 }
+
+// A shared space's money goes through its own page until every page works in any space: the entries here refuse it.
+func TestSharedSpaceRefused(t *testing.T) {
+	s, _ := newService()
+	flat := domain.Access{Space: domain.Space{ID: "flat", Kind: "flat", Currency: "EUR", Role: domain.Owner}, User: me.User}
+	if _, err := s.Add(ctx, flat, lunchIn); !errors.Is(err, ErrShared) {
+		t.Fatalf("add: %v", err)
+	}
+	if err := s.Delete(ctx, flat, "e"); !errors.Is(err, ErrShared) {
+		t.Fatalf("delete: %v", err)
+	}
+}

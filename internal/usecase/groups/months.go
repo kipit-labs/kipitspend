@@ -33,19 +33,23 @@ func MonthOf(members []domain.Member, es []domain.GroupEntry, month string) ([]d
 	return in, s
 }
 
-// Settle records the closing payments of month as it ends, on its last day, or today in me's time zone for the current
-// month: everyone is then at zero up to it. A month already settled records nothing. Its entries and summary after.
-func (s *Service) Settle(ctx context.Context, me domain.User, group, month string) (Entries, error) {
+// Settle records the closing payments of month as it ends, on its last day, or today in the person's time zone for
+// the current month: everyone is then at zero up to it. A month already settled records nothing. Its entries and
+// summary after.
+func (s *Service) Settle(ctx context.Context, ac domain.Access, month string) (Entries, error) {
+	if _, _, err := in(ac, domain.Editor); err != nil {
+		return Entries{}, err
+	}
 	if !isMonth(month) {
 		return Entries{}, invalid("month")
 	}
-	m, err := s.Entries(ctx, me.ID, group, month)
+	m, err := s.Entries(ctx, ac, month)
 	if err != nil {
 		return Entries{}, err
 	}
 	last, _ := time.Parse("2006-01", month)
 	date := last.AddDate(0, 1, -1).Format(time.DateOnly)
-	if today := s.today(me.TimeZone); today < date {
+	if today := s.today(ac.User.TimeZone); today < date {
 		date = today
 	}
 	for _, p := range m.Summary.Close {
@@ -53,11 +57,11 @@ func (s *Service) Settle(ctx context.Context, me domain.User, group, month strin
 		if p.To == "" { // owed to the pot: put back in
 			in.Kind, in.ToMemberID = domain.PutIn, ""
 		}
-		if _, err := s.AddEntry(ctx, me.ID, group, in); err != nil {
+		if _, err := s.AddEntry(ctx, ac, in); err != nil {
 			return Entries{}, err
 		}
 	}
-	return s.Entries(ctx, me.ID, group, month)
+	return s.Entries(ctx, ac, month)
 }
 
 // today is the date now in zone, UTC for "" or a zone the system doesn't know.

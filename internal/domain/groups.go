@@ -32,29 +32,14 @@ type Group struct {
 	Members   []Member   `json:"members"`
 }
 
-// Member is a person of this instance (UserID) or a guest (UserID ""), with their part: a Weight among the members'.
-// Name is the person's current name, or the guest's.
+// Member is a person of this instance (UserID) with a Role, or a guest (UserID "", no role), with their part: a
+// Weight among the members'. Name is the person's current name, or the guest's.
 type Member struct {
 	ID     string `json:"id"`
 	UserID string `json:"userId,omitempty"`
 	Name   string `json:"name"`
+	Role   Role   `json:"role,omitempty"`
 	Weight int64  `json:"weight"`
-}
-
-// Mine is a member's own settings for a group: the category of theirs ("" for their Shared one) and the rate to their
-// home currency ("" for none) of the entries the group writes for them.
-type Mine struct {
-	CategoryID string `json:"categoryId"`
-	Rate       string `json:"rate"`
-}
-
-// GroupCategory is one of a group's own expense categories.
-type GroupCategory struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Icon     string `json:"icon"`
-	Colour   string `json:"colour"`
-	Position int    `json:"position"`
 }
 
 // Person is someone of this instance who can be made a member.
@@ -63,28 +48,26 @@ type Person struct {
 	Name string `json:"name"`
 }
 
-// GroupRepository keeps the groups. Every method takes the person asking, user: a group they aren't a member of is
-// ErrNotFound, admins included.
+// GroupRepository keeps the shared spaces (a group is one). Every method takes the person asking, user: a space they
+// aren't a member of, or a personal one, is ErrNotFound, admins included.
 type GroupRepository interface {
-	ListGroups(ctx context.Context, user string) ([]Group, error)
 	GetGroup(ctx context.Context, user, id string) (Group, error)
 	// CreateGroup adds g, its members (user among them) and its categories, and returns it as stored.
-	CreateGroup(ctx context.Context, user string, g Group, cs []GroupCategory) (Group, error)
+	CreateGroup(ctx context.Context, user string, g Group, cs []Category) (Group, error)
 	// UpdateGroup saves g's name, kind, dates, budget, whether it is monthly and its closed time.
 	UpdateGroup(ctx context.Context, user string, g Group) error
 	DeleteGroup(ctx context.Context, user, id string) error
 	// AddMember adds m last and returns it; ErrConflict for a person already a member.
 	AddMember(ctx context.Context, user, group string, m Member) (Member, error)
-	// UpdateMember saves m's weight, and a guest's name or the person it becomes; ErrConflict for a person already a
-	// member.
+	// UpdateMember saves m's weight and role, and a guest's name or the person it becomes; ErrConflict for a person
+	// already a member.
 	UpdateMember(ctx context.Context, user, group string, m Member) error
 	// RemoveMember removes a member; ErrConflict while the group's entries name them.
 	RemoveMember(ctx context.Context, user, group, member string) error
 	// LeaveGroup makes user a guest of the group by their name; a group nobody of this instance is left in goes.
 	LeaveGroup(ctx context.Context, user, group string) error
-	Mine(ctx context.Context, user, group string) (Mine, error)
-	SetMine(ctx context.Context, user, group string, m Mine) error
-	GroupCategories(ctx context.Context, user, group string) ([]GroupCategory, error)
+	// GroupCategories are the group's expense categories.
+	GroupCategories(ctx context.Context, user, group string) ([]Category, error)
 	// Rules are the group's rules, in order.
 	Rules(ctx context.Context, user, group string) ([]Rule, error)
 	// PutRule adds r last or replaces the group's rule of its id (ErrNotFound when the id is another group's); a
@@ -149,23 +132,15 @@ type Share struct {
 	Amount   int64  `json:"amount"`
 }
 
-// Mirror is an entry of a member's own that a group's entry writes: what they put in, or got back.
-type Mirror struct {
-	Owner string
-	Entry Entry
-}
-
-// GroupEntryRepository keeps the groups' entries and the entries of their members' own they write. Every method takes
-// the person asking: a group they aren't a member of is ErrNotFound.
+// GroupEntryRepository keeps the shared spaces' entries with who paid and their shares. Every method takes the person
+// asking: a space they aren't a member of is ErrNotFound.
 type GroupEntryRepository interface {
 	// ListGroupEntries are all the group's entries, newest first.
 	ListGroupEntries(ctx context.Context, user, group string) ([]GroupEntry, error)
 	GetGroupEntry(ctx context.Context, user, group, id string) (GroupEntry, error)
-	// PutGroupEntry adds e or replaces the group's entry of its id, its shares, and the members' own entries it writes
-	// with mirrors, at once; ErrNotFound when the id is another group's.
-	PutGroupEntry(ctx context.Context, user, group string, e GroupEntry, mirrors []Mirror) (GroupEntry, error)
-	// DeleteGroupEntry deletes it with its shares and the members' own entries it wrote.
+	// PutGroupEntry adds e or replaces the group's entry of its id, with its shares, at once; ErrNotFound when the id
+	// is another space's.
+	PutGroupEntry(ctx context.Context, user, group string, e GroupEntry) (GroupEntry, error)
+	// DeleteGroupEntry deletes it with its shares.
 	DeleteGroupEntry(ctx context.Context, user, group, id string) error
-	// SetMirrors replaces the entries of user's own the group's entries wrote with es.
-	SetMirrors(ctx context.Context, user, group string, es []Entry) error
 }
