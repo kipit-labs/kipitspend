@@ -17,7 +17,7 @@ type ShareLink struct {
 // entries (without who wrote them).
 type Shared struct {
 	Group      Group
-	Categories []GroupCategory
+	Categories []Category
 	Rules      []Rule
 	Entries    []GroupEntry
 	ExpiresAt  time.Time

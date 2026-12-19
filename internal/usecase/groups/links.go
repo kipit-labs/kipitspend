@@ -34,20 +34,24 @@ type NewLink struct {
 
 // View is what a share link shows.
 type View struct {
-	Group      domain.Group           `json:"group"`
-	Categories []domain.GroupCategory `json:"categories"`
-	Rules      []domain.Rule          `json:"rules"`
-	Entries    []domain.GroupEntry    `json:"entries"`
-	Summary    Summary                `json:"summary"`
-	ExpiresAt  time.Time              `json:"expiresAt"`
+	Group      domain.Group        `json:"group"`
+	Categories []domain.Category   `json:"categories"`
+	Rules      []domain.Rule       `json:"rules"`
+	Entries    []domain.GroupEntry `json:"entries"`
+	Summary    Summary             `json:"summary"`
+	ExpiresAt  time.Time           `json:"expiresAt"`
 }
 
-// CreateLink makes a link to the group for in.Days, with a token of 32 random bytes kept only as its SHA-256.
-func (s *Service) CreateLink(ctx context.Context, user, group string, in LinkInput) (NewLink, error) {
-	if in.Days < 1 || in.Days > MaxLinkDays {
+// CreateLink makes a link to the group for li.Days, with a token of 32 random bytes kept only as its SHA-256.
+func (s *Service) CreateLink(ctx context.Context, ac domain.Access, li LinkInput) (NewLink, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return NewLink{}, err
+	}
+	if li.Days < 1 || li.Days > MaxLinkDays {
 		return NewLink{}, linkErr("days")
 	}
-	live, err := s.Links(ctx, user, group)
+	live, err := s.Links(ctx, ac)
 	if err != nil {
 		return NewLink{}, err
 	}
@@ -55,17 +59,25 @@ func (s *Service) CreateLink(ctx context.Context, user, group string, in LinkInp
 		return NewLink{}, linkErr("links")
 	}
 	now := s.clock.Now()
-	l := NewLink{ShareLink: domain.ShareLink{ID: ids.New(), CreatedBy: user, CreatedAt: now, ExpiresAt: now.AddDate(0, 0, in.Days)},
+	l := NewLink{ShareLink: domain.ShareLink{ID: ids.New(), CreatedBy: user, CreatedAt: now, ExpiresAt: now.AddDate(0, 0, li.Days)},
 		Token: rand.Text() + rand.Text()} // at least 2 × 128 random bits
 	return l, s.links.CreateLink(ctx, user, group, l.ShareLink, hash(l.Token))
 }
 
-// Links are the group's live links.
-func (s *Service) Links(ctx context.Context, user, group string) ([]domain.ShareLink, error) {
+// Links are the group's live links: its owners'.
+func (s *Service) Links(ctx context.Context, ac domain.Access) ([]domain.ShareLink, error) {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return nil, err
+	}
 	return s.links.Links(ctx, user, group, s.clock.Now())
 }
 
-func (s *Service) DeleteLink(ctx context.Context, user, group, id string) error {
+func (s *Service) DeleteLink(ctx context.Context, ac domain.Access, id string) error {
+	user, group, err := s.owner(ac)
+	if err != nil {
+		return err
+	}
 	return s.links.DeleteLink(ctx, user, group, id)
 }
 
@@ -82,7 +94,7 @@ func (s *Service) Shared(ctx context.Context, token, month string) (View, error)
 	g := sh.Group
 	g.Members = slices.Clone(g.Members)
 	for i := range g.Members {
-		g.Members[i].UserID = ""
+		g.Members[i].UserID, g.Members[i].Role = "", ""
 	}
 	es := slices.Clone(sh.Entries)
 	for i := range es {

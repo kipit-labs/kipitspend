@@ -78,6 +78,9 @@ func (s *Service) put(ctx context.Context, ac domain.Access, r domain.Recurring,
 
 // Pause stops the template of id, or starts it again: from its next date after today, without the ones missed.
 func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused bool) (domain.Recurring, error) {
+	if err := entries.Writable(ac); err != nil {
+		return domain.Recurring{}, err
+	}
 	r, err := s.repo.GetRecurring(ctx, ac.Space.ID, id)
 	if err != nil || r.Paused == paused {
 		return r, err
@@ -93,6 +96,9 @@ func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused
 }
 
 func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
+	if err := entries.Writable(ac); err != nil {
+		return err
+	}
 	return s.repo.DeleteRecurring(ctx, ac.Space.ID, id)
 }
 

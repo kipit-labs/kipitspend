@@ -18,7 +18,6 @@ import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
 import { Group } from "./features/groups/Group";
-import { Groups } from "./features/groups/Groups";
 import { SharedGroup } from "./features/groups/SharedGroup";
 import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
@@ -62,8 +61,7 @@ const router = createBrowserRouter([
       { index: true, element: <Overview /> },
       { path: "activity", element: <Activity /> },
       { path: "budgets", element: <Budgets /> },
-      { path: "groups", element: <Groups /> },
-      { path: "groups/:id", element: <Group /> },
+      { path: "spaces/:id", element: <Group /> },
       { path: "recurring", element: <Recurring /> },
       { path: "categories", element: <Categories /> },
       { path: "import", element: <Import /> },

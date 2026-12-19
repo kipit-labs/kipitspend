@@ -16,10 +16,10 @@ func TestJourneyShareLinks(t *testing.T) {
 	family := app.client(t)
 
 	var g groupJSON
-	want(t, "create", ana.do("POST", "/api/groups", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
+	want(t, "create", ana.do("POST", "/api/spaces", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
 		"members": []map[string]any{{"name": "Mum"}}}, &g), http.StatusCreated)
-	base := "/api/groups/" + g.ID
-	ana.do("POST", base+"/entries", map[string]any{"kind": "put_in", "date": "2027-01-15", "amount": 4000, "memberId": g.Members[0].ID}, nil)
+	base := "/api/spaces/" + g.ID
+	ana.do("POST", base+"/ledger", map[string]any{"kind": "put_in", "date": "2027-01-15", "amount": 4000, "memberId": g.Members[0].ID}, nil)
 
 	want(t, "too long", ana.do("POST", base+"/links", map[string]int{"days": 366}, nil), http.StatusBadRequest, "invalid_link")
 	var l struct{ ID, Token, ExpiresAt, CreatedBy string }

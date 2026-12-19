@@ -22,39 +22,36 @@ type entryRow struct {
 	Currency    string
 	Rate        string `bun:",nullzero"`
 	HomeAmount  int64
-	CategoryID  string
+	CategoryID  string `bun:",nullzero"`
 	Note        string
 	NoteKey     string
 	RecurringID string `bun:",nullzero"`
 	MethodID    string `bun:",nullzero"`
-	PotEntryID  string `bun:",nullzero"`
-	// PotID is the group of PotEntryID: withPot selects it.
-	PotID     string `bun:"pot_id,scanonly"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// A shared space's: see GroupEntry.
+	MemberID   string `bun:",nullzero"`
+	ToMemberID string `bun:",nullzero"`
+	RuleID     string `bun:",nullzero"`
+	CreatedBy  string `bun:",nullzero"`
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
 		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, MethodID: r.MethodID,
-		GroupEntryID: r.PotEntryID, GroupID: r.PotID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func newEntryRow(space string, e domain.Entry) entryRow {
 	return entryRow{ID: e.ID, SpaceID: space, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
 		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, RecurringID: e.RecurringID,
-		MethodID: e.MethodID, PotEntryID: e.GroupEntryID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
+		MethodID: e.MethodID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 }
 
 func (s *Store) GetEntry(ctx context.Context, space, id string) (domain.Entry, error) {
 	var r entryRow
-	err := withPot(s.db.NewSelect().Model(&r)).Where("e.id = ? AND e.space_id = ?", id, space).Scan(ctx)
+	err := s.db.NewSelect().Model(&r).Where("e.id = ? AND e.space_id = ? AND e.kind IN ('expense', 'income')", id, space).Scan(ctx)
 	return r.domain(), mapErr(err)
-}
-
-// withPot selects an entry's columns and the group of the group's entry that wrote it.
-func withPot(q *bun.SelectQuery) *bun.SelectQuery {
-	return q.ColumnExpr("?TableColumns").ColumnExpr("(SELECT pot_id FROM pot_entries WHERE id = e.pot_entry_id) AS pot_id")
 }
 
 func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (domain.Entry, error) {
@@ -84,6 +81,8 @@ func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQ
 	}
 	if f.Kind != "" {
 		q = q.Where("e.kind = ?", f.Kind)
+	} else { // a shared space's pot moves are its ledger's
+		q = q.Where("e.kind IN ('expense', 'income')")
 	}
 	if f.Query != "" {
 		q = q.Where(`e.note_key LIKE ? ESCAPE '\'`, "%"+likeEscape.Replace(f.Query)+"%")
@@ -93,7 +92,7 @@ func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQ
 
 func (s *Store) ListEntries(ctx context.Context, space string, f domain.EntryFilter, limit int) ([]domain.Entry, error) {
 	var rows []entryRow
-	q := filter(withPot(s.db.NewSelect().Model(&rows)), space, f)
+	q := filter(s.db.NewSelect().Model(&rows), space, f)
 	if f.Before != nil {
 		q = q.Where("(e.date, e.id) < (?, ?)", f.Before.Date, f.Before.ID)
 	}

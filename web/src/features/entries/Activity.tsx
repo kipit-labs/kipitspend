@@ -2,7 +2,6 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { List, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { Badge } from "@kipit-labs/kipitidy/badge";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
@@ -31,9 +30,6 @@ export function Activity() {
   const [category, setCategory] = useState("");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Entry>();
-  const navigate = useNavigate();
-  // A group's entries are read-only here: they open their group.
-  const open = (e: Entry) => (e.groupId ? void navigate(`/groups/${e.groupId}`) : setEditing(e));
   const categories = useCategories().data;
   const cats = byId(categories);
   const methods = byId(useMethods().data);
@@ -83,8 +79,8 @@ export function Activity() {
         <EmptyState icon={List} title={t("activity.empty")} description={t("activity.emptyDescription")} />
       ) : (
         <>
-          <EntryTable entries={entries} categories={cats} methods={methods} onEdit={open} />
-          <ByDay entries={entries} categories={cats} methods={methods} onEdit={open} />
+          <EntryTable entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
+          <ByDay entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
           {pages.hasNextPage && (
             <Button variant="outline" className="w-full" loading={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
               {t("activity.more")}

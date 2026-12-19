@@ -28,6 +28,9 @@ func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Budget, 
 
 // Set puts the monthly limit of category (overall for "") at limit; 0 removes it.
 func (s *Service) Set(ctx context.Context, ac domain.Access, b domain.Budget) error {
+	if err := ac.Can(domain.Editor); err != nil {
+		return err
+	}
 	if b.MonthLimit < 0 || b.MonthLimit > money.MaxAmount {
 		return ErrLimit
 	}

@@ -17,8 +17,8 @@ func TestRules(t *testing.T) {
 	s := newStore(t)
 	ana, bo := newOwner(t, s, "ana@b.c"), newOwner(t, s, "bo@b.c")
 	g, err := s.CreateGroup(ctx, ana.ID, domain.Group{Name: "Family", Kind: domain.OtherGroup, Currency: "EUR", CreatedAt: time.Now(),
-		Members: []domain.Member{{UserID: ana.ID, Name: ana.Name, Weight: 1}, {Name: "Mum", Weight: 1}}},
-		[]domain.GroupCategory{{Name: "Food", Icon: "utensils", Colour: "#fff"}})
+		Members: []domain.Member{{UserID: ana.ID, Name: ana.Name, Role: domain.Owner, Weight: 1}, {Name: "Mum", Weight: 1}}},
+		[]domain.Category{{Kind: domain.Expense, Name: "Food", Icon: "utensils", Colour: "#fff"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestRules(t *testing.T) {
 		t.Fatalf("bo deletes: %v", err)
 	}
 	other, err := s.CreateGroup(ctx, bo.ID, domain.Group{Name: "Bo's", Kind: domain.OtherGroup, Currency: "EUR", CreatedAt: time.Now(),
-		Members: []domain.Member{{UserID: bo.ID, Name: bo.Name, Weight: 1}}}, nil)
+		Members: []domain.Member{{UserID: bo.ID, Name: bo.Name, Role: domain.Owner, Weight: 1}}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestRules(t *testing.T) {
 	e := domain.GroupEntry{ID: ids.New(), Kind: domain.Spent, Date: "2027-01-15", Amount: 4000, CategoryID: cs[0].ID,
 		MemberID: g.Members[0].ID, RuleID: meals.ID, CreatedAt: now, UpdatedAt: now,
 		Shares: []domain.Share{{MemberID: g.Members[0].ID, Amount: 1250}, {MemberID: g.Members[1].ID, Amount: 2750}}}
-	if _, err := s.PutGroupEntry(ctx, ana.ID, g.ID, e, nil); err != nil {
+	if _, err := s.PutGroupEntry(ctx, ana.ID, g.ID, e); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.GetGroupEntry(ctx, ana.ID, g.ID, e.ID); got.RuleID != meals.ID {

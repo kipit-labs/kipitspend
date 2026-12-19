@@ -43,13 +43,5 @@ func seed(language string) []domain.Category {
 	return out
 }
 
-// GroupSeed is a new group's categories in language: a person's expense ones.
-func GroupSeed(language string) []domain.GroupCategory {
-	var out []domain.GroupCategory
-	for _, c := range seed(language) {
-		if c.Kind == domain.Expense {
-			out = append(out, domain.GroupCategory{Name: c.Name, Icon: c.Icon, Colour: c.Colour, Position: c.Position})
-		}
-	}
-	return out
-}
+// Seed is a new space's categories in language.
+func Seed(language string) []domain.Category { return seed(language) }

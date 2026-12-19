@@ -1,17 +1,23 @@
 import type { Page } from "@playwright/test";
 
-import { expect, navTo, test } from "./fixtures";
+import { expect, home, join, openSwitcher, test } from "./fixtures";
 
 /** Opens the add sheet: the header button on desktop, the floating one on phones. */
 async function add(page: Page, phone: boolean) {
   await page.getByRole("button", { name: phone ? "Add to Lisbon" : "Add", exact: true }).click();
 }
 
-// A person makes a trip with a guest, puts money in, spends some of it for both, then evens up and closes it from
-// the Members tab: every step's sentence and the pot's balance follow.
+/** A shared space's spending category, for entries made through the API. */
+async function food(page: Page, space: string): Promise<string> {
+  const cs: { id: string; kind: string }[] = await (await page.request.get(`/api/spaces/${space}/categories`)).json();
+  return cs.find((c) => c.kind === "expense")!.id;
+}
+
+// A person makes a trip with a guest from the switcher, puts money in, spends some of it for both, then evens up and
+// closes it from the Members tab: every step's sentence and the pot's balance follow. The switcher then lists it.
 test("groups: a trip's pot, evened up and closed", async ({ page, account: _, phone }) => {
-  await navTo(page, "Groups");
-  await page.getByRole("button", { name: "New group" }).first().click();
+  await openSwitcher(page);
+  await page.getByRole("menuitem", { name: "New space" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "Trip" }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Lisbon");
@@ -57,30 +63,35 @@ test("groups: a trip's pot, evened up and closed", async ({ page, account: _, ph
   await expect(page.getByText("Nothing to pay.")).toBeVisible();
   await expect(page.getByText("You are even")).toBeVisible();
 
-  await page.getByRole("link", { name: "Groups" }).first().click();
-  await expect(page.getByRole("list", { name: "Groups" }).getByText("Lisbon")).toBeVisible();
+  await openSwitcher(page);
+  await page.getByRole("menuitem", { name: "Personal" }).click();
+  await expect(home(page)).toBeVisible();
+  await openSwitcher(page);
+  await page.getByRole("menuitem", { name: /^Lisbon/ }).click();
+  await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
 });
 
-// What a person pays for a group shows in their own activity and leads to the group; there they change parts and
-// members, rename it, then leave it.
-test("groups: settings, and own entries lead to the group", async ({ page, account: _ }) => {
-  const res = await page.request.post("/api/groups", {
+// An owner changes parts and members, renames the space, then leaves it: they're back in their personal space.
+test("groups: settings, then leaving", async ({ page, account: _ }) => {
+  const res = await page.request.post("/api/spaces", {
     data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Ben", weight: 1 }] },
   });
   expect(res.ok(), "group").toBeTruthy();
   const g: { id: string; members: { id: string; name: string }[] } = await res.json();
   const ana = g.members.find((m) => m.name === "Ana")!.id;
-  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
-  const spent = await page.request.post(`/api/groups/${g.id}/entries`, {
-    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: cat.id, note: "Rent" },
+  const spent = await page.request.post(`/api/spaces/${g.id}/ledger`, {
+    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: await food(page, g.id), note: "Rent" },
   });
   expect(spent.ok(), "entry").toBeTruthy();
+  // What Ana paid for the flat is the flat's alone: her personal activity has no copy of it.
+  await page.goto("/activity");
+  await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
+  await expect(page.getByText("Rent")).toHaveCount(0);
 
-  await navTo(page, "Activity");
-  await page.getByRole("button", { name: /Flat · Rent/ }).filter({ visible: true }).click();
+  await page.goto(`/spaces/${g.id}`);
   await expect(page.getByRole("heading", { name: "Flat", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Group settings" }).click();
+  await page.getByRole("button", { name: "Space settings" }).click();
   const dialog = page.getByRole("dialog");
   const part = dialog.getByLabel("Part of Ben");
   await part.fill("3");
@@ -97,23 +108,23 @@ test("groups: settings, and own entries lead to the group", async ({ page, accou
   await page.getByRole("radio", { name: "Members" }).click();
   await expect(page.getByText("Ben · 75%")).toBeVisible();
 
-  await page.getByRole("button", { name: "Group settings" }).click();
+  await page.getByRole("button", { name: "Space settings" }).click();
   await dialog.getByRole("button", { name: "Leave" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
-  await expect(page.getByText("No group yet")).toBeVisible();
+  await expect(home(page)).toBeVisible();
 });
 
 // A person pays the family's meals with meal vouchers: a rule says the family owes half up to €25, all above. A €40
 // dinner for Mum, preselected by the rule, shares €27.50 to her and €12.50 to the payer.
 test("groups: a rule shares an expense by brackets", async ({ page, account: _, phone }) => {
-  const res = await page.request.post("/api/groups", {
+  const res = await page.request.post("/api/spaces", {
     data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
   });
   expect(res.ok(), "group").toBeTruthy();
   const g: { id: string } = await res.json();
-  await page.goto(`/groups/${g.id}`);
+  await page.goto(`/spaces/${g.id}`);
 
-  await page.getByRole("button", { name: "Group settings" }).click();
+  await page.getByRole("button", { name: "Space settings" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Add a rule" }).click();
   await dialog.getByLabel("Rule name").fill("Meals");
@@ -144,20 +155,19 @@ test("groups: a rule shares an expense by brackets", async ({ page, account: _, 
 // A person shares their family group with a link for a week: their family, with no account, reads what Mum owes,
 // read-only; once the link is revoked, it no longer works.
 test("groups: a share link, read signed out, then revoked", async ({ page, account: _, stranger }) => {
-  const res = await page.request.post("/api/groups", {
+  const res = await page.request.post("/api/spaces", {
     data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
   });
   expect(res.ok(), "group").toBeTruthy();
   const g: { id: string; members: { id: string; name: string }[] } = await res.json();
   const [ana, mum] = g.members.map((m) => m.id);
-  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
-  const spent = await page.request.post(`/api/groups/${g.id}/entries`, {
-    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: cat.id, note: "Dinner", for: [mum] },
+  const spent = await page.request.post(`/api/spaces/${g.id}/ledger`, {
+    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: ana, categoryId: await food(page, g.id), note: "Dinner", for: [mum] },
   });
   expect(spent.ok(), "entry").toBeTruthy();
-  await page.goto(`/groups/${g.id}`);
+  await page.goto(`/spaces/${g.id}`);
 
-  await page.getByRole("button", { name: "Group settings" }).click();
+  await page.getByRole("button", { name: "Space settings" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Make a link" }).click();
   const link = dialog.getByText(/\/s\//);
@@ -184,23 +194,23 @@ test("groups: a share link, read signed out, then revoked", async ({ page, accou
 // A family group month by month: last month's meal shows there, not in this month; settling last month leaves
 // nothing carried over into this one, where only this month's meal is owed.
 test("groups: month by month, last month settled", async ({ page, account: _, stranger }) => {
-  const res = await page.request.post("/api/groups", {
+  const res = await page.request.post("/api/spaces", {
     data: { name: "Family", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [{ name: "Mum", weight: 1 }] },
   });
   expect(res.ok(), "group").toBeTruthy();
   const g: { id: string; members: { id: string }[] } = await res.json();
   const [ana, mum] = g.members.map((m) => m.id);
-  const [cat]: { id: string }[] = await (await page.request.get(`/api/groups/${g.id}/categories`)).json();
+  const cat = await food(page, g.id);
   const now = new Date();
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15).toLocaleDateString("sv");
   for (const [date, amount, note] of [
     [lastMonth, 3000, "Old dinner"],
     [now.toLocaleDateString("sv"), 2000, "New lunch"],
   ] as const) {
-    const r = await page.request.post(`/api/groups/${g.id}/entries`, { data: { kind: "spent", date, amount, memberId: ana, categoryId: cat.id, note, for: [mum] } });
+    const r = await page.request.post(`/api/spaces/${g.id}/ledger`, { data: { kind: "spent", date, amount, memberId: ana, categoryId: cat, note, for: [mum] } });
     expect(r.ok(), note).toBeTruthy();
   }
-  await page.goto(`/groups/${g.id}`);
+  await page.goto(`/spaces/${g.id}`);
   const activity = page.getByRole("list", { name: "Activity" });
   await expect(activity.getByText("New lunch")).toBeVisible();
   await expect(activity.getByText("Old dinner")).toBeHidden();
@@ -218,7 +228,7 @@ test("groups: month by month, last month settled", async ({ page, account: _, st
   await expect(page.getByText(/from before/)).toBeHidden();
 
   // Turned off, the group is one list again, from its start.
-  await page.getByRole("button", { name: "Group settings" }).click();
+  await page.getByRole("button", { name: "Space settings" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox", { name: "Month by month" }).click();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -229,10 +239,52 @@ test("groups: month by month, last month settled", async ({ page, account: _, st
   await expect(activity.getByText("New lunch")).toBeVisible();
 
   // Its share link reads the same way.
-  const link = await page.request.post(`/api/groups/${g.id}/links`, { data: { days: 1 } });
+  const link = await page.request.post(`/api/spaces/${g.id}/links`, { data: { days: 1 } });
   expect(link.ok(), "link").toBeTruthy();
   await stranger.goto(`/s/${(await link.json()).token}`);
   await expect(stranger.getByText("Old dinner")).toBeVisible();
   await expect(stranger.getByText("New lunch")).toBeVisible();
   await expect(stranger.getByRole("button", { name: "Previous month" })).toBeHidden();
+});
+
+// Ana shares the flat with Bo as a viewer: he reads it but adds nothing, opens no entry and only may leave. Made an
+// editor in Ana's settings, he adds.
+test("groups: a viewer reads, an editor adds", async ({ page, account: _, stranger, baseURL, phone }) => {
+  await join(stranger, baseURL, "Bo");
+  // Other tests' accounts are named Bo too: his id is his session's.
+  const bo: { id: string } = (await (await stranger.request.get("/api/auth/state")).json()).user;
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ userId: bo.id, role: "viewer", weight: 1 }] },
+  });
+  expect(res.ok(), "space").toBeTruthy();
+  const g: { id: string; members: { id: string }[] } = await res.json();
+  const r = await page.request.post(`/api/spaces/${g.id}/ledger`, {
+    data: { kind: "spent", date: new Date().toLocaleDateString("sv"), amount: 4000, memberId: g.members[0].id, categoryId: await food(page, g.id), note: "Rent" },
+  });
+  expect(r.ok(), "entry").toBeTruthy();
+
+  await openSwitcher(stranger);
+  await stranger.getByRole("menuitem", { name: /^Flat/ }).click();
+  await expect(stranger.getByRole("heading", { name: "Flat", level: 1 })).toBeVisible();
+  await expect(stranger.getByText("Rent")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: /Add/ })).toHaveCount(0);
+  await expect(stranger.getByRole("button", { name: /Rent/ })).toHaveCount(0);
+  await stranger.getByRole("button", { name: "Space settings" }).click();
+  const settings = stranger.getByRole("dialog");
+  await expect(settings.getByText("Only the space's owners change its settings, members and rules.")).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Leave" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await settings.press("Escape");
+
+  await page.goto(`/spaces/${g.id}`);
+  await page.getByRole("button", { name: "Space settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Role of Bo" }).click();
+  const saved = page.waitForResponse((r) => r.url().includes("/members/") && r.request().method() === "PATCH");
+  await page.getByRole("option", { name: "Editor" }).click();
+  expect((await saved).ok()).toBeTruthy();
+
+  await stranger.reload();
+  await stranger.getByRole("button", { name: phone ? "Add to Flat" : "Add", exact: true }).click();
+  await expect(stranger.getByRole("dialog").getByLabel("Amount (EUR)")).toBeVisible();
 });

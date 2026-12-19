@@ -13,8 +13,7 @@
     "categories": "Categories",
     "import": "Import and export",
     "settings": "Settings",
-    "admin": "Members and invites",
-    "groups": "Groups"
+    "admin": "Members and invites"
   },
   "install": {
     "title": "Install kipitspend",
@@ -236,7 +235,10 @@
     "invalid_rule": "A rule needs a name and 1 to 10 brackets going up, each from 0 to 100 %, the last one with no limit.",
     "rule_needs_payer": "An expense shared by a rule needs a member who paid it.",
     "invalid_group_entry": "This group entry has an invalid {{field}}.",
-    "from_group": "A group wrote this entry: change it in the group.",
+    "shared_space_entry": "Add this shared space's entries from its own page.",
+    "forbidden_role": "Your role in this space doesn't allow that.",
+    "personal_space": "A personal space has no members, rules or links.",
+    "last_owner": "A space keeps an owner: make someone else one first.",
     "other_is_required": "The Other category can't be archived.",
     "invalid_order": "The order changed meanwhile: reload and try again.",
     "invalid_limit": "Enter a limit above zero, or none.",
@@ -319,12 +321,8 @@
     "cancelled": "Moving {{name}} cancelled."
   },
   "groups": {
-    "hint": "Common pots: a couple, a flat, friends on a trip.",
-    "new": "New group",
-    "newHint": "A pot its members put money into and spend from.",
-    "none": "No group yet",
-    "noneHint": "Make one for a couple, a flat or a trip: everyone notes what they put in and spend.",
-    "closed": "Closed",
+    "new": "New space",
+    "newHint": "A shared space: a pot its members put money into and spend from.",
     "isClosed": "Closed",
     "kinds": {
       "couple": "Couple",
@@ -332,8 +330,6 @@
       "trip": "Trip",
       "other": "Other"
     },
-    "spentOf": "{{spent}} spent of {{budget}}",
-    "leftInPot": "{{amount}} left in the pot",
     "standing": {
       "you": {
         "ahead": "You are {{amount}} ahead",
@@ -361,7 +357,6 @@
     "addPerson": "Add a person",
     "guestName": "A guest's name",
     "addGuest": "Add",
-    "ownHint": "What you put in counts as your spending, in your Shared category.",
     "create": "Create",
     "view": "View",
     "tabs": {
@@ -386,19 +381,14 @@
     "nothingToClose": "Nothing to pay.",
     "pays": "{{from}} pays {{to}} {{amount}}",
     "potPays": "The pot gives {{to}} {{amount}}",
-    "settings": "Group settings",
+    "settings": "Space settings",
     "closeIt": "Closed: nothing more is added",
-    "yours": "Yours",
-    "myCategory": "Your category for it",
-    "sharedCategory": "Shared",
-    "myRate": "Your rate, 1 {{from}} in {{to}}",
-    "myRateHint": "Empty: the last rate you used.",
     "leave": "Leave",
     "leaveTitle": "Leave {{name}}?",
-    "leaveHint": "Your own entries for it stay, no longer linked. If nobody is left, the group goes.",
+    "leaveHint": "You stay as a guest by your name. If nobody is left, the space goes.",
     "delete": "Delete",
     "deleteTitle": "Delete {{name}}?",
-    "deleteHint": "For everyone, with all its money and the entries it wrote.",
+    "deleteHint": "For everyone, with all its money.",
     "cancel": "Cancel",
     "carriedAhead": "{{amount}} ahead from before",
     "carriedBehind": "{{amount}} behind from before",
@@ -408,7 +398,9 @@
     "settleHint": "Records these payments on the month's last day (today for this month): everyone is then even up to it.",
     "monthly": "Month by month",
     "monthlyHint": "Each month on its own, settled at its end. Off: one list from the start, as for a trip.",
-    "closingHintAll": "The payments that end the group with nothing left"
+    "closingHintAll": "The payments that end the group with nothing left",
+    "roleOf": "Role of {{name}}",
+    "ownersOnly": "Only the space's owners change its settings, members and rules."
   },
   "groupEntry": {
     "add": "Add to {{group}}",
@@ -433,7 +425,6 @@
     "for": "For",
     "forMember": "For {{name}}",
     "forNobody": "It needs to be for someone.",
-    "ownHint": "It counts as {{amount}} you put in, and as your spending.",
     "paidBy": "{{name}} paid",
     "fromPot": "from the pot",
     "split": "Shared",
@@ -478,5 +469,15 @@
     "until": "Shared read-only until {{date}}",
     "gone": "This link no longer works",
     "goneHint": "It expired or was revoked: ask for a new one."
+  },
+  "spaces": {
+    "personal": "Personal",
+    "switch": "Space: {{name}}. Switch space",
+    "new": "New space"
+  },
+  "roles": {
+    "owner": "Owner",
+    "editor": "Editor",
+    "viewer": "Viewer"
   }
 }

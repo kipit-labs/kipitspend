@@ -212,8 +212,10 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
 - **Switcher:** in the sidebar's header on desktop, at the top of More on the phone: the spaces you're a member of,
   personal first, then New space. Overview, Activity, Budgets, Recurring, Categories, Import / export act on the
   current one; a shared space adds its Members tab (balances, even up, settle) and Settings (members, roles, rules,
-  links). The web URL carries it: `/s/{space}/…` (`/` opens the last one used, kept in `localStorage`, else the
-  personal one), so links and the installed PWA reopen in the right one. A viewer sees no Add button and no edit.
+  links). The web URL carries it: `/spaces/{space}/…` (`/s/` is taken by share links; `/` opens the last one used,
+  kept in `localStorage`, else the personal one), so links and the installed PWA reopen in the right one. A viewer
+  sees no Add button and no edit. Until step 4, a shared space is its one page, `/spaces/{space}` (its ledger,
+  members and settings), and the other pages stay the personal space's.
 - **The recurring job** makes a template's entries up to today in the time zone of the person who made it (UTC when
   they're gone), each once, as now.
 - **Share links, months, even up, settle, rules:** unchanged, per shared space; the share link page reads the space's
@@ -358,12 +360,14 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`,
 `/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
-and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`,
-`…/entries?month=` with balances). `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
+and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
+with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes
 `role`. `/api/groups/*` and `/mine` go; `/api/shared/{token}`, `/api/rates/last`, `/api/payment-methods`, `/api/imports/mappings/{headerKey}`, `/api/me` stay. Not a member, or a
 space that doesn't exist: `404 not_found`; a viewer writing, or an editor doing an owner's part: `403 forbidden_role`
-(new); members, rules or links on a personal space: `personal_space`.
+(new); members, rules or links on a personal space: `personal_space`; the last owner leaving, demoted or removed:
+`409 last_owner`; until step 4, a shared space's entries through `…/entries` rather than its ledger:
+`409 shared_space_entry`.
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,

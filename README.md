@@ -141,40 +141,38 @@ catalogs.
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, second factors, passkeys, sessions, invites, members, the audit log. |
 | PATCH | `/api/me` | session | The module's `{name?, language?}`, plus `homeCurrency` (only before the first entry: `home_currency_locked`) and `timeZone` (IANA). |
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
-| GET | `/api/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
-| GET | `/api/entries` | session | `?month=&category=&kind=&q=&before=`: entries, newest first, 100 a page, with the filter's totals. |
-| POST | `/api/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201`. A rate is needed for another currency than the home one. |
-| PUT DELETE | `/api/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
+| GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
+| GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
+| GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&before=`: entries, newest first, 100 a page, with the filter's totals. |
+| POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201`. A rate is needed for another currency than the home one. |
+| PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
-| GET POST | `/api/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
-| PATCH | `/api/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
-| PUT | `/api/categories/order` | session | `{kind, ids}`: every category of the kind once. |
-| GET PUT | `/api/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
-| GET POST | `/api/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`). |
-| PUT PATCH DELETE | `/api/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |
-| POST | `/api/recurring/run` | session | Makes your entries due by today now: `{made}`. The server also runs it every hour. |
-| POST | `/api/imports/check` | session | `{rows}` (at most 5 000): each row's duplicate flag and guessed category, nothing stored. |
-| POST | `/api/imports` | session | `{rows, headerKey?, mapping?}`: stores the rows that aren't duplicates, all or none (a bad row: its code with `params.row`), keeps the mapping. `{imported, skipped}`. |
+| GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
+| PATCH | `/api/spaces/{space}/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
+| PUT | `/api/spaces/{space}/categories/order` | session | `{kind, ids}`: every category of the kind once. |
+| GET PUT | `/api/spaces/{space}/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
+| GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`). |
+| PUT PATCH DELETE | `/api/spaces/{space}/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |
+| POST | `/api/spaces/{space}/recurring/run` | session | Makes your entries due by today now: `{made}`. The server also runs it every hour. |
+| POST | `/api/spaces/{space}/imports/check` | session | `{rows}` (at most 5 000): each row's duplicate flag and guessed category, nothing stored. |
+| POST | `/api/spaces/{space}/imports` | session | `{rows, headerKey?, mapping?}`: stores the rows that aren't duplicates, all or none (a bad row: its code with `params.row`), keeps the mapping. `{imported, skipped}`. |
 | GET | `/api/imports/mappings/{key}` | session | The mapping kept for a header line. |
-| GET | `/api/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
+| GET | `/api/spaces/{space}/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
 | GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
 | PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
-| GET | `/api/people` | session | Who can be made a member of a group: `{id, name}`. |
-| GET POST | `/api/groups` | session | Your groups with their totals and where you stand; `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one, you first; `monthly` (read month by month) is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId}` or a guest's `{name}`, with a `weight` (1–100). |
-| GET PATCH DELETE | `/api/groups/{id}` | session | A group of yours; `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}`; deletes it for everyone. |
-| POST | `/api/groups/{id}/leave` | session | Leaves it; your entries for it stay, unlinked. A group nobody is left in goes. |
-| GET | `/api/groups/{id}/categories` | session | The group's spending categories. |
-| POST | `/api/groups/{id}/members` | session | Adds a member. |
-| PATCH DELETE | `/api/groups/{id}/members/{member}` | session | `{weight?, name?, userId?}` (a guest's name, or the person a guest is); removes one no entry names (`member_used`). |
-| GET POST | `/api/groups/{id}/entries` | session | The entries and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. |
-| PUT DELETE | `/api/groups/{id}/entries/{entry}` | session | Replaces; deletes. Each writes the payers' and receivers' own entries, which `/api/entries` won't change (`from_group`). |
-| POST | `/api/groups/{id}/settle` | session | `{month}`: records the month's closing payments, on its last day (today for the current month), and answers the month as `entries?month=` does. |
-| GET POST | `/api/groups/{id}/rules` | session | The group's rules; adds `{name, brackets: [{upTo, bp}], default?}`: what those an expense is for owe, as tax brackets (`upTo` in minor units, 0 for the last, open one; `bp` basis points). |
-| PUT DELETE | `/api/groups/{id}/rules/{rule}` | session | Replaces; deletes (the entries it shared keep their shares). |
-| GET POST | `/api/groups/{id}/links` | session | The group's live share links; `{days}` (1 to 365) makes one and answers its `token`, shown this once. |
-| DELETE | `/api/groups/{id}/links/{link}` | session | Revokes it. |
-| GET | `/api/shared/{token}` | the token | The group of a live link, read-only (`?month=` as for the entries): members (no account ids), categories, rules, entries, summary; `404` for any other token. |
-| GET PUT | `/api/groups/{id}/mine` | session | `{categoryId, rate}`: the category of yours your part goes to (`""` for Shared) and the rate for a group in another currency (`""` for the last one used). |
+| GET | `/api/people` | session | Who can be made a member of a shared space: `{id, name}`. |
+| GET PATCH DELETE | `/api/spaces/{space}` | session | A shared space (`personal_space` for a personal one): `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one with POST `/api/spaces`, you first; `monthly` is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId, role?}` (an editor unless given) or a guest's `{name}`, with a `weight` (1–100). PATCH `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}` and DELETE (for everyone, its money too) are an owner's. |
+| POST | `/api/spaces/{space}/leave` | session | Leaves it, staying a guest by name. A space nobody is left in goes; its last owner can't leave while others are in (`last_owner`). |
+| POST | `/api/spaces/{space}/members` | session | An owner adds a member. |
+| PATCH DELETE | `/api/spaces/{space}/members/{member}` | session | An owner's: `{weight?, role?, name?, userId?}` (a guest's name, or the person a guest is, then an editor); removes one no entry names (`member_used`). The last owner stays one (`last_owner`). |
+| GET POST | `/api/spaces/{space}/ledger` | session | The entries with who paid and their shares, and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; an editor's `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. Until every page works in any space, a shared space's `…/entries` writes are refused (`shared_space_entry`). |
+| PUT DELETE | `/api/spaces/{space}/ledger/{entry}` | session | An editor replaces; deletes. |
+| POST | `/api/spaces/{space}/settle` | session | An editor's `{month}`: records the month's closing payments, on its last day (today for the current month), and answers the month as `ledger?month=` does. |
+| GET POST | `/api/spaces/{space}/rules` | session | The space's rules; an owner adds `{name, brackets: [{upTo, bp}], default?}`: what those an expense is for owe, as tax brackets (`upTo` in minor units, 0 for the last, open one; `bp` basis points). |
+| PUT DELETE | `/api/spaces/{space}/rules/{rule}` | session | An owner replaces; deletes (the entries it shared keep their shares). |
+| GET POST | `/api/spaces/{space}/links` | session | An owner's: the live share links; `{days}` (1 to 365) makes one and answers its `token`, shown this once. |
+| DELETE | `/api/spaces/{space}/links/{link}` | session | An owner revokes it. |
+| GET | `/api/shared/{token}` | the token | The space of a live link, read-only (`?month=` as for the ledger): members (no account ids or roles), categories, rules, entries, summary; `404` for any other token. |
 
 Passwords: 10 characters minimum, 72 bytes maximum (bcrypt).
 

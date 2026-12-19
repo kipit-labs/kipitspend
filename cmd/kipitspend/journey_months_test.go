@@ -15,18 +15,17 @@ func TestJourneyGroupMonths(t *testing.T) {
 	family := app.client(t)
 
 	var g groupJSON
-	want(t, "create", ana.do("POST", "/api/groups", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
+	want(t, "create", ana.do("POST", "/api/spaces", map[string]any{"name": "Family", "kind": "other", "currency": "EUR",
 		"members": []map[string]any{{"name": "Mum"}}}, &g), http.StatusCreated)
 	anaM, mum := g.Members[0].ID, g.Members[1].ID
-	base := "/api/groups/" + g.ID
-	var cats []struct{ ID string }
-	ana.do("GET", base+"/categories", nil, &cats)
+	base := "/api/spaces/" + g.ID
+	food := byName(t, spaceCategories(t, ana, base), "expense", "Food")
 	for _, date := range []string{"2026-11-10", "2026-12-05"} {
-		want(t, "meal "+date, ana.do("POST", base+"/entries", map[string]any{"kind": "spent", "date": date, "amount": 3000,
-			"categoryId": cats[0].ID, "memberId": anaM, "for": []string{mum}}, nil), http.StatusCreated)
+		want(t, "meal "+date, ana.do("POST", base+"/ledger", map[string]any{"kind": "spent", "date": date, "amount": 3000,
+			"categoryId": food, "memberId": anaM, "for": []string{mum}}, nil), http.StatusCreated)
 	}
 
-	want(t, "bad month", ana.do("GET", base+"/entries?month=2026-13", nil, nil), http.StatusBadRequest, "invalid_group")
+	want(t, "bad month", ana.do("GET", base+"/ledger?month=2026-13", nil, nil), http.StatusBadRequest, "invalid_group")
 	var nov groupEntries
 	want(t, "settle november", ana.do("POST", base+"/settle", map[string]string{"month": "2026-11"}, &nov), http.StatusOK)
 	if len(nov.Entries) != 2 || len(nov.Summary.Close) != 0 || nov.Summary.Balances[1].Balance != 0 {
@@ -39,7 +38,7 @@ func TestJourneyGroupMonths(t *testing.T) {
 			Balances []struct{ Balance, Carried int64 }
 		}
 	}
-	want(t, "december", ana.do("GET", base+"/entries?month=2026-12", nil, &dec), http.StatusOK)
+	want(t, "december", ana.do("GET", base+"/ledger?month=2026-12", nil, &dec), http.StatusOK)
 	if len(dec.Entries) != 1 || dec.Summary.Spent != 3000 || dec.Summary.Balances[1].Carried != 0 || dec.Summary.Balances[1].Balance != -3000 {
 		t.Fatalf("december %+v", dec)
 	}
@@ -64,7 +63,7 @@ func TestJourneyGroupMonths(t *testing.T) {
 	if monthly.Monthly {
 		t.Fatal("still monthly")
 	}
-	want(t, "a trip", ana.do("POST", "/api/groups", map[string]any{"name": "Lisbon", "kind": "trip", "currency": "EUR"}, &monthly), http.StatusCreated)
+	want(t, "a trip", ana.do("POST", "/api/spaces", map[string]any{"name": "Lisbon", "kind": "trip", "currency": "EUR"}, &monthly), http.StatusCreated)
 	if monthly.Monthly {
 		t.Fatal("a trip is monthly")
 	}

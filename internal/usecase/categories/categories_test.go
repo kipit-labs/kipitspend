@@ -182,3 +182,20 @@ var me = in("en")
 func in(language string) domain.Access {
 	return domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me", Language: language}})
 }
+
+// A viewer of a shared space reads its categories but changes none.
+func TestViewerChangesNone(t *testing.T) {
+	s := NewService(&fakeRepo{})
+	viewer := me
+	viewer.Space.Kind, viewer.Space.Role = "flat", domain.Viewer
+	name := "x"
+	if _, err := s.Create(ctx, viewer, New{Kind: domain.Expense, Name: "Pets"}); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("create: %v", err)
+	}
+	if _, err := s.Update(ctx, viewer, "c", Edit{Name: &name}); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("update: %v", err)
+	}
+	if err := s.Order(ctx, viewer, domain.Expense, nil); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("order: %v", err)
+	}
+}

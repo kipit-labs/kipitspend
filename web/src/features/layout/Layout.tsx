@@ -1,10 +1,12 @@
-import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target, Users } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 
 import { AddEntry } from "@/features/entries/AddEntry";
+import { GroupSheet } from "@/features/groups/GroupSheet";
+import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -20,7 +22,6 @@ const groups = [
       { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/"] },
       { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },
       { href: "/budgets", icon: Target, label: "nav.budgets", paths: ["/budgets"] },
-      { href: "/groups", icon: Users, label: "nav.groups", paths: ["/groups"] },
       { href: "/recurring", icon: Repeat, label: "nav.recurring", paths: ["/recurring"], tab: false },
       { href: "/categories", icon: Shapes, label: "nav.categories", paths: ["/categories"], tab: false },
     ],
@@ -39,7 +40,7 @@ const under = (path: string, paths: string[]) =>
 
 /**
  * The signed-in app: an icon rail from md, a full sidebar from lg, a bottom tab bar on phones (Overview, Activity,
- * Budgets, Groups, the rest under More).
+ * Budgets, the rest under More, the space switcher at its top).
  */
 export function Layout() {
   const { t } = useTranslation();
@@ -47,6 +48,7 @@ export function Layout() {
   const me = useMe();
   const online = useOnline();
   useStartup();
+  const [adding, setAdding] = useState(false);
   const nav: AppShellGroup[] = groups.map((g) => ({
     items: g.items
       .filter((i) => i.href !== "/admin" || isAdmin(me))
@@ -79,12 +81,7 @@ export function Layout() {
       collapse="md"
       // Link, not NavLink: the shell sets aria-current itself, from `current` and `active`.
       renderLink={(item, children) => <Link to={item.href}>{children}</Link>}
-      header={
-        <span className="flex items-center gap-2 px-1 pt-1 font-heading text-lg font-semibold">
-          <img src="/icon.svg" alt="" className="size-6 shrink-0 rounded-md" />
-          <span className="group-data-[collapsible=icon]:hidden">kipitspend</span>
-        </span>
-      }
+      header={<Switcher onNew={() => setAdding(true)} />}
     >
       {/* Kept on screen so the change is read out; what the app showed stays, said to be maybe out of date. */}
       <p role="status" className="shrink-0 bg-muted text-center text-sm">
@@ -96,8 +93,9 @@ export function Layout() {
       >
         <Outlet />
       </div>
-      {/* The import's steps end with their own buttons, where this one would sit; a group adds to itself. */}
-      {!under(path, ["/import"]) && !path.startsWith("/groups/") && <AddEntry floating />}
+      {/* The import's steps end with their own buttons, where this one would sit; a shared space adds to itself. */}
+      {!under(path, ["/import"]) && !path.startsWith("/spaces/") && <AddEntry floating />}
+      <GroupSheet open={adding} onOpenChange={setAdding} />
     </AppShell>
   );
 }

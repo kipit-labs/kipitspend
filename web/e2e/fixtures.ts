@@ -110,7 +110,7 @@ export function watch(page: Page, errors: string[]) {
 }
 
 /** Joins with a fresh account through an invite link, signed in on page. */
-async function join(page: Page, baseURL: string | undefined, name: string): Promise<Account> {
+export async function join(page: Page, baseURL: string | undefined, name: string): Promise<Account> {
   const email = `e2e-${crypto.randomUUID()}@e2e.test`;
   await page.goto(await inviteLink(baseURL, email));
   await page.getByLabel("Name").fill(name);
@@ -139,6 +139,14 @@ export async function navTo(page: Page, name: string): Promise<boolean> {
   await page.getByRole("dialog").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   return true;
+}
+
+/** Opens the space switcher: the sidebar's header, on phones at the top of More. */
+export async function openSwitcher(page: Page) {
+  await expect(mainNav(page).getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+  const more = mainNav(page).getByRole("button", { name: "More" });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole("button", { name: /Switch space$/ }).click();
 }
 
 /** Opens the account page from the nav. */

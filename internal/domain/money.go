@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -42,12 +43,9 @@ type Entry struct {
 	// RecurringID is the template that made the entry, "" for none.
 	RecurringID string `json:"recurringId,omitempty"`
 	// MethodID is the payment method, "" for none.
-	MethodID string `json:"methodId,omitempty"`
-	// GroupEntryID is the group's entry that wrote it, read-only then, and GroupID its group; "" for none.
-	GroupEntryID string    `json:"groupEntryId,omitempty"`
-	GroupID      string    `json:"groupId,omitempty"`
-	CreatedAt    time.Time `json:"createdAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
+	MethodID  string    `json:"methodId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys; Before is
@@ -84,7 +82,7 @@ type CategoryTotal struct {
 // CategoryRepository keeps each space's categories. Every method takes the space: another's is ErrNotFound.
 type CategoryRepository interface {
 	ListCategories(ctx context.Context, space string) ([]Category, error)
-	// SeedCategories adds cs when the space has none yet, else nothing.
+	// SeedCategories adds those of cs of a kind the space has none of yet.
 	SeedCategories(ctx context.Context, space string, cs []Category) error
 	GetCategory(ctx context.Context, space, id string) (Category, error)
 	// CreateCategory adds c last of its kind and returns it; ErrConflict for a name the kind has.
@@ -130,4 +128,9 @@ type BudgetRepository interface {
 	ListBudgets(ctx context.Context, space string) ([]Budget, error)
 	// SetBudget adds or replaces the limit of b's category; a MonthLimit of 0 removes it.
 	SetBudget(ctx context.Context, space string, b Budget) error
+}
+
+// NoteKey is a note as compared, in searches and against imported rows: lowercased, its spaces collapsed.
+func NoteKey(note string) string {
+	return strings.Join(strings.Fields(strings.ToLower(note)), " ")
 }

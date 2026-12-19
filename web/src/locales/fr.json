@@ -13,8 +13,7 @@
     "categories": "Catégories",
     "import": "Import et export",
     "settings": "Réglages",
-    "admin": "Membres et invitations",
-    "groups": "Groupes"
+    "admin": "Membres et invitations"
   },
   "install": {
     "title": "Installer kipitspend",
@@ -246,7 +245,10 @@
     "invalid_rule": "Une règle a besoin d'un nom et de 1 à 10 tranches croissantes, chacune de 0 à 100 %, la dernière sans plafond.",
     "rule_needs_payer": "Une dépense partagée par une règle a besoin d'un membre qui l'a payée.",
     "invalid_group_entry": "Le champ {{field}} de cette opération du groupe est invalide.",
-    "from_group": "Un groupe a écrit cette opération : modifiez-la dans le groupe.",
+    "shared_space_entry": "Ajoutez les opérations de cet espace partagé depuis sa propre page.",
+    "forbidden_role": "Votre rôle dans cet espace ne le permet pas.",
+    "personal_space": "Un espace personnel n'a ni membres, ni règles, ni liens.",
+    "last_owner": "Un espace garde un propriétaire : nommez-en un autre d'abord.",
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
     "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
     "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",
@@ -335,12 +337,8 @@
     "cancelled": "Déplacement de {{name}} annulé."
   },
   "groups": {
-    "hint": "Des cagnottes communes : un couple, une colocation, des amis en voyage.",
-    "new": "Nouveau groupe",
-    "newHint": "Une cagnotte où ses membres mettent de l'argent et dépensent.",
-    "none": "Aucun groupe",
-    "noneHint": "Créez-en un pour un couple, une colocation ou un voyage : chacun note ce qu'il met et ce qu'il dépense.",
-    "closed": "Clos",
+    "new": "Nouvel espace",
+    "newHint": "Un espace partagé : une cagnotte où ses membres mettent de l'argent et dépensent.",
     "isClosed": "Clos",
     "kinds": {
       "couple": "Couple",
@@ -348,8 +346,6 @@
       "trip": "Voyage",
       "other": "Autre"
     },
-    "spentOf": "{{spent}} dépensés sur {{budget}}",
-    "leftInPot": "{{amount}} restent dans la cagnotte",
     "standing": {
       "you": {
         "ahead": "Vous avez {{amount}} d'avance",
@@ -377,7 +373,6 @@
     "addPerson": "Ajouter une personne",
     "guestName": "Le nom d'un invité",
     "addGuest": "Ajouter",
-    "ownHint": "Ce que vous mettez compte dans vos dépenses, dans votre catégorie Commun.",
     "create": "Créer",
     "view": "Vue",
     "tabs": {
@@ -402,19 +397,14 @@
     "nothingToClose": "Rien à payer.",
     "pays": "{{from}} paie {{amount}} à {{to}}",
     "potPays": "La cagnotte rend {{amount}} à {{to}}",
-    "settings": "Réglages du groupe",
+    "settings": "Réglages de l'espace",
     "closeIt": "Clos : plus rien ne s'ajoute",
-    "yours": "Les vôtres",
-    "myCategory": "Votre catégorie pour lui",
-    "sharedCategory": "Commun",
-    "myRate": "Votre taux, 1 {{from}} en {{to}}",
-    "myRateHint": "Vide : le dernier taux utilisé.",
     "leave": "Quitter",
     "leaveTitle": "Quitter {{name}} ?",
-    "leaveHint": "Vos propres écritures restent, sans lien. S'il ne reste personne, le groupe disparaît.",
+    "leaveHint": "Vous restez comme invité, sous votre nom. S'il ne reste personne, l'espace disparaît.",
     "delete": "Supprimer",
     "deleteTitle": "Supprimer {{name}} ?",
-    "deleteHint": "Pour tout le monde, avec tout son argent et les écritures qu'il a créées.",
+    "deleteHint": "Pour tout le monde, avec tout son argent.",
     "cancel": "Annuler",
     "carriedAhead": "{{amount}} d'avance d'avant",
     "carriedBehind": "{{amount}} de retard d'avant",
@@ -424,7 +414,9 @@
     "settleHint": "Enregistre ces paiements au dernier jour du mois (aujourd'hui pour ce mois-ci) : tout le monde est alors quitte jusque-là.",
     "monthly": "Mois par mois",
     "monthlyHint": "Chaque mois à part, soldé à sa fin. Désactivé : une seule liste depuis le début, comme pour un voyage.",
-    "closingHintAll": "Les paiements qui terminent le groupe sans rien laisser"
+    "closingHintAll": "Les paiements qui terminent le groupe sans rien laisser",
+    "roleOf": "Rôle de {{name}}",
+    "ownersOnly": "Seuls les propriétaires de l'espace changent ses réglages, ses membres et ses règles."
   },
   "groupEntry": {
     "add": "Ajouter à {{group}}",
@@ -449,7 +441,6 @@
     "for": "Pour",
     "forMember": "Pour {{name}}",
     "forNobody": "Elle doit être pour quelqu'un.",
-    "ownHint": "Cela compte comme {{amount}} que vous mettez, et dans vos dépenses.",
     "paidBy": "{{name}} a payé",
     "fromPot": "par la cagnotte",
     "split": "Partage",
@@ -495,5 +486,15 @@
     "until": "Partagé en lecture seule jusqu'au {{date}}",
     "gone": "Ce lien ne marche plus",
     "goneHint": "Il a expiré ou a été révoqué : demandez-en un nouveau."
+  },
+  "spaces": {
+    "personal": "Personnel",
+    "switch": "Espace : {{name}}. Changer d'espace",
+    "new": "Nouvel espace"
+  },
+  "roles": {
+    "owner": "Propriétaire",
+    "editor": "Éditeur",
+    "viewer": "Lecteur"
   }
 }

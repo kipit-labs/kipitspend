@@ -8,7 +8,7 @@ import { cls } from "@/lib/cls";
 import { formatMonth, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
-import { Standing } from "./Groups";
+import { Standing } from "./Standing";
 import { refreshGroup } from "./queries";
 
 type Props = {

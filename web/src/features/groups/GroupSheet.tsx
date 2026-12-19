@@ -80,9 +80,9 @@ function Fields({ close }: { close: () => void }) {
         members: rows.map(({ userId, name, weight }) => ({ userId, name, weight })),
       }),
     onSuccess: (g) => {
-      void qc.invalidateQueries({ queryKey: ["groups"] });
+      void qc.invalidateQueries({ queryKey: ["spaces"] });
       close();
-      void navigate(`/groups/${g.id}`);
+      void navigate(`/spaces/${g.id}`);
     },
   });
 
@@ -211,7 +211,6 @@ function Fields({ close }: { close: () => void }) {
             </Button>
           </div>
         </fieldset>
-        <p className="text-sm text-muted-foreground">{t("groups.ownHint")}</p>
       </div>
       <ResponsiveSheetFooter>
         <Button type="submit" loading={create.isPending}>

@@ -18,8 +18,8 @@ func TestShareLinks(t *testing.T) {
 	ana, bo := newOwner(t, s, "ana@b.c"), newOwner(t, s, "bo@b.c")
 	mk := func(u domain.User, name string) domain.Group {
 		g, err := s.CreateGroup(ctx, u.ID, domain.Group{Name: name, Kind: domain.OtherGroup, Currency: "EUR", CreatedAt: time.Now(),
-			Members: []domain.Member{{UserID: u.ID, Name: u.Name, Weight: 1}, {Name: "Mum", Weight: 1}}},
-			[]domain.GroupCategory{{Name: "Food", Icon: "utensils", Colour: "#fff"}})
+			Members: []domain.Member{{UserID: u.ID, Name: u.Name, Role: domain.Owner, Weight: 1}, {Name: "Mum", Weight: 1}}},
+			[]domain.Category{{Kind: domain.Expense, Name: "Food", Icon: "utensils", Colour: "#fff"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -31,7 +31,7 @@ func TestShareLinks(t *testing.T) {
 	e := domain.GroupEntry{ID: ids.New(), Kind: domain.Spent, Date: "2027-01-15", Amount: 4000, CategoryID: cs[0].ID, MemberID: g.Members[0].ID,
 		CreatedBy: ana.ID, CreatedAt: now, UpdatedAt: now,
 		Shares: []domain.Share{{MemberID: g.Members[0].ID, Amount: 1250}, {MemberID: g.Members[1].ID, Amount: 2750}}}
-	if _, err := s.PutGroupEntry(ctx, ana.ID, g.ID, e, nil); err != nil {
+	if _, err := s.PutGroupEntry(ctx, ana.ID, g.ID, e); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.PutRule(ctx, ana.ID, g.ID, domain.Rule{ID: ids.New(), Name: "Meals", Brackets: []domain.Bracket{{BP: 5000}}}); err != nil {
