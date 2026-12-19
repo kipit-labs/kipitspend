@@ -110,7 +110,7 @@ func (f *fake) SetMapping(_ context.Context, _, key, m string) error {
 	return nil
 }
 
-var me = domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"}
+var me = domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"})
 
 func newService() (*Service, *fake) {
 	f := &fake{mappings: map[string]string{}, cs: []domain.Category{

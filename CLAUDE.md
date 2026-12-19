@@ -9,9 +9,11 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
   `parseFloat` or `Number(string)` on an amount. Parsing, formatting, converting and splitting happen only in
   `internal/money` and `web/src/lib/money`, which share test vectors (`internal/money/testdata/vectors.json`).
 - Dates are calendar dates (`YYYY-MM-DD`) in the person's time zone; times (created, updated) are UTC.
-- Privacy: every repository method that reads or writes money takes the owner's id. Someone else's entry is
-  `404 not_found`, admins included; no admin route lists or reads money. The one exception: a group's share link (read-only,
-  that group only, until it expires or is revoked).
+- Privacy: money belongs to a space (`docs/design.md`, Spaces). A route of a space resolves the caller's
+  `domain.Access` first (`spaces.Service.Access`, in `inSpace`); every use case takes it, and every repository method
+  that reads or writes money takes the space's id (the person's id for their payment methods, mappings and rates).
+  A space you aren't a member of is `404 not_found`, admins included; no admin route lists or reads money. The one
+  exception: a group's share link (read-only, that group only, until it expires or is revoked).
 - Small is the point: RAM budgets are in `docs/design.md` (Memory budgets). No dependency for a few lines, Go or web
   (the CSV parser and money formatting are our own code).
 - Clean architecture, dependencies point inward: `internal/domain` (entities, ports, coded errors, rules several use

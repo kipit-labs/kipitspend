@@ -219,8 +219,8 @@ func (s *Store) LeaveGroup(ctx context.Context, user, group string) error {
 		if err := affected(res, err); err != nil {
 			return err
 		}
-		// What they put in stays theirs, an entry like any other now.
-		_, err = tx.NewUpdate().Table("entries").Set("pot_entry_id = NULL").Where("owner_id = ?", user).
+		// What they put in stays theirs, an entry like any other now (in their personal space, whose id is theirs).
+		_, err = tx.NewUpdate().Table("entries").Set("pot_entry_id = NULL").Where("space_id = ?", user).
 			Where("pot_entry_id IN (SELECT id FROM pot_entries WHERE pot_id = ?)", group).Exec(ctx)
 		if err != nil {
 			return err

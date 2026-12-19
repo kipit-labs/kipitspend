@@ -63,7 +63,7 @@ export function Import() {
         title={t("nav.import")}
         actions={
           <Button variant="outline" asChild>
-            <a href="/api/export.csv" download>
+            <a href={api.exportUrl()} download>
               <Download />
               {t("import.export")}
             </a>

@@ -8,6 +8,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 )
 
 // me is the signed-in user; every money route is behind Protect.
@@ -42,66 +43,88 @@ func (a *API) decodeMax(w http.ResponseWriter, r *http.Request, v any, limit int
 	return true
 }
 
-func (a *API) mountMoney(mux *http.ServeMux, cs *categories.Service, es *entries.Service) {
-	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
-		o, err := es.Overview(r.Context(), a.me(r), r.URL.Query().Get("month"))
-		a.reply(w, http.StatusOK, o, err)
-	})
+// spaceHandler serves a route of a space's, ac the signed-in person in it.
+type spaceHandler func(w http.ResponseWriter, r *http.Request, ac domain.Access)
 
-	mux.HandleFunc("GET /api/entries", func(w http.ResponseWriter, r *http.Request) {
+// inSpace serves h for the {space} of the path when the signed-in person is a member of it, else 404 not_found.
+func (a *API) inSpace(h spaceHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ac, err := a.spaces.Access(r.Context(), a.me(r), r.PathValue("space"))
+		if err != nil {
+			a.fail(w, err)
+			return
+		}
+		h(w, r, ac)
+	}
+}
+
+func (a *API) mountSpaces(mux *http.ServeMux, ss *spaces.Service) {
+	mux.HandleFunc("GET /api/spaces", func(w http.ResponseWriter, r *http.Request) {
+		list, err := ss.List(r.Context(), a.me(r))
+		a.reply(w, http.StatusOK, list, err)
+	})
+}
+
+func (a *API) mountMoney(mux *http.ServeMux, cs *categories.Service, es *entries.Service) {
+	mux.HandleFunc("GET /api/spaces/{space}/overview", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		o, err := es.Overview(r.Context(), ac, r.URL.Query().Get("month"))
+		a.reply(w, http.StatusOK, o, err)
+	}))
+
+	mux.HandleFunc("GET /api/spaces/{space}/entries", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		q := r.URL.Query()
 		f := domain.EntryFilter{Month: q.Get("month"), CategoryID: q.Get("category"), Kind: domain.Kind(q.Get("kind")), Query: q.Get("q")}
-		p, err := es.List(r.Context(), a.me(r).ID, f, q.Get("before"))
+		p, err := es.List(r.Context(), ac, f, q.Get("before"))
 		a.reply(w, http.StatusOK, p, err)
-	})
-	mux.HandleFunc("POST /api/entries", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("POST /api/spaces/{space}/entries", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var in entries.Input
 		if a.decode(w, r, &in) {
-			e, err := es.Add(r.Context(), a.me(r), in)
+			e, err := es.Add(r.Context(), ac, in)
 			a.reply(w, http.StatusCreated, e, err)
 		}
-	})
-	mux.HandleFunc("PUT /api/entries/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("PUT /api/spaces/{space}/entries/{id}", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var in entries.Input
 		if a.decode(w, r, &in) {
-			e, err := es.Put(r.Context(), a.me(r), r.PathValue("id"), in)
+			e, err := es.Put(r.Context(), ac, r.PathValue("id"), in)
 			a.reply(w, http.StatusOK, e, err)
 		}
-	})
-	mux.HandleFunc("DELETE /api/entries/{id}", func(w http.ResponseWriter, r *http.Request) {
-		a.reply(w, http.StatusNoContent, nil, es.Delete(r.Context(), a.me(r).ID, r.PathValue("id")))
-	})
+	}))
+	mux.HandleFunc("DELETE /api/spaces/{space}/entries/{id}", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		a.reply(w, http.StatusNoContent, nil, es.Delete(r.Context(), ac, r.PathValue("id")))
+	}))
+	// The person's, across spaces.
 	mux.HandleFunc("GET /api/rates/last", func(w http.ResponseWriter, r *http.Request) {
 		rate, err := es.LastRate(r.Context(), a.me(r).ID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 		a.reply(w, http.StatusOK, map[string]string{"rate": rate}, err)
 	})
 
-	mux.HandleFunc("GET /api/categories", func(w http.ResponseWriter, r *http.Request) {
-		me := a.me(r)
-		list, err := cs.List(r.Context(), me.ID, me.Language)
+	mux.HandleFunc("GET /api/spaces/{space}/categories", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		list, err := cs.List(r.Context(), ac)
 		a.reply(w, http.StatusOK, list, err)
-	})
-	mux.HandleFunc("POST /api/categories", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("POST /api/spaces/{space}/categories", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var n categories.New
 		if a.decode(w, r, &n) {
-			c, err := cs.Create(r.Context(), a.me(r).ID, n)
+			c, err := cs.Create(r.Context(), ac, n)
 			a.reply(w, http.StatusCreated, c, err)
 		}
-	})
-	mux.HandleFunc("PATCH /api/categories/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("PATCH /api/spaces/{space}/categories/{id}", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var e categories.Edit
 		if a.decode(w, r, &e) {
-			c, err := cs.Update(r.Context(), a.me(r).ID, r.PathValue("id"), e)
+			c, err := cs.Update(r.Context(), ac, r.PathValue("id"), e)
 			a.reply(w, http.StatusOK, c, err)
 		}
-	})
-	mux.HandleFunc("PUT /api/categories/order", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("PUT /api/spaces/{space}/categories/order", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var o struct {
 			Kind domain.Kind `json:"kind"`
 			IDs  []string    `json:"ids"`
 		}
 		if a.decode(w, r, &o) {
-			a.reply(w, http.StatusNoContent, nil, cs.Order(r.Context(), a.me(r).ID, o.Kind, o.IDs))
+			a.reply(w, http.StatusNoContent, nil, cs.Order(r.Context(), ac, o.Kind, o.IDs))
 		}
-	})
+	}))
 }

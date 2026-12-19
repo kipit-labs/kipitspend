@@ -32,7 +32,7 @@ type userRow struct {
 	KipitidBanned     bool
 	MFA               bool       `bun:"mfa,scanonly"`
 	LastSignInAt      *time.Time `bun:"last_sign_in_at,scanonly"`
-	// HomeCurrency is written by SetHomeCurrency alone: a new row takes the column's default.
+	// HomeCurrency is their personal space's currency, read with them; SetHomeCurrency writes it.
 	HomeCurrency string     `bun:"home_currency,scanonly"`
 	TimeZone     string     `bun:"time_zone,scanonly"`
 	Groups       []groupRow `bun:"rel:has-many,join:id=user_id"`

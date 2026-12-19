@@ -19,7 +19,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 
 import { isLanguage, setLanguage } from "@/i18n";
-import { fetcher } from "@/lib/api";
+import { api, fetcher, setSpace } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 import { useOnline } from "@/lib/online";
 
@@ -58,7 +58,6 @@ export function App() {
 
 /** Shows the sign-in screen the auth state calls for, else the app. */
 function Screen() {
-  const { t } = useTranslation();
   const auth = useQuery(authQuery);
   const { pathname } = useLocation();
   const online = useOnline();
@@ -75,15 +74,7 @@ function Screen() {
 
   const offline = !online && !auth.data;
   if (auth.isPending && !offline) return <Loading className="min-h-svh items-center" />;
-  if (auth.isError || !auth.data)
-    return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-4 text-center">
-        <p role={offline ? "status" : undefined}>{t(offline ? "errors.offline" : "errors.network")}</p>
-        <Button variant="outline" onClick={() => auth.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
-    );
+  if (auth.isError || !auth.data) return <Failed offline={offline} retry={() => auth.refetch()} />;
   const { setupRequired, registrationOpen, mfa, user } = auth.data;
   // An emailed link works signed in too: it may be another account's, or the person's on a shared device.
   if (pathname === "/reset-password") return <ResetPassword />;
@@ -98,5 +89,28 @@ function Screen() {
     return <SignIn />;
   }
   if (signedOutPaths.includes(pathname)) return <Navigate to="/" replace />;
+  return <InSpace />;
+}
+
+/** The app in the person's personal space: the money requests go to it. */
+function InSpace() {
+  const spaces = useQuery({ queryKey: ["spaces"], queryFn: api.spaces, staleTime: Infinity });
+  if (spaces.isPending) return <Loading className="min-h-svh items-center" />;
+  if (spaces.isError) return <Failed offline={false} retry={() => spaces.refetch()} />;
+  // The first is the personal one; set before any page asks for money.
+  setSpace(spaces.data[0].id);
   return <Layout />;
+}
+
+/** The app couldn't start: offline, or the server didn't answer. */
+function Failed({ offline, retry }: { offline: boolean; retry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-4 text-center">
+      <p role={offline ? "status" : undefined}>{t(offline ? "errors.offline" : "errors.network")}</p>
+      <Button variant="outline" onClick={retry}>
+        {t("common.retry")}
+      </Button>
+    </div>
+  );
 }

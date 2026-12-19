@@ -72,11 +72,11 @@ func TestOverviewHeap(t *testing.T) {
 	if err := app.st.AddEntries(t.Context(), me.ID, es); err != nil {
 		t.Fatal(err)
 	}
-	want(t, "warm", ana.do("GET", "/api/overview", nil, nil), http.StatusOK)
+	want(t, "warm", ana.do("GET", ana.mine("/overview"), nil, nil), http.StatusOK)
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	r := ana.do("GET", "/api/overview", nil, nil)
+	r := ana.do("GET", ana.mine("/overview"), nil, nil)
 	runtime.ReadMemStats(&after)
 	want(t, "overview", r, http.StatusOK)
 	if got := after.TotalAlloc - before.TotalAlloc; got > overviewHeap {
@@ -163,7 +163,7 @@ func TestServerMemory(t *testing.T) {
 			r["categoryId"] = other
 		}
 		var done struct{ Imported int }
-		want(t, "import", ana.do("POST", "/api/imports", map[string]any{"rows": rs}, &done), http.StatusOK)
+		want(t, "import", ana.do("POST", ana.mine("/imports"), map[string]any{"rows": rs}, &done), http.StatusOK)
 		if done.Imported != len(rs) {
 			t.Fatalf("imported %d", done.Imported)
 		}
@@ -175,10 +175,10 @@ func TestServerMemory(t *testing.T) {
 	for first := 5000; first < 100_000; first += 5000 {
 		add(first)
 	}
-	want(t, "warm", ana.do("GET", "/api/overview", nil, nil), http.StatusOK)
+	want(t, "warm", ana.do("GET", ana.mine("/overview"), nil, nil), http.StatusOK)
 	start := time.Now()
 	for range 10 {
-		ana.do("GET", "/api/overview", nil, nil)
+		ana.do("GET", ana.mine("/overview"), nil, nil)
 	}
 	took := time.Since(start) / 10
 	t.Logf("overview of 100 000 entries: %v", took)

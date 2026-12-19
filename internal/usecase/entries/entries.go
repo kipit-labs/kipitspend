@@ -1,4 +1,4 @@
-// Package entries holds each person's expenses and incomes, their totals, and the month's overview.
+// Package entries holds each space's expenses and incomes, their totals, and the month's overview.
 package entries
 
 import (
@@ -56,25 +56,25 @@ type Input struct {
 	Note     string `json:"note"`
 }
 
-// Add adds a new entry of me's.
-func (s *Service) Add(ctx context.Context, me domain.User, in Input) (domain.Entry, error) {
-	return s.put(ctx, me, ids.New(), in, false)
+// Add adds a new entry to ac's space.
+func (s *Service) Add(ctx context.Context, ac domain.Access, in Input) (domain.Entry, error) {
+	return s.put(ctx, ac, ids.New(), in, false)
 }
 
 // Put adds the entry of id or replaces it: Undo puts a deleted entry back with its id.
-func (s *Service) Put(ctx context.Context, me domain.User, id string, in Input) (domain.Entry, error) {
+func (s *Service) Put(ctx context.Context, ac domain.Access, id string, in Input) (domain.Entry, error) {
 	if !ids.Valid(id) {
 		return domain.Entry{}, domain.ErrNotFound
 	}
-	if err := s.notFromGroup(ctx, me.ID, id); err != nil {
+	if err := s.notFromGroup(ctx, ac.Space.ID, id); err != nil {
 		return domain.Entry{}, err
 	}
-	return s.put(ctx, me, id, in, true)
+	return s.put(ctx, ac, id, in, true)
 }
 
-// notFromGroup is ErrFromGroup for an entry of owner's a group wrote.
-func (s *Service) notFromGroup(ctx context.Context, owner, id string) error {
-	old, err := s.entries.GetEntry(ctx, owner, id)
+// notFromGroup is ErrFromGroup for an entry of space's a group wrote.
+func (s *Service) notFromGroup(ctx context.Context, space, id string) error {
+	old, err := s.entries.GetEntry(ctx, space, id)
 	if err == nil && old.GroupEntryID != "" {
 		return ErrFromGroup
 	}
@@ -84,9 +84,9 @@ func (s *Service) notFromGroup(ctx context.Context, owner, id string) error {
 	return err
 }
 
-func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, mayExist bool) (domain.Entry, error) {
-	e, err := s.Check(ctx, me, in, func() string {
-		if old, err := s.entries.GetEntry(ctx, me.ID, id); mayExist && err == nil {
+func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input, mayExist bool) (domain.Entry, error) {
+	e, err := s.Check(ctx, ac, in, func() string {
+		if old, err := s.entries.GetEntry(ctx, ac.Space.ID, id); mayExist && err == nil {
 			return old.CategoryID
 		}
 		return ""
@@ -97,24 +97,25 @@ func (s *Service) put(ctx context.Context, me domain.User, id string, in Input, 
 	e.ID = id
 	e.UpdatedAt = s.clock.Now()
 	e.CreatedAt = e.UpdatedAt
-	e, err = s.entries.PutEntry(ctx, me.ID, e)
+	e, err = s.entries.PutEntry(ctx, ac.Space.ID, e)
 	if err != nil {
 		return domain.Entry{}, err
 	}
 	if e.Rate != "" {
-		err = s.entries.RememberRate(ctx, me.ID, e.Currency, me.HomeCurrency, e.Rate)
+		err = s.entries.RememberRate(ctx, ac.User.ID, e.Currency, ac.Space.Currency, e.Rate)
 	}
 	return e, err
 }
 
-// Check checks in as an entry of me's in one of their categories, and of their payment methods if any, its home amount
-// worked out. An archived category passes only when kept, asked then, is the category of what is edited: it keeps it.
-func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func() string) (domain.Entry, error) {
-	e, err := Make(me, in)
+// Check checks in as an entry of ac's space in one of its categories, and of the person's payment methods if any, its
+// home amount worked out. An archived category passes only when kept, asked then, is the category of what is edited:
+// it keeps it.
+func (s *Service) Check(ctx context.Context, ac domain.Access, in Input, kept func() string) (domain.Entry, error) {
+	e, err := Make(ac.Space.Currency, in)
 	if err != nil {
 		return domain.Entry{}, err
 	}
-	c, err := s.categories.GetCategory(ctx, me.ID, e.CategoryID)
+	c, err := s.categories.GetCategory(ctx, ac.Space.ID, e.CategoryID)
 	switch {
 	case domain.IsKind(err, domain.ErrNotFound):
 		return domain.Entry{}, invalid("categoryId")
@@ -126,7 +127,7 @@ func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func
 		return domain.Entry{}, ErrCategoryArchived
 	}
 	if e.MethodID != "" {
-		_, err := s.methods.GetMethod(ctx, me.ID, e.MethodID)
+		_, err := s.methods.GetMethod(ctx, ac.User.ID, e.MethodID)
 		if domain.IsKind(err, domain.ErrNotFound) {
 			return domain.Entry{}, invalid("method")
 		}
@@ -137,9 +138,9 @@ func (s *Service) Check(ctx context.Context, me domain.User, in Input, kept func
 	return e, nil
 }
 
-// entry checks in and makes it an entry of me's, its home amount worked out.
-// Make is in as an entry of me's, checked, its home amount worked out; its category isn't looked at.
-func Make(me domain.User, in Input) (domain.Entry, error) {
+// Make is in as an entry of a space in currency, checked, its home amount worked out; its category isn't
+// looked at.
+func Make(currency string, in Input) (domain.Entry, error) {
 	e := domain.Entry{Kind: in.Kind, Date: in.Date, Amount: in.Amount, Currency: in.Currency, CategoryID: in.CategoryID,
 		MethodID: in.MethodID, Note: strings.TrimSpace(in.Note)}
 	switch {
@@ -157,11 +158,11 @@ func Make(me domain.User, in Input) (domain.Entry, error) {
 		return e, domain.ErrUnknownCurrency
 	}
 	e.NoteKey = NoteKey(e.Note)
-	if e.Currency == me.HomeCurrency {
+	if e.Currency == currency {
 		e.HomeAmount = e.Amount
 		return e, nil
 	}
-	to, ok := money.Digits(me.HomeCurrency)
+	to, ok := money.Digits(currency)
 	if !ok {
 		return e, domain.ErrUnknownCurrency
 	}
@@ -173,11 +174,11 @@ func Make(me domain.User, in Input) (domain.Entry, error) {
 	return e, nil
 }
 
-func (s *Service) Delete(ctx context.Context, owner, id string) error {
-	if err := s.notFromGroup(ctx, owner, id); err != nil {
+func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
+	if err := s.notFromGroup(ctx, ac.Space.ID, id); err != nil {
 		return err
 	}
-	return s.entries.DeleteEntry(ctx, owner, id)
+	return s.entries.DeleteEntry(ctx, ac.Space.ID, id)
 }
 
 // Page is a page of entries with the totals of every entry the filter picks; Next is the cursor of the page after,
@@ -188,8 +189,8 @@ type Page struct {
 	Next    string         `json:"next,omitempty"`
 }
 
-// List is a page of the owner's entries f picks, newest first; before is the Next of the page before.
-func (s *Service) List(ctx context.Context, owner string, f domain.EntryFilter, before string) (Page, error) {
+// List is a page of the space's entries f picks, newest first; before is the Next of the page before.
+func (s *Service) List(ctx context.Context, ac domain.Access, f domain.EntryFilter, before string) (Page, error) {
 	if f.Month != "" && !validMonth(f.Month) {
 		return Page{}, invalid("month")
 	}
@@ -204,7 +205,7 @@ func (s *Service) List(ctx context.Context, owner string, f domain.EntryFilter, 
 		f.Before = &domain.Cursor{Date: date, ID: id}
 	}
 	f.Query = NoteKey(f.Query)
-	list, err := s.entries.ListEntries(ctx, owner, f, PageSize+1)
+	list, err := s.entries.ListEntries(ctx, ac.Space.ID, f, PageSize+1)
 	if err != nil {
 		return Page{}, err
 	}
@@ -214,7 +215,7 @@ func (s *Service) List(ctx context.Context, owner string, f domain.EntryFilter, 
 		last := p.Entries[PageSize-1]
 		p.Next = last.Date + "_" + last.ID
 	}
-	p.Totals, err = s.entries.EntryTotals(ctx, owner, f)
+	p.Totals, err = s.entries.EntryTotals(ctx, ac.Space.ID, f)
 	return p, err
 }
 

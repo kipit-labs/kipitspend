@@ -8,12 +8,12 @@ import (
 )
 
 func (a *API) mountBudgets(mux *http.ServeMux, bs *budgets.Service) {
-	mux.HandleFunc("GET /api/budgets", func(w http.ResponseWriter, r *http.Request) {
-		list, err := bs.List(r.Context(), a.me(r).ID)
+	mux.HandleFunc("GET /api/spaces/{space}/budgets", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		list, err := bs.List(r.Context(), ac)
 		a.reply(w, http.StatusOK, list, err)
-	})
+	}))
 	// {categoryId, monthLimit}: categoryId null or "" is the overall limit, monthLimit null or 0 removes it.
-	mux.HandleFunc("PUT /api/budgets", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/spaces/{space}/budgets", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var b struct {
 			CategoryID *string `json:"categoryId"`
 			MonthLimit *int64  `json:"monthLimit"`
@@ -26,7 +26,7 @@ func (a *API) mountBudgets(mux *http.ServeMux, bs *budgets.Service) {
 			if b.MonthLimit != nil {
 				set.MonthLimit = *b.MonthLimit
 			}
-			a.reply(w, http.StatusNoContent, nil, bs.Set(r.Context(), a.me(r).ID, set))
+			a.reply(w, http.StatusNoContent, nil, bs.Set(r.Context(), ac, set))
 		}
-	})
+	}))
 }

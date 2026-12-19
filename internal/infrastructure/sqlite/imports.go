@@ -12,10 +12,10 @@ import (
 
 var _ domain.ImportRepository = (*Store)(nil)
 
-func (s *Store) EntryKeys(ctx context.Context, owner, from, to string) ([]domain.EntryKey, error) {
+func (s *Store) EntryKeys(ctx context.Context, space, from, to string) ([]domain.EntryKey, error) {
 	var out []domain.EntryKey
 	rows, err := s.db.NewSelect().Model((*entryRow)(nil)).Column("date", "kind", "amount", "note_key").
-		Where("owner_id = ? AND date >= ? AND date <= ?", owner, from, to).Rows(ctx)
+		Where("space_id = ? AND date >= ? AND date <= ?", space, from, to).Rows(ctx)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -30,9 +30,9 @@ func (s *Store) EntryKeys(ctx context.Context, owner, from, to string) ([]domain
 	return out, rows.Err()
 }
 
-func (s *Store) EachNoteCategory(ctx context.Context, owner string, fn func(domain.Kind, string, string)) error {
+func (s *Store) EachNoteCategory(ctx context.Context, space string, fn func(domain.Kind, string, string)) error {
 	rows, err := s.db.NewSelect().Model((*entryRow)(nil)).Column("kind", "note_key", "category_id").
-		Where("owner_id = ? AND note_key != ''", owner).Order("date", "id").Rows(ctx)
+		Where("space_id = ? AND note_key != ''", space).Order("date", "id").Rows(ctx)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -48,13 +48,13 @@ func (s *Store) EachNoteCategory(ctx context.Context, owner string, fn func(doma
 	return rows.Err()
 }
 
-func (s *Store) AddEntries(ctx context.Context, owner string, es []domain.Entry) error {
+func (s *Store) AddEntries(ctx context.Context, space string, es []domain.Entry) error {
 	if len(es) == 0 {
 		return nil
 	}
 	rows := make([]entryRow, len(es))
 	for i, e := range es {
-		rows[i] = newEntryRow(owner, e)
+		rows[i] = newEntryRow(space, e)
 	}
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		// SQLite takes at most 32 766 values a statement: 13 columns, 1 000 rows a batch.
@@ -69,11 +69,11 @@ func (s *Store) AddEntries(ctx context.Context, owner string, es []domain.Entry)
 }
 
 // EachEntry reads a page at a time: fn (a slow download) never holds the database's one connection.
-func (s *Store) EachEntry(ctx context.Context, owner string, fn func(domain.Entry) error) error {
+func (s *Store) EachEntry(ctx context.Context, space string, fn func(domain.Entry) error) error {
 	var after domain.Cursor
 	for {
 		var page []entryRow
-		q := s.db.NewSelect().Model(&page).Where("owner_id = ?", owner)
+		q := s.db.NewSelect().Model(&page).Where("space_id = ?", space)
 		if after.ID != "" {
 			q = q.Where("(date, id) > (?, ?)", after.Date, after.ID)
 		}

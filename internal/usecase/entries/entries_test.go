@@ -99,7 +99,7 @@ func (f *fakeRepo) RememberRate(_ context.Context, _, from, to, rate string) err
 }
 
 var (
-	me      = domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"}
+	me      = domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"})
 	food    = domain.Category{ID: "food", Kind: domain.Expense}
 	salary  = domain.Category{ID: "salary", Kind: domain.Income}
 	old     = domain.Category{ID: "old", Kind: domain.Expense, Archived: true}
@@ -179,7 +179,7 @@ func TestAddRefuses(t *testing.T) {
 	if len(f.es) != 0 || len(f.rates) != 0 {
 		t.Fatalf("stored %v %v", f.es, f.rates)
 	}
-	if _, err := s.Add(ctx, domain.User{HomeCurrency: "XXX"}, Input{Kind: domain.Expense, Date: "2026-12-18", Amount: 1,
+	if _, err := s.Add(ctx, domain.PersonalAccess(domain.User{HomeCurrency: "XXX"}), Input{Kind: domain.Expense, Date: "2026-12-18", Amount: 1,
 		Currency: "USD", Rate: "1", CategoryID: "food"}); !errors.Is(err, domain.ErrUnknownCurrency) {
 		t.Errorf("unknown home currency: %v", err)
 	}
@@ -216,18 +216,18 @@ func TestList(t *testing.T) {
 	for i := range PageSize + 1 {
 		f.list = append(f.list, domain.Entry{ID: ids.New(), Date: "2026-12-01", Amount: int64(i)})
 	}
-	p, err := s.List(ctx, "me", domain.EntryFilter{Month: "2026-12", Query: "  Lunch  WITH "}, "")
+	p, err := s.List(ctx, me, domain.EntryFilter{Month: "2026-12", Query: "  Lunch  WITH "}, "")
 	if err != nil || len(p.Entries) != PageSize || p.Next != "2026-12-01_"+f.list[PageSize-1].ID || p.Totals.Expense != 2 {
 		t.Fatalf("page of %d, next %q, %v", len(p.Entries), p.Next, err)
 	}
 	if f.filters[0].Query != "lunch with" {
 		t.Fatalf("query %q", f.filters[0].Query)
 	}
-	if _, err := s.List(ctx, "me", domain.EntryFilter{}, p.Next); err != nil || *f.filters[1].Before != (domain.Cursor{Date: "2026-12-01", ID: f.list[PageSize-1].ID}) {
+	if _, err := s.List(ctx, me, domain.EntryFilter{}, p.Next); err != nil || *f.filters[1].Before != (domain.Cursor{Date: "2026-12-01", ID: f.list[PageSize-1].ID}) {
 		t.Fatalf("next page from %+v, %v", f.filters[1].Before, err)
 	}
 	f.list = f.list[:3]
-	if p, _ := s.List(ctx, "me", domain.EntryFilter{}, ""); p.Next != "" || len(p.Entries) != 3 {
+	if p, _ := s.List(ctx, me, domain.EntryFilter{}, ""); p.Next != "" || len(p.Entries) != 3 {
 		t.Fatalf("last page %+v", p)
 	}
 	for _, bad := range []struct {
@@ -240,7 +240,7 @@ func TestList(t *testing.T) {
 		{domain.EntryFilter{}, "2026-12-01_nope"},
 		{domain.EntryFilter{}, "nope_" + ids.New()},
 	} {
-		if _, err := s.List(ctx, "me", bad.f, bad.before); !errors.Is(err, ErrInvalid) {
+		if _, err := s.List(ctx, me, bad.f, bad.before); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%+v %q: %v", bad.f, bad.before, err)
 		}
 	}
