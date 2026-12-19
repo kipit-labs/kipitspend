@@ -19,6 +19,9 @@ test("entries: add, find, edit, delete and undo", async ({ page, account: _ }) =
   await dialog.getByLabel("Amount").fill("10");
   await dialog.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: "USD" }).click();
+  // The closed select hands focus back to its trigger a tick after the page stops being aria-hidden: typing before
+  // that would land on the trigger.
+  await expect(dialog.getByRole("combobox", { name: "Currency" })).toBeFocused();
   await dialog.getByLabel("1 USD in EUR").fill("0.9");
   await expect(dialog.getByText("That is €9.00")).toBeVisible();
   await dialog.getByLabel("Note").fill("Diner");
