@@ -1,4 +1,4 @@
-import { expect, home, navTo, openSwitcher, test } from "./fixtures";
+import { expect, home, join, navTo, openSwitcher, test } from "./fixtures";
 
 // A flat's rent, added once from its ledger as a monthly entry: this month's is made at once, shared, and the space's
 // Recurring, Overview and Budgets pages all count it, apart from the personal ones. The app reopens in the flat.
@@ -58,4 +58,22 @@ test("spaces: a shared space's recurring, overview and budgets", async ({ page, 
   await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/spaces/${id}/overview$`));
   await expect(home(page)).toBeVisible();
+});
+
+// Someone who isn't a member opens a space's pages by their address: they land on their own overview, see none of
+// its money, and the API answers 404.
+test("spaces: a non-member gets none of it", async ({ page, account: _, stranger, baseURL }) => {
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Private", kind: "other", currency: "EUR", budget: 0, weight: 1, members: [] },
+  });
+  expect(res.ok(), "space").toBeTruthy();
+  const { id }: { id: string } = await res.json();
+  await join(stranger, baseURL, "Cy");
+  for (const at of [`/spaces/${id}`, `/spaces/${id}/overview`, `/spaces/${id}/recurring`]) {
+    await stranger.goto(at);
+    await expect(home(stranger)).toBeVisible();
+    await expect(stranger).toHaveURL(/\/$/);
+  }
+  await expect(stranger.getByText("Private")).toHaveCount(0);
+  expect((await stranger.request.get(`/api/spaces/${id}/ledger`)).status()).toBe(404);
 });

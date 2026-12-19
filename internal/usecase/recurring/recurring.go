@@ -53,11 +53,17 @@ func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Recurrin
 
 // Create adds a template to ac's space, its first entry on in.Date, its entries made by the person's today.
 func (s *Service) Create(ctx context.Context, ac domain.Access, in Input) (domain.Recurring, error) {
+	if err := ac.Can(domain.Editor); err != nil {
+		return domain.Recurring{}, err
+	}
 	return s.put(ctx, ac, domain.Recurring{ID: ids.New(), CreatedBy: ac.User.ID}, in)
 }
 
 // Replace changes the template of id; its next entry is on in.Date.
 func (s *Service) Replace(ctx context.Context, ac domain.Access, id string, in Input) (domain.Recurring, error) {
+	if err := ac.Can(domain.Editor); err != nil {
+		return domain.Recurring{}, err
+	}
 	old, err := s.repo.GetRecurring(ctx, ac.Space.ID, id)
 	if err != nil {
 		return domain.Recurring{}, err

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 	"testing"
@@ -65,4 +66,21 @@ func TestJourneyShareLinks(t *testing.T) {
 
 	want(t, "revoke", ana.do("DELETE", base+"/links/"+l.ID, nil, nil), http.StatusNoContent)
 	want(t, "revoked", family.do("GET", "/api/shared/"+l.Token, nil, nil), http.StatusNotFound, "not_found")
+
+	// A link whose time ran out reads nothing either, and is no longer listed.
+	want(t, "share again", ana.do("POST", base+"/links", map[string]int{"days": 1}, &l), http.StatusCreated)
+	want(t, "the family reads again", family.do("GET", "/api/shared/"+l.Token, nil, nil), http.StatusOK)
+	db, err := sql.Open("sqlite", app.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec("UPDATE space_links SET expires_at = '2000-01-01 00:00:00+00:00' WHERE id = ?", l.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "expired", family.do("GET", "/api/shared/"+l.Token, nil, nil), http.StatusNotFound, "not_found")
+	want(t, "links", ana.do("GET", base+"/links", nil, &ls), http.StatusOK)
+	if len(ls) != 0 {
+		t.Fatalf("expired listed %+v", ls)
+	}
 }

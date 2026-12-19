@@ -12,8 +12,11 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
 - Privacy: money belongs to a space (`docs/design.md`, Spaces). A route of a space resolves the caller's
   `domain.Access` first (`spaces.Service.Access`, in `inSpace`); every use case takes it, and every repository method
   that reads or writes money takes the space's id (the person's id for their payment methods, mappings and rates).
-  A space you aren't a member of is `404 not_found`, admins included; no admin route lists or reads money. The one
-  exception: a group's share link (read-only, that group only, until it expires or is revoked).
+  A space you aren't a member of is `404 not_found`, admins included; no admin route lists or reads money. In a
+  shared space the use case checks the role (`Access.Can`: viewer reads, editor writes money, owner runs the space)
+  before it reads its input: `403 forbidden_role`. A personal space's own writes (plain entries, import) are
+  `409 shared_space_entry` in a shared one. The one exception: a shared space's link (read-only, that space only,
+  until it expires or is revoked).
 - Small is the point: RAM budgets are in `docs/design.md` (Memory budgets). No dependency for a few lines, Go or web
   (the CSV parser and money formatting are our own code).
 - Clean architecture, dependencies point inward: `internal/domain` (entities, ports, coded errors, rules several use
@@ -65,7 +68,8 @@ The tests are the safety net that lets agents change code: a change is done when
 | API end to end | `cmd/kipitspend/journey*_test.go`: the real `wire()` over HTTP on SQLite | user journeys across every layer |
 | UI end to end | `web/e2e/*.e2e.ts` (Playwright): the real binary on a fresh database, WebKit at iPhone size and desktop Chromium | user journeys in a browser, both layouts, uncaught page errors |
 
-- A new route goes into `routeAccess`, and its test checks that a second account gets `404` on the first one's data;
+- A new route goes into `routeAccess`, a space's with the least role it needs (`TestSpaceRoutesByRole`), and its test
+  checks that a second account gets `404` on the first one's data;
   a new user-facing flow adds or extends a journey in both end-to-end suites (API, and UI for what users tap).
 - UI tests find elements by role and label, as users and screen readers do, never by CSS class or test id: an element
   a test cannot find by name is an accessibility bug. They wait on state or responses, never on timeouts. Any

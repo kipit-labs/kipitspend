@@ -32,6 +32,8 @@ type testApp struct {
 	// wait returns once the emails under way are sent.
 	wait func()
 	st   *sqlite.Store
+	// path is the database's file, for what no route can do (a link's time running out).
+	path string
 	// sync pulls kipitid's changes now, nil when not connected to it.
 	sync func(context.Context) error
 }
@@ -45,12 +47,15 @@ func newTestApp(t *testing.T) *testApp {
 // newTestAppWith is newTestApp with set changing the config.
 func newTestAppWith(t *testing.T, set func(*config.Config)) *testApp {
 	t.Helper()
-	st, err := sqlite.Open(context.Background(), filepath.Join(t.TempDir(), "kipitspend.db"))
+	path := filepath.Join(t.TempDir(), "kipitspend.db")
+	st, err := sqlite.Open(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return serveStore(t, st, set)
+	a := serveStore(t, st, set)
+	a.path = path
+	return a
 }
 
 // restarted serves a's database again, with set changing the config.

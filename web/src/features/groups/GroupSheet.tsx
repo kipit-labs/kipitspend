@@ -79,8 +79,9 @@ function Fields({ close }: { close: () => void }) {
         weight,
         members: rows.map(({ userId, name, weight }) => ({ userId, name, weight })),
       }),
-    onSuccess: (g) => {
-      void qc.invalidateQueries({ queryKey: ["spaces"] });
+    onSuccess: async (g) => {
+      // In the list before its page opens: a space not in it is left for the home.
+      await qc.invalidateQueries({ queryKey: ["spaces"] });
       close();
       void navigate(`/spaces/${g.id}`);
     },

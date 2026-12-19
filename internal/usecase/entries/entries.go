@@ -69,8 +69,8 @@ func (s *Service) Put(ctx context.Context, ac domain.Access, id string, in Input
 	return s.put(ctx, ac, id, in, true)
 }
 
-// plain is ErrShared in a shared space: an entry there has who paid and shares, written by its ledger.
-func plain(ac domain.Access) error {
+// Plain is ErrShared in a shared space: an entry there has who paid and shares, written by its ledger.
+func Plain(ac domain.Access) error {
 	if ac.Space.Kind != domain.Personal {
 		return ErrShared
 	}
@@ -78,7 +78,7 @@ func plain(ac domain.Access) error {
 }
 
 func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input, mayExist bool) (domain.Entry, error) {
-	if err := plain(ac); err != nil {
+	if err := Plain(ac); err != nil {
 		return domain.Entry{}, err
 	}
 	e, err := s.Check(ctx, ac, in, func() string {
@@ -174,7 +174,7 @@ func Make(currency string, in Input) (domain.Entry, error) {
 }
 
 func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
-	if err := plain(ac); err != nil {
+	if err := Plain(ac); err != nil {
 		return err
 	}
 	if err := ac.Can(domain.Editor); err != nil {
