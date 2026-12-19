@@ -1,4 +1,4 @@
-// Package categories holds each person's categories: seeded on first use in their language, then theirs to rename,
+// Package categories holds each space's categories: seeded on first use in their language, then theirs to rename,
 // reorder and archive.
 package categories
 
@@ -34,17 +34,17 @@ type Service struct {
 
 func NewService(repo domain.CategoryRepository) *Service { return &Service{repo: repo} }
 
-// List is every category of the owner's, archived ones too, by kind and position. The first call seeds them in
-// language.
-func (s *Service) List(ctx context.Context, owner, language string) ([]domain.Category, error) {
-	cs, err := s.repo.ListCategories(ctx, owner)
+// List is every category of ac's space, archived ones too, by kind and position. The first call seeds them in the
+// person's language.
+func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Category, error) {
+	cs, err := s.repo.ListCategories(ctx, ac.Space.ID)
 	if err != nil || len(cs) > 0 {
 		return cs, err
 	}
-	if err := s.repo.SeedCategories(ctx, owner, seed(language)); err != nil {
+	if err := s.repo.SeedCategories(ctx, ac.Space.ID, seed(ac.User.Language)); err != nil {
 		return nil, err
 	}
-	return s.repo.ListCategories(ctx, owner)
+	return s.repo.ListCategories(ctx, ac.Space.ID)
 }
 
 // New is a category to add.
@@ -55,12 +55,12 @@ type New struct {
 	Colour string      `json:"colour"`
 }
 
-func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Category, error) {
+func (s *Service) Create(ctx context.Context, ac domain.Access, n New) (domain.Category, error) {
 	c := domain.Category{Kind: n.Kind, Name: strings.TrimSpace(n.Name), Icon: n.Icon, Colour: n.Colour}
 	if err := valid(c); err != nil {
 		return domain.Category{}, err
 	}
-	c, err := s.repo.CreateCategory(ctx, owner, c)
+	c, err := s.repo.CreateCategory(ctx, ac.Space.ID, c)
 	return c, taken(err)
 }
 
@@ -72,8 +72,8 @@ type Edit struct {
 	Archived *bool   `json:"archived"`
 }
 
-func (s *Service) Update(ctx context.Context, owner, id string, e Edit) (domain.Category, error) {
-	c, err := s.repo.GetCategory(ctx, owner, id)
+func (s *Service) Update(ctx context.Context, ac domain.Access, id string, e Edit) (domain.Category, error) {
+	c, err := s.repo.GetCategory(ctx, ac.Space.ID, id)
 	if err != nil {
 		return domain.Category{}, err
 	}
@@ -95,12 +95,12 @@ func (s *Service) Update(ctx context.Context, owner, id string, e Edit) (domain.
 	if err := valid(c); err != nil {
 		return domain.Category{}, err
 	}
-	return c, taken(s.repo.UpdateCategory(ctx, owner, c))
+	return c, taken(s.repo.UpdateCategory(ctx, ac.Space.ID, c))
 }
 
-// Order puts the owner's categories of kind in the order of ids, which lists each of them once.
-func (s *Service) Order(ctx context.Context, owner string, kind domain.Kind, ids []string) error {
-	cs, err := s.repo.ListCategories(ctx, owner)
+// Order puts the space's categories of kind in the order of ids, which lists each of them once.
+func (s *Service) Order(ctx context.Context, ac domain.Access, kind domain.Kind, ids []string) error {
+	cs, err := s.repo.ListCategories(ctx, ac.Space.ID)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func (s *Service) Order(ctx context.Context, owner string, kind domain.Kind, ids
 	if len(have) == 0 || !slices.Equal(sorted, have) {
 		return ErrOrder
 	}
-	return s.repo.OrderCategories(ctx, owner, ids)
+	return s.repo.OrderCategories(ctx, ac.Space.ID, ids)
 }
 
 func valid(c domain.Category) error {

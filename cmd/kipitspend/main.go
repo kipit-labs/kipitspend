@@ -35,6 +35,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
+	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 	"github.com/kipit-labs/kipitspend/web"
 )
@@ -219,7 +220,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
-		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
+		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}), Spaces: spaces.NewService(st),
 		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st)}
 	services.Recurring = recurring.NewService(st, services.Entries, domain.SystemClock{})
 	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st, Users: st, Categories: st, Ledger: st},

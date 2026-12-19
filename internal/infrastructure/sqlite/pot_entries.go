@@ -149,7 +149,8 @@ func (s *Store) SetMirrors(ctx context.Context, user, group string, es []domain.
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
-		_, err := tx.NewDelete().Model((*entryRow)(nil)).Where("owner_id = ?", user).
+		// Their personal space's, whose id is theirs.
+		_, err := tx.NewDelete().Model((*entryRow)(nil)).Where("space_id = ?", user).
 			Where("pot_entry_id IN (SELECT id FROM pot_entries WHERE pot_id = ?)", group).Exec(ctx)
 		if err != nil {
 			return err

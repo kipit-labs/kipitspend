@@ -3,11 +3,13 @@ import { expect, navTo, test } from "./fixtures";
 // A person limits all spending and one category, sees what is left and what is over, here and on the overview, then
 // removes a limit.
 test("budgets: set, measure, remove", async ({ page, account: _ }) => {
-  const cats: { id: string; name: string }[] = await (await page.request.get("/api/categories")).json();
+  const [personal]: { id: string }[] = await (await page.request.get("/api/spaces")).json();
+  const mine = `/api/spaces/${personal.id}`;
+  const cats: { id: string; name: string }[] = await (await page.request.get(`${mine}/categories`)).json();
   const food = cats.find((c) => c.name === "Food")!.id;
   const today = new Date();
   const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
-  const res = await page.request.post("/api/entries", { data: { kind: "expense", date, amount: 12000, currency: "EUR", categoryId: food } });
+  const res = await page.request.post(`${mine}/entries`, { data: { kind: "expense", date, amount: 12000, currency: "EUR", categoryId: food } });
   expect(res.ok(), "entry").toBeTruthy();
 
   await navTo(page, "Budgets");

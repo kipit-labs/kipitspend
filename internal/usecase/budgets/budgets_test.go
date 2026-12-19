@@ -1,6 +1,8 @@
 package budgets
 
 import (
+	"github.com/kipit-labs/kipitid/accounts"
+
 	"context"
 	"errors"
 	"testing"
@@ -35,7 +37,7 @@ func TestSet(t *testing.T) {
 	s := NewService(f, f)
 	ctx := context.Background()
 	for _, b := range []domain.Budget{{MonthLimit: 100}, {CategoryID: "food", MonthLimit: 5}, {CategoryID: "food"}} {
-		if err := s.Set(ctx, "me", b); err != nil {
+		if err := s.Set(ctx, me, b); err != nil {
 			t.Errorf("%+v: %v", b, err)
 		}
 	}
@@ -45,11 +47,13 @@ func TestSet(t *testing.T) {
 		{CategoryID: "salary", MonthLimit: 1}:    ErrCategory,
 		{CategoryID: "someone's", MonthLimit: 1}: ErrCategory,
 	} {
-		if err := s.Set(ctx, "me", b); !errors.Is(err, want) {
+		if err := s.Set(ctx, me, b); !errors.Is(err, want) {
 			t.Errorf("%+v: %v, want %v", b, err, want)
 		}
 	}
-	if got, _ := s.List(ctx, "me"); len(got) != 3 {
+	if got, _ := s.List(ctx, me); len(got) != 3 {
 		t.Fatalf("stored %+v", got)
 	}
 }
+
+var me = domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me"}})

@@ -112,7 +112,7 @@ type ownEntry struct {
 func ownEntries(t *testing.T, c *client) []ownEntry {
 	t.Helper()
 	var page struct{ Entries []ownEntry }
-	want(t, "own entries", c.do("GET", "/api/entries", nil, &page), http.StatusOK)
+	want(t, "own entries", c.do("GET", c.mine("/entries"), nil, &page), http.StatusOK)
 	return page.Entries
 }
 
@@ -199,8 +199,8 @@ func TestJourneyGroupMoney(t *testing.T) {
 		t.Fatalf("bo's category %s, want Shared %s", mine[0].CategoryID, shared)
 	}
 	in := map[string]any{"kind": "expense", "date": "2027-01-15", "amount": 1, "currency": "EUR", "categoryId": shared}
-	want(t, "edit a group's", bo.do("PUT", "/api/entries/"+mine[0].ID, in, nil), http.StatusForbidden, "from_group")
-	want(t, "delete a group's", bo.do("DELETE", "/api/entries/"+mine[0].ID, nil, nil), http.StatusForbidden, "from_group")
+	want(t, "edit a group's", bo.do("PUT", bo.mine("/entries/")+mine[0].ID, in, nil), http.StatusForbidden, "from_group")
+	want(t, "delete a group's", bo.do("DELETE", bo.mine("/entries/")+mine[0].ID, nil, nil), http.StatusForbidden, "from_group")
 
 	// Ana paid the dinner after all: it moves to her.
 	want(t, "edit", ana.do("PUT", base+"/entries/"+dinner, map[string]any{"kind": "spent", "date": "2027-01-15", "amount": 6400,

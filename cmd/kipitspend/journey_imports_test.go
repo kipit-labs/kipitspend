@@ -16,7 +16,7 @@ func TestJourneyImports(t *testing.T) {
 	food := byName(t, mustCategories(t, ana), "expense", "Food")
 	var card struct{ ID string }
 	want(t, "method", ana.do("POST", "/api/payment-methods", map[string]string{"name": "Card"}, &card), http.StatusCreated)
-	want(t, "add", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-11-02", "amount": 350,
+	want(t, "add", ana.do("POST", ana.mine("/entries"), map[string]any{"kind": "expense", "date": "2026-11-02", "amount": 350,
 		"currency": "EUR", "categoryId": food, "note": "CB 1234 Bakery", "methodId": card.ID}, nil), http.StatusCreated)
 
 	rows := []map[string]any{
@@ -27,7 +27,7 @@ func TestJourneyImports(t *testing.T) {
 		Duplicate  bool
 		CategoryID string
 	}
-	want(t, "check", ana.do("POST", "/api/imports/check", map[string]any{"rows": rows}, &checked), http.StatusOK)
+	want(t, "check", ana.do("POST", ana.mine("/imports/check"), map[string]any{"rows": rows}, &checked), http.StatusOK)
 	if len(checked) != 2 || !checked[0].Duplicate || checked[0].CategoryID != food || checked[1].Duplicate {
 		t.Fatalf("checked %+v", checked)
 	}
@@ -35,16 +35,16 @@ func TestJourneyImports(t *testing.T) {
 	key := "Date;Label;Amount"
 	in := map[string]any{"rows": rows, "headerKey": key, "mapping": map[string]int{"date": 0}}
 	var done struct{ Imported, Skipped int }
-	want(t, "import", ana.do("POST", "/api/imports", in, &done), http.StatusOK)
+	want(t, "import", ana.do("POST", ana.mine("/imports"), in, &done), http.StatusOK)
 	if done.Imported != 1 || done.Skipped != 1 {
 		t.Fatalf("imported %+v", done)
 	}
-	want(t, "again", ana.do("POST", "/api/imports", in, &done), http.StatusOK)
+	want(t, "again", ana.do("POST", ana.mine("/imports"), in, &done), http.StatusOK)
 	if done.Imported != 0 || done.Skipped != 2 {
 		t.Fatalf("again %+v", done)
 	}
 	in["rows"] = []map[string]any{rows[1], {"date": "2026-11-04", "kind": "expense", "amount": -1, "categoryId": food}}
-	r := ana.do("POST", "/api/imports", in, nil)
+	r := ana.do("POST", ana.mine("/imports"), in, nil)
 	want(t, "bad row", r, http.StatusBadRequest, "invalid_amount")
 	if !strings.Contains(r.String(), `"row":2`) {
 		t.Fatalf("bad row: %s", r)
@@ -57,9 +57,9 @@ func TestJourneyImports(t *testing.T) {
 	want(t, "admin mapping", adm.do("GET", "/api/imports/mappings/"+url.PathEscape(key), nil, nil), http.StatusNotFound, "not_found")
 
 	// A note a spreadsheet would run as a formula goes out quoted.
-	want(t, "formula note", ana.do("POST", "/api/entries", map[string]any{"kind": "expense", "date": "2026-11-04", "amount": 100,
+	want(t, "formula note", ana.do("POST", ana.mine("/entries"), map[string]any{"kind": "expense", "date": "2026-11-04", "amount": 100,
 		"currency": "EUR", "categoryId": food, "note": "=HYPERLINK(\"http://x\")"}, nil), http.StatusCreated)
-	exp := ana.do("GET", "/api/export.csv", nil, nil)
+	exp := ana.do("GET", ana.mine("/export.csv"), nil, nil)
 	want(t, "export", exp, http.StatusOK)
 	if !strings.HasPrefix(exp.header.Get("Content-Disposition"), `attachment; filename="kipitspend-`) {
 		t.Fatalf("disposition %q", exp.header.Get("Content-Disposition"))
@@ -70,7 +70,7 @@ func TestJourneyImports(t *testing.T) {
 		`2026-11-04,expense,1.00,EUR,1.00,,Food,"'=HYPERLINK(""http://x"")",`+"\n"; got != w {
 		t.Fatalf("export\n%s\nwant\n%s", got, w)
 	}
-	if got := adm.do("GET", "/api/export.csv", nil, nil).String(); strings.Count(got, "\n") != 1 {
+	if got := adm.do("GET", adm.mine("/export.csv"), nil, nil).String(); strings.Count(got, "\n") != 1 {
 		t.Fatalf("admin exports %q", got)
 	}
 }

@@ -13,7 +13,7 @@ const (
 	Income  Kind = "income"
 )
 
-// Category groups a person's entries of one kind. Archived, it leaves the choices but keeps its entries; the Other
+// Category groups a space's entries of one kind. Archived, it leaves the choices but keeps its entries; the Other
 // one of each kind is never archived.
 type Category struct {
 	ID       string `json:"id"`
@@ -27,7 +27,7 @@ type Category struct {
 }
 
 // Entry is an expense or an income: Amount (positive, minor units) in Currency as typed, and HomeAmount, the same in
-// the owner's home currency (Amount × Rate, Rate "" in the home currency).
+// the space's currency (Amount × Rate, Rate "" in the space's currency).
 type Entry struct {
 	ID         string `json:"id"`
 	Kind       Kind   `json:"kind"`
@@ -81,35 +81,36 @@ type CategoryTotal struct {
 	Amount     int64  `json:"amount"`
 }
 
-// CategoryRepository keeps each person's categories. Every method takes the owner: another's is ErrNotFound.
+// CategoryRepository keeps each space's categories. Every method takes the space: another's is ErrNotFound.
 type CategoryRepository interface {
-	ListCategories(ctx context.Context, owner string) ([]Category, error)
-	// SeedCategories adds cs when the owner has none yet, else nothing.
-	SeedCategories(ctx context.Context, owner string, cs []Category) error
-	GetCategory(ctx context.Context, owner, id string) (Category, error)
+	ListCategories(ctx context.Context, space string) ([]Category, error)
+	// SeedCategories adds cs when the space has none yet, else nothing.
+	SeedCategories(ctx context.Context, space string, cs []Category) error
+	GetCategory(ctx context.Context, space, id string) (Category, error)
 	// CreateCategory adds c last of its kind and returns it; ErrConflict for a name the kind has.
-	CreateCategory(ctx context.Context, owner string, c Category) (Category, error)
+	CreateCategory(ctx context.Context, space string, c Category) (Category, error)
 	// UpdateCategory saves c's name, icon, colour and archived; ErrConflict for a name the kind has.
-	UpdateCategory(ctx context.Context, owner string, c Category) error
+	UpdateCategory(ctx context.Context, space string, c Category) error
 	// OrderCategories sets the positions of the categories ids, in that order.
-	OrderCategories(ctx context.Context, owner string, ids []string) error
+	OrderCategories(ctx context.Context, space string, ids []string) error
 }
 
-// EntryRepository keeps each person's entries. Every method takes the owner: another's is ErrNotFound.
+// EntryRepository keeps each space's entries. Every method takes the space, but the rates (the person's): another's
+// is ErrNotFound.
 type EntryRepository interface {
-	GetEntry(ctx context.Context, owner, id string) (Entry, error)
-	// PutEntry adds e or replaces the owner's entry of its id, and returns it as stored; ErrNotFound when the id is
-	// another person's.
-	PutEntry(ctx context.Context, owner string, e Entry) (Entry, error)
-	DeleteEntry(ctx context.Context, owner, id string) error
+	GetEntry(ctx context.Context, space, id string) (Entry, error)
+	// PutEntry adds e or replaces the space's entry of its id, and returns it as stored; ErrNotFound when the id is
+	// another space's.
+	PutEntry(ctx context.Context, space string, e Entry) (Entry, error)
+	DeleteEntry(ctx context.Context, space, id string) error
 	// ListEntries are the entries f picks, newest first, at most limit.
-	ListEntries(ctx context.Context, owner string, f EntryFilter, limit int) ([]Entry, error)
+	ListEntries(ctx context.Context, space string, f EntryFilter, limit int) ([]Entry, error)
 	// EntryTotals add up every entry f picks, Before aside.
-	EntryTotals(ctx context.Context, owner string, f EntryFilter) (Totals, error)
+	EntryTotals(ctx context.Context, space string, f EntryFilter) (Totals, error)
 	// MonthTotals are the totals of the months from from to to (YYYY-MM, both included) that have entries.
-	MonthTotals(ctx context.Context, owner, from, to string) ([]MonthTotals, error)
+	MonthTotals(ctx context.Context, space, from, to string) ([]MonthTotals, error)
 	// CategoryTotals add up the month's entries of kind by category, the largest first.
-	CategoryTotals(ctx context.Context, owner, month string, kind Kind) ([]CategoryTotal, error)
+	CategoryTotals(ctx context.Context, space, month string, kind Kind) ([]CategoryTotal, error)
 	// LastRate is the rate the owner last used from one currency to another; ErrNotFound for none.
 	LastRate(ctx context.Context, owner, from, to string) (string, error)
 	RememberRate(ctx context.Context, owner, from, to, rate string) error
@@ -118,15 +119,15 @@ type EntryRepository interface {
 // ErrUnknownCurrency is a currency code money doesn't know.
 var ErrUnknownCurrency = Coded(ErrInvalid, "unknown_currency", "unknown currency")
 
-// Budget is a monthly limit in the home currency on a spending category, or on all spending for CategoryID "".
+// Budget is a monthly limit in the space's currency on a spending category, or on all spending for CategoryID "".
 type Budget struct {
 	CategoryID string `json:"categoryId"`
 	MonthLimit int64  `json:"monthLimit"`
 }
 
-// BudgetRepository keeps each person's limits. Every method takes the owner.
+// BudgetRepository keeps each space's limits. Every method takes the space.
 type BudgetRepository interface {
-	ListBudgets(ctx context.Context, owner string) ([]Budget, error)
+	ListBudgets(ctx context.Context, space string) ([]Budget, error)
 	// SetBudget adds or replaces the limit of b's category; a MonthLimit of 0 removes it.
-	SetBudget(ctx context.Context, owner string, b Budget) error
+	SetBudget(ctx context.Context, space string, b Budget) error
 }

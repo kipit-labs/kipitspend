@@ -15,7 +15,7 @@ type entryRow struct {
 	bun.BaseModel `bun:"table:entries,alias:e"`
 
 	ID          string `bun:"id,pk"`
-	OwnerID     string
+	SpaceID     string
 	Kind        domain.Kind
 	Date        string
 	Amount      int64
@@ -40,15 +40,15 @@ func (r entryRow) domain() domain.Entry {
 		GroupEntryID: r.PotEntryID, GroupID: r.PotID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
-func newEntryRow(owner string, e domain.Entry) entryRow {
-	return entryRow{ID: e.ID, OwnerID: owner, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
+func newEntryRow(space string, e domain.Entry) entryRow {
+	return entryRow{ID: e.ID, SpaceID: space, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
 		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, RecurringID: e.RecurringID,
 		MethodID: e.MethodID, PotEntryID: e.GroupEntryID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 }
 
-func (s *Store) GetEntry(ctx context.Context, owner, id string) (domain.Entry, error) {
+func (s *Store) GetEntry(ctx context.Context, space, id string) (domain.Entry, error) {
 	var r entryRow
-	err := withPot(s.db.NewSelect().Model(&r)).Where("e.id = ? AND e.owner_id = ?", id, owner).Scan(ctx)
+	err := withPot(s.db.NewSelect().Model(&r)).Where("e.id = ? AND e.space_id = ?", id, space).Scan(ctx)
 	return r.domain(), mapErr(err)
 }
 
@@ -57,25 +57,25 @@ func withPot(q *bun.SelectQuery) *bun.SelectQuery {
 	return q.ColumnExpr("?TableColumns").ColumnExpr("(SELECT pot_id FROM pot_entries WHERE id = e.pot_entry_id) AS pot_id")
 }
 
-func (s *Store) PutEntry(ctx context.Context, owner string, e domain.Entry) (domain.Entry, error) {
-	r := newEntryRow(owner, e)
+func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (domain.Entry, error) {
+	r := newEntryRow(space, e)
 	// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry.
 	err := s.db.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
 		Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 		Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
 		Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
 		Set("updated_at = excluded.updated_at").
-		Where("e.owner_id = excluded.owner_id").Returning("created_at, recurring_id").Scan(ctx)
+		Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id").Scan(ctx)
 	return r.domain(), mapErr(err)
 }
 
-func (s *Store) DeleteEntry(ctx context.Context, owner, id string) error {
-	return affected(s.db.NewDelete().Model((*entryRow)(nil)).Where("id = ? AND owner_id = ?", id, owner).Exec(ctx))
+func (s *Store) DeleteEntry(ctx context.Context, space, id string) error {
+	return affected(s.db.NewDelete().Model((*entryRow)(nil)).Where("id = ? AND space_id = ?", id, space).Exec(ctx))
 }
 
-// filter is the owner's entries f picks, Before aside.
-func filter(q *bun.SelectQuery, owner string, f domain.EntryFilter) *bun.SelectQuery {
-	q = q.Where("e.owner_id = ?", owner)
+// filter is the space's entries f picks, Before aside.
+func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQuery {
+	q = q.Where("e.space_id = ?", space)
 	if f.Month != "" {
 		q = q.Where("e.date >= ? AND e.date < ?", f.Month+"-01", f.Month+"-32")
 	}
@@ -91,9 +91,9 @@ func filter(q *bun.SelectQuery, owner string, f domain.EntryFilter) *bun.SelectQ
 	return q
 }
 
-func (s *Store) ListEntries(ctx context.Context, owner string, f domain.EntryFilter, limit int) ([]domain.Entry, error) {
+func (s *Store) ListEntries(ctx context.Context, space string, f domain.EntryFilter, limit int) ([]domain.Entry, error) {
 	var rows []entryRow
-	q := filter(withPot(s.db.NewSelect().Model(&rows)), owner, f)
+	q := filter(withPot(s.db.NewSelect().Model(&rows)), space, f)
 	if f.Before != nil {
 		q = q.Where("(e.date, e.id) < (?, ?)", f.Before.Date, f.Before.ID)
 	}
@@ -111,16 +111,16 @@ func (s *Store) ListEntries(ctx context.Context, owner string, f domain.EntryFil
 const sums = "coalesce(sum(e.home_amount) FILTER (WHERE e.kind = 'income'), 0) AS income, " +
 	"coalesce(sum(e.home_amount) FILTER (WHERE e.kind = 'expense'), 0) AS expense"
 
-func (s *Store) EntryTotals(ctx context.Context, owner string, f domain.EntryFilter) (domain.Totals, error) {
+func (s *Store) EntryTotals(ctx context.Context, space string, f domain.EntryFilter) (domain.Totals, error) {
 	var t domain.Totals
-	err := filter(s.db.NewSelect().Model((*entryRow)(nil)), owner, f).ColumnExpr(sums).Scan(ctx, &t.Income, &t.Expense)
+	err := filter(s.db.NewSelect().Model((*entryRow)(nil)), space, f).ColumnExpr(sums).Scan(ctx, &t.Income, &t.Expense)
 	return t, mapErr(err)
 }
 
-func (s *Store) MonthTotals(ctx context.Context, owner, from, to string) ([]domain.MonthTotals, error) {
+func (s *Store) MonthTotals(ctx context.Context, space, from, to string) ([]domain.MonthTotals, error) {
 	var out []domain.MonthTotals
 	rows, err := s.db.NewSelect().Model((*entryRow)(nil)).ColumnExpr("substr(e.date, 1, 7) AS month, "+sums).
-		Where("e.owner_id = ? AND e.date >= ? AND e.date < ?", owner, from+"-01", to+"-32").GroupExpr("month").Order("month").Rows(ctx)
+		Where("e.space_id = ? AND e.date >= ? AND e.date < ?", space, from+"-01", to+"-32").GroupExpr("month").Order("month").Rows(ctx)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -135,9 +135,9 @@ func (s *Store) MonthTotals(ctx context.Context, owner, from, to string) ([]doma
 	return out, rows.Err()
 }
 
-func (s *Store) CategoryTotals(ctx context.Context, owner, month string, kind domain.Kind) ([]domain.CategoryTotal, error) {
+func (s *Store) CategoryTotals(ctx context.Context, space, month string, kind domain.Kind) ([]domain.CategoryTotal, error) {
 	out := []domain.CategoryTotal{}
-	err := filter(s.db.NewSelect().Model((*entryRow)(nil)), owner, domain.EntryFilter{Month: month, Kind: kind}).
+	err := filter(s.db.NewSelect().Model((*entryRow)(nil)), space, domain.EntryFilter{Month: month, Kind: kind}).
 		ColumnExpr("e.category_id, sum(e.home_amount) AS amount").Group("e.category_id").
 		OrderExpr("amount DESC, e.category_id").Scan(ctx, &out)
 	return out, mapErr(err)

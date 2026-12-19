@@ -249,7 +249,7 @@ func (s *Service) own(ctx context.Context, g domain.Group, user string, kind dom
 	if r := []rune(note); len(r) > entries.MaxNote {
 		note = string(r[:entries.MaxNote])
 	}
-	own, err := entries.Make(u, entries.Input{Kind: kind, Date: e.Date, Amount: e.Amount, Currency: g.Currency, Rate: rate,
+	own, err := entries.Make(u.HomeCurrency, entries.Input{Kind: kind, Date: e.Date, Amount: e.Amount, Currency: g.Currency, Rate: rate,
 		CategoryID: category, Note: note})
 	if err != nil {
 		return domain.Entry{}, false, err
@@ -263,7 +263,7 @@ var sharedNames = map[string]string{"en": "Shared", "fr": "Commun"}
 
 // ownCategory is u's Shared expense category, made the first time, or their Other income one.
 func (s *Service) ownCategory(ctx context.Context, u domain.User, kind domain.Kind) (string, error) {
-	cs, err := s.cats.List(ctx, u.ID, u.Language)
+	cs, err := s.cats.List(ctx, domain.PersonalAccess(u))
 	if err != nil {
 		return "", err
 	}
@@ -279,7 +279,7 @@ func (s *Service) ownCategory(ctx context.Context, u domain.User, kind domain.Ki
 	if !ok {
 		name = sharedNames["en"]
 	}
-	c, err := s.cats.Create(ctx, u.ID, categories.New{Kind: domain.Expense, Name: name, Icon: "hand-coins", Colour: "#8b5cf6"})
+	c, err := s.cats.Create(ctx, domain.PersonalAccess(u), categories.New{Kind: domain.Expense, Name: name, Icon: "hand-coins", Colour: "#8b5cf6"})
 	return c.ID, err
 }
 

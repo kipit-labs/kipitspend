@@ -79,7 +79,7 @@ func (f *fake) DueRecurring(_ context.Context, _, date string) ([]domain.Due, er
 	var out []domain.Due
 	for _, r := range f.ts {
 		if !r.Paused && r.NextDate <= date {
-			out = append(out, domain.Due{Recurring: r, Owner: "me", HomeCurrency: f.home, TimeZone: f.zone})
+			out = append(out, domain.Due{Recurring: r, Space: "me", SpaceCurrency: f.home, TimeZone: f.zone})
 		}
 	}
 	return out, nil
@@ -102,7 +102,7 @@ func newService(now time.Time) (*Service, *fake, *clock) {
 	return NewService(f, entries.NewService(f, f, f, f, c), c), f, c
 }
 
-var me = domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"}
+var me = domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"})
 
 func rent(date string, every int, unit domain.Unit) Input {
 	return Input{Input: entries.Input{Kind: domain.Expense, Date: date, Amount: 95000, Currency: "EUR", CategoryID: "rent",
@@ -245,10 +245,10 @@ func TestPause(t *testing.T) {
 	if _, err := s.Replace(ctx, me, "nope", in); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("no such: %v", err)
 	}
-	if err := s.Delete(ctx, "me", r.ID); err != nil || len(f.ts) != 0 {
+	if err := s.Delete(ctx, me, r.ID); err != nil || len(f.ts) != 0 {
 		t.Fatalf("deleted: %v", err)
 	}
-	if list, _ := s.List(ctx, "me"); len(list) != 0 {
+	if list, _ := s.List(ctx, me); len(list) != 0 {
 		t.Fatalf("listed %v", list)
 	}
 }

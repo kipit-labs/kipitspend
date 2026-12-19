@@ -1,6 +1,8 @@
 package categories
 
 import (
+	"github.com/kipit-labs/kipitid/accounts"
+
 	"context"
 	"errors"
 	"slices"
@@ -80,7 +82,7 @@ func (f *fakeRepo) OrderCategories(_ context.Context, _ string, ids []string) er
 func TestListSeeds(t *testing.T) {
 	f := &fakeRepo{}
 	s := NewService(f)
-	cs, err := s.List(ctx, "me", "fr")
+	cs, err := s.List(ctx, in("fr"))
 	if err != nil || len(cs) != len(seeds) || cs[0].Name != "Restaurants" {
 		t.Fatalf("seeded %+v, %v", cs, err)
 	}
@@ -96,7 +98,7 @@ func TestListSeeds(t *testing.T) {
 	if !slices.Equal(others, []domain.Kind{domain.Expense, domain.Income}) {
 		t.Errorf("Other of each kind: %v", others)
 	}
-	if _, err := s.List(ctx, "me", "en"); err != nil || f.seeds != 1 {
+	if _, err := s.List(ctx, in("en")); err != nil || f.seeds != 1 {
 		t.Fatalf("seeded %d times, %v", f.seeds, err)
 	}
 	if en := seed(""); en[0].Name != "Food" || en[10].Position != 0 || en[9].Position != 9 {
@@ -118,35 +120,35 @@ func TestCreateAndUpdate(t *testing.T) {
 	} {
 		n := ok
 		bad(&n)
-		if _, err := s.Create(ctx, "me", n); !errors.Is(err, ErrInvalid) {
+		if _, err := s.Create(ctx, me, n); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%+v: %v", n, err)
 		}
 	}
-	c, err := s.Create(ctx, "me", ok)
+	c, err := s.Create(ctx, me, ok)
 	if err != nil || c.Name != "Pets" {
 		t.Fatalf("created %+v, %v", c, err)
 	}
-	if _, err := s.Create(ctx, "me", New{Kind: domain.Expense, Name: "pets", Icon: "x", Colour: Palette[1]}); !errors.Is(err, ErrNameTaken) {
+	if _, err := s.Create(ctx, me, New{Kind: domain.Expense, Name: "pets", Icon: "x", Colour: Palette[1]}); !errors.Is(err, ErrNameTaken) {
 		t.Fatalf("same name: %v", err)
 	}
 
 	name, archived := "Animals", true
-	if c, err = s.Update(ctx, "me", c.ID, Edit{Name: &name, Archived: &archived}); err != nil || c.Name != "Animals" || !c.Archived || c.Icon != "paw-print" {
+	if c, err = s.Update(ctx, me, c.ID, Edit{Name: &name, Archived: &archived}); err != nil || c.Name != "Animals" || !c.Archived || c.Icon != "paw-print" {
 		t.Fatalf("updated %+v, %v", c, err)
 	}
 	bad := "#123456"
-	if _, err := s.Update(ctx, "me", c.ID, Edit{Colour: &bad}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Update(ctx, me, c.ID, Edit{Colour: &bad}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad colour: %v", err)
 	}
-	if _, err := s.Update(ctx, "me", "nope", Edit{}); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.Update(ctx, me, "nope", Edit{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("no such: %v", err)
 	}
-	other, _ := s.Create(ctx, "me", New{Kind: domain.Expense, Name: "Misc", Icon: "x", Colour: Palette[1]})
+	other, _ := s.Create(ctx, me, New{Kind: domain.Expense, Name: "Misc", Icon: "x", Colour: Palette[1]})
 	f.cs[1].Other = true
-	if _, err := s.Update(ctx, "me", other.ID, Edit{Archived: &archived}); !errors.Is(err, ErrOtherRequired) {
+	if _, err := s.Update(ctx, me, other.ID, Edit{Archived: &archived}); !errors.Is(err, ErrOtherRequired) {
 		t.Fatalf("archive Other: %v", err)
 	}
-	if _, err := s.Update(ctx, "me", other.ID, Edit{Name: &name}); !errors.Is(err, ErrNameTaken) {
+	if _, err := s.Update(ctx, me, other.ID, Edit{Name: &name}); !errors.Is(err, ErrNameTaken) {
 		t.Fatalf("rename onto another: %v", err)
 	}
 }
@@ -154,7 +156,7 @@ func TestCreateAndUpdate(t *testing.T) {
 func TestOrder(t *testing.T) {
 	f := &fakeRepo{}
 	s := NewService(f)
-	cs, _ := s.List(ctx, "me", "en")
+	cs, _ := s.List(ctx, in("en"))
 	var income []string
 	for _, c := range cs {
 		if c.Kind == domain.Income {
@@ -162,14 +164,21 @@ func TestOrder(t *testing.T) {
 		}
 	}
 	for _, bad := range [][]string{nil, income[1:], append(slices.Clone(income), income[0]), append(income[1:], cs[0].ID)} {
-		if err := s.Order(ctx, "me", domain.Income, bad); !errors.Is(err, ErrOrder) {
+		if err := s.Order(ctx, me, domain.Income, bad); !errors.Is(err, ErrOrder) {
 			t.Errorf("%v: %v", bad, err)
 		}
 	}
-	if err := s.Order(ctx, "me", domain.Income, income); err != nil {
+	if err := s.Order(ctx, me, domain.Income, income); err != nil {
 		t.Fatal(err)
 	}
 	if c, _ := f.GetCategory(ctx, "me", income[0]); c.Position != 0 || c.Name != "Other" {
 		t.Fatalf("first is %+v", c)
 	}
+}
+
+var me = in("en")
+
+// in is a person in their personal space, in language.
+func in(language string) domain.Access {
+	return domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me", Language: language}})
 }

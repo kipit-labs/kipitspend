@@ -21,6 +21,7 @@ import (
 	"github.com/kipit-labs/kipitid/accounts"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
+	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 )
 
@@ -76,6 +77,21 @@ type client struct {
 	t    *testing.T
 	base string
 	http *http.Client
+	// personal is the id of the signed-in person's personal space, once mine asked for it.
+	personal string
+}
+
+// mine is path (/entries, /overview?month=…) in the signed-in person's personal space: /api/spaces/{id}/….
+func (c *client) mine(path string) string {
+	c.t.Helper()
+	if c.personal == "" {
+		var list []domain.Space
+		if r := c.do("GET", "/api/spaces", nil, &list); r.status != http.StatusOK || len(list) == 0 || list[0].Kind != domain.Personal {
+			c.t.Fatalf("spaces: %d %s %+v", r.status, r, list)
+		}
+		c.personal = list[0].ID
+	}
+	return "/api/spaces/" + c.personal + path
 }
 
 func (a *testApp) client(t *testing.T) *client {

@@ -217,6 +217,17 @@ export type Mine = { categoryId: string; rate: string };
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
+/** A space: what money belongs to. A personal one is the person's alone, its name "" (the app names it). */
+export type Space = { id: string; kind: "personal"; name: string; currency: string; role: "owner" };
+
+/** The space the money requests are about: setSpace sets it before any is made. */
+let space = "";
+export const setSpace = (id: string) => {
+  space = id;
+};
+/** path (/entries…) in the current space. */
+const sp = (path: string) => `/spaces/${space}${path}`;
+
 const query = (params: Record<string, string | undefined>) => {
   const q = new URLSearchParams(Object.entries(params).filter((p): p is [string, string] => !!p[1])).toString();
   return q ? `?${q}` : "";
@@ -226,13 +237,16 @@ export const api = {
   authState: () => request<AuthState>("/auth/state"),
   setHomeCurrency: (homeCurrency: string) => request<User>("/me", json("PATCH", { homeCurrency })),
   setTimeZone: (timeZone: string) => request<User>("/me", json("PATCH", { timeZone })),
+  spaces: () => request<Space[]>("/spaces"),
+  /** The CSV of every entry of the current space, for a download link. */
+  exportUrl: () => `/api${sp("/export.csv")}`,
 
-  overview: (month: string) => request<Overview>(`/overview${query({ month })}`),
-  entries: (f: EntryFilter, before?: string) => request<EntryPage>(`/entries${query({ ...f, before })}`),
-  addEntry: (e: EntryInput) => request<Entry>("/entries", json("POST", e)),
+  overview: (month: string) => request<Overview>(sp(`/overview${query({ month })}`)),
+  entries: (f: EntryFilter, before?: string) => request<EntryPage>(sp(`/entries${query({ ...f, before })}`)),
+  addEntry: (e: EntryInput) => request<Entry>(sp("/entries"), json("POST", e)),
   /** Replaces the entry of id, or puts a deleted one back. */
-  putEntry: (id: string, e: EntryInput) => request<Entry>(`/entries/${id}`, json("PUT", e)),
-  deleteEntry: (id: string) => request<void>(`/entries/${id}`, { method: "DELETE" }),
+  putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),
+  deleteEntry: (id: string) => request<void>(sp(`/entries/${id}`), { method: "DELETE" }),
   /** The rate last used from one currency to another, null for none. */
   lastRate: (from: string, to: string) =>
     request<{ rate: string }>(`/rates/last${query({ from, to })}`).then(
@@ -243,24 +257,24 @@ export const api = {
       },
     ),
 
-  budgets: () => request<Budget[]>("/budgets"),
+  budgets: () => request<Budget[]>(sp("/budgets")),
   /** Sets the limit of categoryId ("" for all spending); 0 removes it. */
-  setBudget: (b: Budget) => request<void>("/budgets", json("PUT", b)),
+  setBudget: (b: Budget) => request<void>(sp("/budgets"), json("PUT", b)),
 
-  recurring: () => request<Recurring[]>("/recurring"),
-  createRecurring: (r: RecurringInput) => request<Recurring>("/recurring", json("POST", r)),
+  recurring: () => request<Recurring[]>(sp("/recurring")),
+  createRecurring: (r: RecurringInput) => request<Recurring>(sp("/recurring"), json("POST", r)),
   /** Replaces the template of id; its next entry is on r.date. */
-  putRecurring: (id: string, r: RecurringInput) => request<Recurring>(`/recurring/${id}`, json("PUT", r)),
-  pauseRecurring: (id: string, paused: boolean) => request<Recurring>(`/recurring/${id}`, json("PATCH", { paused })),
-  deleteRecurring: (id: string) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
+  putRecurring: (id: string, r: RecurringInput) => request<Recurring>(sp(`/recurring/${id}`), json("PUT", r)),
+  pauseRecurring: (id: string, paused: boolean) => request<Recurring>(sp(`/recurring/${id}`), json("PATCH", { paused })),
+  deleteRecurring: (id: string) => request<void>(sp(`/recurring/${id}`), { method: "DELETE" }),
   /** Makes the signed-in person's entries due by today. */
-  runRecurring: () => request<{ made: number }>("/recurring/run", { method: "POST" }),
+  runRecurring: () => request<{ made: number }>(sp("/recurring/run"), { method: "POST" }),
 
   /** Each row's duplicate flag and guessed category, nothing stored. */
-  checkImport: (rows: ImportRow[]) => request<Checked[]>("/imports/check", json("POST", { rows })),
+  checkImport: (rows: ImportRow[]) => request<Checked[]>(sp("/imports/check"), json("POST", { rows })),
   /** Stores the rows that aren't duplicates, all or none, and keeps mapping under headerKey. */
   importRows: (rows: ImportRow[], headerKey: string, mapping: unknown) =>
-    request<{ imported: number; skipped: number }>("/imports", json("POST", { rows, headerKey, mapping })),
+    request<{ imported: number; skipped: number }>(sp("/imports"), json("POST", { rows, headerKey, mapping })),
   /** The mapping kept for a header line, null for none. */
   importMapping: <T>(headerKey: string) =>
     request<T>(`/imports/mappings/${encodeURIComponent(headerKey)}`).catch((err: unknown) => {
@@ -268,10 +282,10 @@ export const api = {
       throw err;
     }),
 
-  categories: () => request<Category[]>("/categories"),
-  createCategory: (c: CategoryInput) => request<Category>("/categories", json("POST", c)),
-  updateCategory: (id: string, c: CategoryEdit) => request<Category>(`/categories/${id}`, json("PATCH", c)),
-  orderCategories: (kind: Kind, ids: string[]) => request<void>("/categories/order", json("PUT", { kind, ids })),
+  categories: () => request<Category[]>(sp("/categories")),
+  createCategory: (c: CategoryInput) => request<Category>(sp("/categories"), json("POST", c)),
+  updateCategory: (id: string, c: CategoryEdit) => request<Category>(sp(`/categories/${id}`), json("PATCH", c)),
+  orderCategories: (kind: Kind, ids: string[]) => request<void>(sp("/categories/order"), json("PUT", { kind, ids })),
 
   people: () => request<Person[]>("/people"),
   groups: () => request<GroupCard[]>("/groups"),

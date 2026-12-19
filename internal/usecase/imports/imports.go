@@ -58,15 +58,15 @@ func NewService(repo domain.ImportRepository, es *entries.Service, cs *categorie
 
 // Check tells, for each row, whether it is a duplicate and the category of the latest entry with the same note, else
 // the kind's Other.
-func (s *Service) Check(ctx context.Context, me domain.User, rows []Row) ([]Checked, error) {
+func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Checked, error) {
 	if len(rows) > MaxRows {
 		return nil, ErrTooMany
 	}
-	dups, err := s.duplicates(ctx, me.ID, rows)
+	dups, err := s.duplicates(ctx, ac.Space.ID, rows)
 	if err != nil {
 		return nil, err
 	}
-	cs, err := s.categories.List(ctx, me.ID, me.Language)
+	cs, err := s.categories.List(ctx, ac)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (s *Service) Check(ctx context.Context, me domain.User, rows []Row) ([]Chec
 	}
 	// Later entries overwrite earlier ones: the latest wins.
 	guess := map[string]string{}
-	err = s.repo.EachNoteCategory(ctx, me.ID, func(kind domain.Kind, noteKey, category string) {
+	err = s.repo.EachNoteCategory(ctx, ac.Space.ID, func(kind domain.Kind, noteKey, category string) {
 		if usable[category] {
 			guess[string(kind)+"\x00"+matchKey(noteKey)] = category
 		}
@@ -100,21 +100,21 @@ func (s *Service) Check(ctx context.Context, me domain.User, rows []Row) ([]Chec
 
 // Import stores the rows that aren't duplicates, all or none, and keeps the mapping under headerKey ("" for none).
 // A bad row refuses the whole call, its number (from 1) in params.row.
-func (s *Service) Import(ctx context.Context, me domain.User, rows []Row, headerKey, mapping string) (imported, skipped int, err error) {
+func (s *Service) Import(ctx context.Context, ac domain.Access, rows []Row, headerKey, mapping string) (imported, skipped int, err error) {
 	if len(rows) > MaxRows {
 		return 0, 0, ErrTooMany
 	}
 	if len(mapping) > MaxMapping || len(headerKey) > MaxHeaderKey {
 		return 0, 0, ErrMapping
 	}
-	dups, err := s.duplicates(ctx, me.ID, rows)
+	dups, err := s.duplicates(ctx, ac.Space.ID, rows)
 	if err != nil {
 		return 0, 0, err
 	}
 	at := s.clock.Now()
 	var add []domain.Entry
 	for i, r := range rows {
-		e, err := s.entries.Check(ctx, me, entries.Input{Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: me.HomeCurrency,
+		e, err := s.entries.Check(ctx, ac, entries.Input{Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: ac.Space.Currency,
 			CategoryID: r.CategoryID, Note: r.Note}, func() string { return "" })
 		if err != nil {
 			return 0, 0, atRow(err, i+1)
@@ -125,18 +125,18 @@ func (s *Service) Import(ctx context.Context, me domain.User, rows []Row, header
 		e.ID, e.CreatedAt, e.UpdatedAt = ids.New(), at, at
 		add = append(add, e)
 	}
-	if err := s.repo.AddEntries(ctx, me.ID, add); err != nil {
+	if err := s.repo.AddEntries(ctx, ac.Space.ID, add); err != nil {
 		return 0, 0, err
 	}
 	if headerKey != "" {
-		err = s.repo.SetMapping(ctx, me.ID, headerKey, mapping)
+		err = s.repo.SetMapping(ctx, ac.User.ID, headerKey, mapping)
 	}
 	return len(add), len(rows) - len(add), err
 }
 
-// duplicates tells which rows the owner's entries have already, counted: two identical rows in the file against one
+// duplicates tells which rows the space's entries have already, counted: two identical rows in the file against one
 // entry are one duplicate and one new.
-func (s *Service) duplicates(ctx context.Context, owner string, rows []Row) ([]bool, error) {
+func (s *Service) duplicates(ctx context.Context, space string, rows []Row) ([]bool, error) {
 	out := make([]bool, len(rows))
 	from, to := "", ""
 	for _, r := range rows {
@@ -151,7 +151,7 @@ func (s *Service) duplicates(ctx context.Context, owner string, rows []Row) ([]b
 	if from == "" {
 		return out, nil
 	}
-	keys, err := s.repo.EntryKeys(ctx, owner, from, to)
+	keys, err := s.repo.EntryKeys(ctx, space, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -201,14 +201,14 @@ func (s *Service) Mapping(ctx context.Context, owner, headerKey string) (string,
 	return m, err
 }
 
-// Export calls fn with every entry of the owner's, oldest first, and the names of their categories and payment
-// methods ("" for none).
-func (s *Service) Export(ctx context.Context, me domain.User, fn func(e domain.Entry, category, method string) error) error {
-	cs, err := s.categories.List(ctx, me.ID, me.Language)
+// Export calls fn with every entry of the space's, oldest first, and the names of their categories and of the
+// person's payment methods ("" for none).
+func (s *Service) Export(ctx context.Context, ac domain.Access, fn func(e domain.Entry, category, method string) error) error {
+	cs, err := s.categories.List(ctx, ac)
 	if err != nil {
 		return err
 	}
-	ms, err := s.methods.List(ctx, me.ID)
+	ms, err := s.methods.List(ctx, ac.User.ID)
 	if err != nil {
 		return err
 	}
@@ -220,5 +220,5 @@ func (s *Service) Export(ctx context.Context, me domain.User, fn func(e domain.E
 	for _, m := range ms {
 		names[m.ID] = m.Name
 	}
-	return s.repo.EachEntry(ctx, me.ID, func(e domain.Entry) error { return fn(e, names[e.CategoryID], names[e.MethodID]) })
+	return s.repo.EachEntry(ctx, ac.Space.ID, func(e domain.Entry) error { return fn(e, names[e.CategoryID], names[e.MethodID]) })
 }

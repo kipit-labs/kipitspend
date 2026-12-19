@@ -22,7 +22,7 @@ func TestRecurring(t *testing.T) {
 	}
 	cs, _ := s.ListCategories(ctx, a.ID)
 	r := domain.Recurring{ID: ids.New(), Kind: domain.Expense, Amount: 1000, Currency: "USD", Rate: "0.9", CategoryID: cs[0].ID,
-		Note: "Rent", Every: 1, Unit: domain.Month, AnchorDay: 31, NextDate: "2026-01-31"}
+		Note: "Rent", Every: 1, Unit: domain.Month, AnchorDay: 31, NextDate: "2026-01-31", CreatedBy: a.ID}
 	if err := s.PutRecurring(ctx, a.ID, r); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRecurring(t *testing.T) {
 	}
 
 	due, err := s.DueRecurring(ctx, "", "2026-01-31")
-	if err != nil || len(due) != 1 || due[0].Owner != a.ID || due[0].TimeZone != "Europe/Paris" || due[0].HomeCurrency != "EUR" {
+	if err != nil || len(due) != 1 || due[0].Space != a.ID || due[0].TimeZone != "Europe/Paris" || due[0].SpaceCurrency != "EUR" {
 		t.Fatalf("due %+v, %v", due, err)
 	}
 	if due, _ := s.DueRecurring(ctx, b.ID, "2026-01-31"); len(due) != 0 {

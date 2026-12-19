@@ -310,7 +310,9 @@ groups, unrelated) are why the names are `space*`:
 | `space_rules`, `space_links` | `pot_id` → `space_id` | were `pot_rules`, `pot_links` |
 | `rates_used`, `payment_methods`, `import_mappings` | unchanged (`owner_id`) | the person's, across spaces |
 
-`users` keeps the person's own: time zone, week start, language. The `users_delete_pots` trigger becomes one on
+A personal space's id is its person's id, and so is its one member's (decided in step 2): made by a trigger on
+`users` whatever makes the account, and the groups' entries, still written to a person's own entries until step 3,
+need no lookup. `users` keeps the person's own: time zone, week start, language. The `users_delete_pots` trigger becomes one on
 spaces: deletes the personal space, makes the member a guest by name elsewhere, promotes the earliest person left
 where they were the last owner, deletes a shared space with no person left.
 
@@ -380,8 +382,8 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
   someone else is `404 not_found`, admins included. There is no admin route that lists or reads money.
   The one read without its owner is a group's share link: that group only, read-only, while the token lives.
   **With spaces (#46):** a space's money is its members' alone. The HTTP layer resolves the caller's membership once
-  per request (`spaces.Service.Member(ctx, userID, spaceID)` → a `domain.Member`: space, member and role, made only
-  there); every use case takes that `Member`, checks the role its action needs, and every repository method that reads
+  per request (`spaces.Service.Access(ctx, userID, spaceID)` → a `domain.Access`: the space, the person and their role, made only
+  there); every use case takes that `Access`, checks the role its action needs, and every repository method that reads
   or writes money takes its space id. Not a member is `404`, admins included; no admin route lists spaces.
 - **Categories:** an entry's category has the entry's kind (`category_kind_mismatch`); a new entry can't use an
   archived one (`category_archived`), an old one keeps it.

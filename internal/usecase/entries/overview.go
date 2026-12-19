@@ -25,8 +25,8 @@ type Overview struct {
 	Latest     []domain.Entry         `json:"latest"`
 }
 
-// Overview is me's month (YYYY-MM), the clock's when "".
-func (s *Service) Overview(ctx context.Context, me domain.User, month string) (Overview, error) {
+// Overview is the month (YYYY-MM) of ac's space, the clock's when "".
+func (s *Service) Overview(ctx context.Context, ac domain.Access, month string) (Overview, error) {
 	if month == "" {
 		month = s.clock.Now().Format("2006-01")
 	}
@@ -34,11 +34,11 @@ func (s *Service) Overview(ctx context.Context, me domain.User, month string) (O
 	if err != nil {
 		return Overview{}, invalid("month")
 	}
-	o := Overview{Month: month, Currency: me.HomeCurrency, Months: make([]domain.MonthTotals, OverviewMonths)}
+	o := Overview{Month: month, Currency: ac.Space.Currency, Months: make([]domain.MonthTotals, OverviewMonths)}
 	for i := range o.Months {
 		o.Months[i].Month = m.AddDate(0, i-OverviewMonths+1, 0).Format("2006-01")
 	}
-	got, err := s.entries.MonthTotals(ctx, me.ID, o.Months[0].Month, month)
+	got, err := s.entries.MonthTotals(ctx, ac.Space.ID, o.Months[0].Month, month)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -49,12 +49,12 @@ func (s *Service) Overview(ctx context.Context, me domain.User, month string) (O
 			}
 		}
 	}
-	if o.ByCategory, err = s.entries.CategoryTotals(ctx, me.ID, month, domain.Expense); err != nil {
+	if o.ByCategory, err = s.entries.CategoryTotals(ctx, ac.Space.ID, month, domain.Expense); err != nil {
 		return Overview{}, err
 	}
-	if o.Budgets, err = s.budgets.ListBudgets(ctx, me.ID); err != nil {
+	if o.Budgets, err = s.budgets.ListBudgets(ctx, ac.Space.ID); err != nil {
 		return Overview{}, err
 	}
-	o.Latest, err = s.entries.ListEntries(ctx, me.ID, domain.EntryFilter{Month: month}, OverviewLatest)
+	o.Latest, err = s.entries.ListEntries(ctx, ac.Space.ID, domain.EntryFilter{Month: month}, OverviewLatest)
 	return o, err
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
+	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
 )
 
@@ -43,6 +44,7 @@ type Services struct {
 	Imports    *imports.Service
 	Methods    *methods.Service
 	Groups     *groups.Service
+	Spaces     *spaces.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -59,10 +61,11 @@ type API struct {
 	oidc    *client.Client       // nil: no provider
 	kipitid bool
 	handler http.Handler
+	spaces  *spaces.Service
 }
 
 func New(s Services, cfg config.Config, log *slog.Logger) *API {
-	a := &API{cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid}
+	a := &API{cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, spaces: s.Spaces}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	if cfg.OIDCIssuer != "" {
@@ -74,6 +77,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 		mux.HandleFunc("POST "+client.PokePath, s.Poke)
 	}
 	a.mountAccounts(mux, s)
+	a.mountSpaces(mux, s.Spaces)
 	a.mountMoney(mux, s.Categories, s.Entries)
 	a.mountBudgets(mux, s.Budgets)
 	a.mountRecurring(mux, s.Recurring)

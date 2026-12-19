@@ -39,25 +39,25 @@ type Input struct {
 	Unit  domain.Unit `json:"unit"`
 }
 
-func (s *Service) List(ctx context.Context, owner string) ([]domain.Recurring, error) {
-	return s.repo.ListRecurring(ctx, owner)
+func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Recurring, error) {
+	return s.repo.ListRecurring(ctx, ac.Space.ID)
 }
 
-// Create adds a template of me's, its first entry on in.Date.
-func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.Recurring, error) {
-	return s.put(ctx, me, domain.Recurring{ID: ids.New()}, in)
+// Create adds a template to ac's space, its first entry on in.Date, its entries made by the person's today.
+func (s *Service) Create(ctx context.Context, ac domain.Access, in Input) (domain.Recurring, error) {
+	return s.put(ctx, ac, domain.Recurring{ID: ids.New(), CreatedBy: ac.User.ID}, in)
 }
 
 // Replace changes the template of id; its next entry is on in.Date.
-func (s *Service) Replace(ctx context.Context, me domain.User, id string, in Input) (domain.Recurring, error) {
-	old, err := s.repo.GetRecurring(ctx, me.ID, id)
+func (s *Service) Replace(ctx context.Context, ac domain.Access, id string, in Input) (domain.Recurring, error) {
+	old, err := s.repo.GetRecurring(ctx, ac.Space.ID, id)
 	if err != nil {
 		return domain.Recurring{}, err
 	}
-	return s.put(ctx, me, old, in)
+	return s.put(ctx, ac, old, in)
 }
 
-func (s *Service) put(ctx context.Context, me domain.User, r domain.Recurring, in Input) (domain.Recurring, error) {
+func (s *Service) put(ctx context.Context, ac domain.Access, r domain.Recurring, in Input) (domain.Recurring, error) {
 	if in.Every < 1 || in.Every > MaxEvery {
 		return domain.Recurring{}, invalid("every")
 	}
@@ -65,7 +65,7 @@ func (s *Service) put(ctx context.Context, me domain.User, r domain.Recurring, i
 		return domain.Recurring{}, invalid("unit")
 	}
 	kept := r.CategoryID
-	e, err := s.entries.Check(ctx, me, in.Input, func() string { return kept })
+	e, err := s.entries.Check(ctx, ac, in.Input, func() string { return kept })
 	if err != nil {
 		return domain.Recurring{}, err
 	}
@@ -73,36 +73,36 @@ func (s *Service) put(ctx context.Context, me domain.User, r domain.Recurring, i
 		e.MethodID, e.Note
 	r.Every, r.Unit, r.NextDate = in.Every, in.Unit, e.Date
 	r.AnchorDay = dayOf(e.Date)
-	return r, s.repo.PutRecurring(ctx, me.ID, r)
+	return r, s.repo.PutRecurring(ctx, ac.Space.ID, r)
 }
 
 // Pause stops the template of id, or starts it again: from its next date after today, without the ones missed.
-func (s *Service) Pause(ctx context.Context, me domain.User, id string, paused bool) (domain.Recurring, error) {
-	r, err := s.repo.GetRecurring(ctx, me.ID, id)
+func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused bool) (domain.Recurring, error) {
+	r, err := s.repo.GetRecurring(ctx, ac.Space.ID, id)
 	if err != nil || r.Paused == paused {
 		return r, err
 	}
 	r.Paused = paused
 	if !paused {
-		today := s.today(me.TimeZone)
+		today := s.today(ac.User.TimeZone)
 		for r.NextDate <= today {
 			r.NextDate = Next(r.NextDate, r.Every, r.Unit, r.AnchorDay)
 		}
 	}
-	return r, s.repo.PutRecurring(ctx, me.ID, r)
+	return r, s.repo.PutRecurring(ctx, ac.Space.ID, r)
 }
 
-func (s *Service) Delete(ctx context.Context, owner, id string) error {
-	return s.repo.DeleteRecurring(ctx, owner, id)
+func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
+	return s.repo.DeleteRecurring(ctx, ac.Space.ID, id)
 }
 
-// Run makes the entries due up to each owner's today, of owner or of everyone for "", and tells how many. Each date
+// Run makes the entries due up to each template's today, of space or of every space for "", and tells how many. Each date
 // is made once whatever runs at the same time; a template that can't make its entries (its currency without a rate
-// in a home currency changed since) is skipped, the others still run.
-func (s *Service) Run(ctx context.Context, owner string) (int, error) {
+// in a space's currency changed since) is skipped, the others still run.
+func (s *Service) Run(ctx context.Context, space string) (int, error) {
 	// The latest today anyone can have: UTC+14.
 	latest := s.clock.Now().Add(14 * time.Hour).Format(time.DateOnly)
-	due, err := s.repo.DueRecurring(ctx, owner, latest)
+	due, err := s.repo.DueRecurring(ctx, space, latest)
 	if err != nil {
 		return 0, err
 	}
@@ -117,18 +117,18 @@ func (s *Service) Run(ctx context.Context, owner string) (int, error) {
 	return made, errors.Join(errs...)
 }
 
-// make makes d's entries due by its owner's today.
+// make makes d's entries due by its today.
 func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
 	today := s.today(d.TimeZone)
 	home, rate := d.Amount, d.Rate
-	if d.Currency == d.HomeCurrency {
+	if d.Currency == d.SpaceCurrency {
 		rate = ""
 	} else {
 		from, ok1 := money.Digits(d.Currency)
-		to, ok2 := money.Digits(d.HomeCurrency)
+		to, ok2 := money.Digits(d.SpaceCurrency)
 		var err error
 		if home, err = money.Convert(d.Amount, from, to, d.Rate); !ok1 || !ok2 || err != nil || home < 1 || home > money.MaxAmount {
-			return 0, errors.Join(errors.New("recurring "+d.ID+": no rate to the home currency"), err)
+			return 0, errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
 		}
 	}
 	made := 0
