@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 
+import { TopBar } from "@/features/layout/TopBar";
 import type { GroupCard } from "@/lib/api";
 import { cls } from "@/lib/cls";
 import { formatDate } from "@/lib/dates";
@@ -28,30 +29,33 @@ export function Groups() {
     </Button>
   );
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("nav.groups")} description={t("groups.hint")} actions={groups?.length ? add : undefined} />
-      {groups?.length === 0 && <EmptyState icon={Users} title={t("groups.none")} description={t("groups.noneHint")} action={add} />}
-      {open.length > 0 && (
-        <ul aria-label={t("nav.groups")} className="grid gap-3 lg:grid-cols-2">
-          {open.map((g) => (
-            <Card key={g.id} group={g} />
-          ))}
-        </ul>
-      )}
-      {closed.length > 0 && (
-        <section aria-labelledby="closed" className="space-y-3">
-          <h2 id="closed" className="text-sm text-muted-foreground">
-            {t("groups.closed")}
-          </h2>
-          <ul aria-labelledby="closed" className="grid gap-3 opacity-70 lg:grid-cols-2">
-            {closed.map((g) => (
+    <>
+      <TopBar crumbs={[{ label: t("nav.groups") }]} actions={groups?.length ? add : undefined} />
+      <PageBody>
+        <p className="text-sm text-muted-foreground">{t("groups.hint")}</p>
+        {groups?.length === 0 && <EmptyState icon={Users} title={t("groups.none")} description={t("groups.noneHint")} action={add} />}
+        {open.length > 0 && (
+          <ul aria-label={t("nav.groups")} className="grid gap-3 lg:grid-cols-2">
+            {open.map((g) => (
               <Card key={g.id} group={g} />
             ))}
           </ul>
-        </section>
-      )}
-      <GroupSheet open={adding} onOpenChange={setAdding} />
-    </div>
+        )}
+        {closed.length > 0 && (
+          <section aria-labelledby="closed" className="space-y-3">
+            <h2 id="closed" className="text-sm text-muted-foreground">
+              {t("groups.closed")}
+            </h2>
+            <ul aria-labelledby="closed" className="grid gap-3 opacity-70 lg:grid-cols-2">
+              {closed.map((g) => (
+                <Card key={g.id} group={g} />
+              ))}
+            </ul>
+          </section>
+        )}
+        <GroupSheet open={adding} onOpenChange={setAdding} />
+      </PageBody>
+    </>
   );
 }
 

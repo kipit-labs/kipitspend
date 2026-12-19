@@ -6,8 +6,9 @@ import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FilePicker } from "@kipit-labs/kipitidy/file-picker";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { refreshEntries } from "@/features/entries/queries";
 import { api, type ImportRow } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -58,9 +59,9 @@ export function Import() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t("nav.import")}
+    <>
+      <TopBar
+        crumbs={[{ label: t("nav.import") }]}
         actions={
           <Button variant="outline" asChild>
             <a href="/api/export.csv" download>
@@ -70,61 +71,63 @@ export function Import() {
           </Button>
         }
       />
-      {state.step === "file" && (
-        <div className="space-y-2">
-          <FilePicker
-            title={t("import.drop")}
-            hint={t("import.hint", { currency: home })}
-            buttonLabel={t("import.choose")}
-            accept=".csv,.txt,text/csv"
-            onFiles={(fs) => void open(fs)}
+      <PageBody>
+        {state.step === "file" && (
+          <div className="space-y-2">
+            <FilePicker
+              title={t("import.drop")}
+              hint={t("import.hint", { currency: home })}
+              buttonLabel={t("import.choose")}
+              accept=".csv,.txt,text/csv"
+              onFiles={(fs) => void open(fs)}
+            />
+            {state.problem && (
+              <p role="alert" className="text-sm text-destructive">
+                {state.problem}
+              </p>
+            )}
+          </div>
+        )}
+        {state.step === "columns" && (
+          <Columns
+            file={state.file}
+            mapping={state.mapping}
+            onBack={() => setState({ step: "file" })}
+            onNext={(file, mapping, rows) => setState({ step: "check", file, mapping, rows })}
           />
-          {state.problem && (
-            <p role="alert" className="text-sm text-destructive">
-              {state.problem}
-            </p>
-          )}
-        </div>
-      )}
-      {state.step === "columns" && (
-        <Columns
-          file={state.file}
-          mapping={state.mapping}
-          onBack={() => setState({ step: "file" })}
-          onNext={(file, mapping, rows) => setState({ step: "check", file, mapping, rows })}
-        />
-      )}
-      {state.step === "check" && (
-        <Check
-          rows={state.rows}
-          onBack={() => setState({ step: "columns", file: state.file, mapping: state.mapping })}
-          onImport={(rows) =>
-            api.importRows(rows, headerKey(state.file.header), state.mapping).then((done) => {
-              refreshEntries(qc);
-              setState({ step: "done", ...done });
-            })
-          }
-        />
-      )}
-      {state.step === "done" && (
-        <div role="status">
-          <EmptyState
-          icon={CircleCheck}
-          title={t("import.done", { count: state.imported })}
-          description={t("import.skipped", { count: state.skipped })}
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild>
-                <Link to="/activity">{t("import.seeActivity")}</Link>
-              </Button>
-              <Button variant="outline" onClick={() => setState({ step: "file" })}>
-                {t("import.another")}
-              </Button>
-            </div>
-          }
+        )}
+        {state.step === "check" && (
+          <Check
+            rows={state.rows}
+            onBack={() => setState({ step: "columns", file: state.file, mapping: state.mapping })}
+            onImport={(rows) =>
+              api.importRows(rows, headerKey(state.file.header), state.mapping).then((done) => {
+                refreshEntries(qc);
+                setState({ step: "done", ...done });
+              })
+            }
           />
-        </div>
-      )}
-    </div>
+        )}
+        {state.step === "done" && (
+          <div role="status">
+            <EmptyState
+            icon={CircleCheck}
+            title={t("import.done", { count: state.imported })}
+            description={t("import.skipped", { count: state.skipped })}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild>
+                  <Link to="/activity">{t("import.seeActivity")}</Link>
+                </Button>
+                <Button variant="outline" onClick={() => setState({ step: "file" })}>
+                  {t("import.another")}
+                </Button>
+              </div>
+            }
+            />
+          </div>
+        )}
+      </PageBody>
+    </>
   );
 }

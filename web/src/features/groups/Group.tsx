@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { MonthPicker, Segmented } from "@/features/entries/parts";
 import type { GroupCategory, Group as GroupT, GroupEntry, GroupEntryInput, Rule, Summary } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -37,20 +38,24 @@ export function Group() {
   const [tab, setTab] = useState<Tab>("activity");
   const [sheet, setSheet] = useState<{ entry?: GroupEntry; start?: Partial<GroupEntryInput> }>();
   const [settings, setSettings] = useState(false);
-  const back = <Link to="/groups">{t("nav.groups")}</Link>;
-  if (!g || !data) return <PageHeader title="" back={back} />;
+  const groups = { label: t("nav.groups"), link: <Link to="/groups" /> };
+  if (!g || !data) return <TopBar crumbs={[groups, { label: "" }]} />;
   const add = () => setSheet({});
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            {createElement(kindIcon[g.kind], { className: "size-6 text-muted-foreground", "aria-hidden": true })}
-            {g.name}
-          </span>
-        }
-        back={back}
-        description={g.closedAt ? t("groups.isClosed") : undefined}
+    <>
+      <TopBar
+        crumbs={[
+          groups,
+          {
+            label: (
+              <>
+                {createElement(kindIcon[g.kind], { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })}
+                <span className="truncate">{g.name}</span>
+              </>
+            ),
+          },
+        ]}
+        title={g.name}
         actions={
           <>
             <Button variant="outline" size="icon" aria-label={t("groups.settings")} onClick={() => setSettings(true)}>
@@ -63,29 +68,34 @@ export function Group() {
           </>
         }
       />
-      {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
-      <Segmented
-        label={t("groups.view")}
-        value={tab}
-        options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
-        onChange={setTab}
-      />
-      {tab === "activity" ? (
-        <Activity group={g} entries={data.entries} summary={data.summary} categories={categories} rules={rules} me={me} onEdit={(entry) => setSheet({ entry })} />
-      ) : (
-        <Members group={g} summary={data.summary} month={g.monthly ? month : undefined} entries={data.entries.length} me={me} onRecord={(start) => setSheet({ start })} />
-      )}
-      <Button
-        size="icon"
-        aria-label={t("groupEntry.add", { group: g.name })}
-        onClick={add}
-        className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
-      >
-        <Plus className="size-6" />
-      </Button>
-      <GroupSettings group={g} open={settings} onOpenChange={setSettings} />
-      <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
-    </div>
+      <PageBody>
+        {g.closedAt && <p className="text-sm text-muted-foreground">{t("groups.isClosed")}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
+          <Segmented
+            label={t("groups.view")}
+            value={tab}
+            options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
+            onChange={setTab}
+          />
+        </div>
+        {tab === "activity" ? (
+          <Activity group={g} entries={data.entries} summary={data.summary} categories={categories} rules={rules} me={me} onEdit={(entry) => setSheet({ entry })} />
+        ) : (
+          <Members group={g} summary={data.summary} month={g.monthly ? month : undefined} entries={data.entries.length} me={me} onRecord={(start) => setSheet({ start })} />
+        )}
+        <Button
+          size="icon"
+          aria-label={t("groupEntry.add", { group: g.name })}
+          onClick={add}
+          className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
+        >
+          <Plus className="size-6" />
+        </Button>
+        <GroupSettings group={g} open={settings} onOpenChange={setSettings} />
+        <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
+      </PageBody>
+    </>
   );
 }
 
