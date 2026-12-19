@@ -1,5 +1,5 @@
 import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target, Users } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
@@ -92,7 +92,7 @@ export function Layout() {
       </p>
       <div
         ref={main}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 lg:px-8 [&_h1]:outline-none"
+        className="flex-1 [&_h1]:outline-none"
       >
         <Outlet />
       </div>
@@ -100,9 +100,4 @@ export function Layout() {
       {!under(path, ["/import"]) && !path.startsWith("/groups/") && <AddEntry floating />}
     </AppShell>
   );
-}
-
-/** A page's content; kept so the account and admin pages sit as the others do. */
-export function Page({ children }: { children: ReactNode }) {
-  return <div className="space-y-6">{children}</div>;
 }
