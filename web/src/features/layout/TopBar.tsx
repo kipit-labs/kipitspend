@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
+import type { AccountsPageParts } from "@kipit-labs/accounts";
 import { useTranslation } from "react-i18next";
-import { TopBar as KitTopBar } from "@kipit-labs/kipitidy/top-bar";
+import { TopBar as KitTopBar, PageBody } from "@kipit-labs/kipitidy/top-bar";
 
 /** The kit's top bar with the app's sidebar button: from md only, phones have the tab bar. */
 export function TopBar(props: ComponentProps<typeof KitTopBar>) {
@@ -8,5 +9,16 @@ export function TopBar(props: ComponentProps<typeof KitTopBar>) {
   return <KitTopBar trigger="md" triggerLabel={t("nav.sidebar")} {...props} />;
 }
 
-/** The accounts package's pages have their own title, no top bar: the body clears the notch itself. */
-export const accountPage = "pt-[max(1.5rem,env(safe-area-inset-top))]";
+/** How the accounts package lays out its signed-in pages (account, members, invites): its title in the bar, its
+ * description opening the body. */
+export function AccountsLayout({ title, description, actions, children }: AccountsPageParts) {
+  return (
+    <>
+      <TopBar crumbs={[{ label: title }]} actions={actions} />
+      <PageBody>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        {children}
+      </PageBody>
+    </>
+  );
+}

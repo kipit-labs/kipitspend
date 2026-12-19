@@ -25,6 +25,7 @@ import { useOnline } from "@/lib/online";
 
 import { sharedIn, useSpaces } from "./features/groups/queries";
 import { Layout } from "./features/layout/Layout";
+import { AccountsLayout } from "./features/layout/TopBar";
 
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
@@ -50,6 +51,7 @@ export function App() {
       providers={false}
       usernames={false}
       onLanguage={onLanguage}
+      page={AccountsLayout}
     >
       <Screen />
       <NewRecoveryCodes />
