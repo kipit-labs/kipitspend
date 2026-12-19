@@ -43,7 +43,10 @@ type Entry struct {
 	// RecurringID is the template that made the entry, "" for none.
 	RecurringID string `json:"recurringId,omitempty"`
 	// MethodID is the payment method, "" for none.
-	MethodID  string    `json:"methodId,omitempty"`
+	MethodID string `json:"methodId,omitempty"`
+	// A shared space's expense: who paid ("" the pot) and the rule it was shared by ("" the weights).
+	MemberID  string    `json:"memberId,omitempty"`
+	RuleID    string    `json:"ruleId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

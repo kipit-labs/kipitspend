@@ -3,8 +3,10 @@ import { createElement, useState } from "react";
 import { enGB, fr } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
+import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { DateField } from "@kipit-labs/kipitidy/date-field";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
+import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import {
   ResponsiveSheet,
   ResponsiveSheetContent,
@@ -16,7 +18,16 @@ import {
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { Segmented } from "@/features/entries/parts";
-import { api, type Group, type GroupEntry, type GroupEntryInput, type GroupEntryKind } from "@/lib/api";
+import {
+  api,
+  type Group,
+  type GroupEntry,
+  type GroupEntryInput,
+  type GroupEntryKind,
+  type Recurring,
+  type RecurringInput,
+  type Unit,
+} from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { today } from "@/lib/dates";
@@ -32,22 +43,26 @@ type Props = {
   /** The entry edited, or what a new one starts from (e.g. a payment to record). */
   entry?: GroupEntry;
   start?: Partial<GroupEntryInput>;
+  /** The template edited, or a new one (repeat): a spent entry made every so often. */
+  template?: Recurring;
+  repeat?: boolean;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 };
 
 /** Adds an entry to a group, or edits one: spent (from the pot or paid by a member, for some or all), put in, or a
- * payment from one member to another. */
-export function GroupEntrySheet({ group, entry, start, open, onOpenChange }: Props) {
+ * payment from one member to another. A spent one may repeat: then it is a template, edited here too. */
+export function GroupEntrySheet({ group, entry, start, template, repeat, open, onOpenChange }: Props) {
   const { t } = useTranslation();
+  const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "groupEntry.edit" : "groupEntry.add";
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       <ResponsiveSheetContent>
         <ResponsiveSheetHeader>
-          <ResponsiveSheetTitle>{t(entry ? "groupEntry.edit" : "groupEntry.add", { group: group.name })}</ResponsiveSheetTitle>
+          <ResponsiveSheetTitle>{t(title, { group: group.name })}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("groupEntry.description")}</ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
-        {open && <Fields group={group} entry={entry} start={start} close={() => onOpenChange(false)} />}
+        {open && <Fields group={group} entry={entry} start={start} template={template} repeat={repeat} close={() => onOpenChange(false)} />}
       </ResponsiveSheetContent>
     </ResponsiveSheet>
   );
@@ -56,14 +71,16 @@ export function GroupEntrySheet({ group, entry, start, open, onOpenChange }: Pro
 /** "" is the pot. */
 const POT = "";
 
-function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const me = useMe();
   const mine = g.members.find((m) => m.userId === me.id);
   const categories = useGroupCategories(g.id).data ?? [];
   const rules = useGroupRules(g.id).data ?? [];
-  const from = entry ?? start;
+  const from: Partial<GroupEntry> | undefined = template
+    ? { kind: "spent", date: template.nextDate, amount: template.amount, categoryId: template.categoryId, note: template.note, memberId: template.memberId, ruleId: template.ruleId }
+    : (entry ?? start);
   const places = digits(g.currency);
   const [kind, setKind] = useState<GroupEntryKind>(from?.kind ?? "spent");
   const [amount, setAmount] = useState(from?.amount ? formatInput(from.amount, places, i18n.language) : "");
@@ -73,15 +90,23 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
   const [member, setMember] = useState(from?.memberId ?? (kind === "put_in" ? (mine?.id ?? "") : POT));
   const [to, setTo] = useState(from?.toMemberId ?? "");
   const [off, setOff] = useState<string[]>(() =>
-    entry?.shares ? g.members.filter((m) => !entry.shares!.some((s) => s.memberId === m.id)).map((m) => m.id) : [],
+    entry?.shares
+      ? g.members.filter((m) => !entry.shares!.some((s) => s.memberId === m.id)).map((m) => m.id)
+      : template?.for?.length
+        ? g.members.filter((m) => !template.for!.includes(m.id)).map((m) => m.id)
+        : [],
   );
+  const [repeating, setRepeating] = useState(!!template || !!repeat);
+  const [every, setEvery] = useState(String(template?.every ?? 1));
+  const [unit, setUnit] = useState<Unit>(template?.unit ?? "month");
+  const everyN = /^\d{1,4}$/.test(every) && Number(every) >= 1 && Number(every) <= 1000 ? Number(every) : undefined;
   // undefined: the entry's rule, else the group's default one, once loaded; "" by parts.
   const [ruleId, setRuleId] = useState<string>();
   const [tried, setTried] = useState(false);
   const value = parseAmount(amount, places);
   const category = categories.some((c) => c.id === categoryId) ? categoryId : (categories[0]?.id ?? "");
   const on = g.members.filter((m) => !off.includes(m.id));
-  const rule = kind === "spent" ? rules.find((r) => r.id === (ruleId ?? (entry ? entry.ruleId : rules.find((x) => x.default)?.id))) : undefined;
+  const rule = kind === "spent" ? rules.find((r) => r.id === (ruleId ?? (from?.id || template ? from?.ruleId : rules.find((x) => x.default)?.id))) : undefined;
   // A rule needs a member who paid: the person adding it, unless they pick another.
   const paidBy = rule && member === POT ? (mine?.id ?? POT) : member;
   const byRule = rule && value ? ruleShares(g.members, value, on.map((m) => m.id), paidBy, rule.brackets) : null;
@@ -100,22 +125,34 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
     for: kind === "spent" && off.length ? on.map((m) => m.id) : undefined,
     ruleId: rule?.id,
   });
+  const done = () => {
+    refreshGroup(qc);
+    for (const key of ["recurring", "overview", "entries"]) void qc.invalidateQueries({ queryKey: [key] });
+    close();
+  };
   const save = useMutation({
-    mutationFn: (e: GroupEntryInput) => (entry ? api.putGroupEntry(g.id, entry.id, e) : api.addGroupEntry(g.id, e)),
-    onSuccess: () => {
-      refreshGroup(qc);
-      close();
+    mutationFn: async (e: GroupEntryInput) => {
+      if (!repeating) return entry ? api.putGroupEntry(g.id, entry.id, e) : api.addGroupEntry(g.id, e);
+      const r: RecurringInput = { ...e, kind: "expense", currency: g.currency, categoryId: e.categoryId!, every: everyN!, unit };
+      if (template) return api.putRecurring(template.id, r);
+      await api.createRecurring(r);
+      // Its first entries, when due by today.
+      return api.runRecurring();
     },
+    onSuccess: done,
   });
   const remove = useMutation({
-    mutationFn: () => api.deleteGroupEntry(g.id, entry!.id),
-    onSuccess: () => {
-      refreshGroup(qc);
-      close();
-    },
+    mutationFn: () => (template ? api.deleteRecurring(template.id) : api.deleteGroupEntry(g.id, entry!.id)),
+    onSuccess: done,
   });
   const forSomeone = rule ? on.some((m) => m.id !== paidBy) : on.length > 0;
-  const valid = value && date && (kind !== "spent" || (category && forSomeone)) && (kind !== "put_in" || member) && (kind !== "transfer" || (to && to !== member));
+  const valid =
+    value &&
+    date &&
+    (kind !== "spent" || (category && forSomeone)) &&
+    (kind !== "put_in" || member) &&
+    (kind !== "transfer" || (to && to !== member)) &&
+    (!repeating || everyN);
 
   const chip = (id: string, label: string, current: string, set: (id: string) => void) => (
     <button
@@ -144,7 +181,7 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
       }}
     >
       <div className="space-y-4 px-4 pb-4">
-        {kind !== "transfer" && (
+        {kind !== "transfer" && !repeating && (
           <Segmented
             label={t("groupEntry.kind")}
             value={kind}
@@ -191,7 +228,7 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <DateField label={t("entry.date")} value={date} locale={i18n.language === "fr" ? fr : enGB} onChange={setDate} />
+          <DateField label={t(repeating ? (template ? "recurring.next" : "recurring.from") : "entry.date")} value={date} locale={i18n.language === "fr" ? fr : enGB} onChange={setDate} />
           <FloatingInput label={t("entry.note")} maxLength={200} autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
 
@@ -255,9 +292,33 @@ function Fields({ group: g, entry, start, close }: Omit<Props, "open" | "onOpenC
             {tried && !forSomeone && <p className="mt-1 text-sm text-destructive">{t(rule ? "groupEntry.forNobodyElse" : "groupEntry.forNobody")}</p>}
           </fieldset>
         )}
+
+        {kind === "spent" && !entry && !template && !repeat && (
+          <CheckboxField label={t("recurring.repeat")} checked={repeating} onCheckedChange={setRepeating} />
+        )}
+        {repeating && (
+          <div className="grid grid-cols-2 gap-3">
+            <FloatingInput
+              label={t("recurring.every")}
+              inputMode="numeric"
+              autoComplete="off"
+              required
+              value={every}
+              onChange={(e) => setEvery(e.target.value)}
+              aria-invalid={tried && !everyN}
+              description={tried && !everyN ? t("errors.invalid_recurring") : undefined}
+            />
+            <FloatingSelect
+              label={t("recurring.unit")}
+              value={unit}
+              onValueChange={(u) => setUnit(u as Unit)}
+              options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: t(`recurring.units.${u}`, { count: everyN ?? 1 }) }))}
+            />
+          </div>
+        )}
       </div>
       <ResponsiveSheetFooter>
-        {entry && (
+        {(entry || template) && (
           <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("entry.delete")}
           </Button>

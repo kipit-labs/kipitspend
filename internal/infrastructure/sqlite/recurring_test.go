@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func TestRecurring(t *testing.T) {
 	if err := s.PutRecurring(ctx, b.ID, r); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("b replaces a's: %v", err)
 	}
-	if got, err := s.GetRecurring(ctx, a.ID, r.ID); err != nil || got != r {
+	if got, err := s.GetRecurring(ctx, a.ID, r.ID); err != nil || !reflect.DeepEqual(got, r) {
 		t.Fatalf("read back %+v, %v", got, err)
 	}
 	if _, err := s.GetRecurring(ctx, b.ID, r.ID); !errors.Is(err, domain.ErrNotFound) {
@@ -53,13 +54,13 @@ func TestRecurring(t *testing.T) {
 	at := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
 	e := domain.Entry{ID: ids.New(), Kind: domain.Expense, Date: "2026-01-31", Amount: 1000, Currency: "USD", Rate: "0.9", HomeAmount: 900,
 		CategoryID: cs[0].ID, RecurringID: r.ID, CreatedAt: at, UpdatedAt: at}
-	if moved, err := s.MakeRecurring(ctx, due[0], e, "2026-02-28"); err != nil || !moved {
+	if moved, err := s.MakeRecurring(ctx, due[0], e, nil, "2026-02-28"); err != nil || !moved {
 		t.Fatalf("made: %v, %v", moved, err)
 	}
 	// A run that read the template before: it was moved, nothing happens.
 	e2 := e
 	e2.ID = ids.New()
-	if moved, err := s.MakeRecurring(ctx, due[0], e2, "2026-02-28"); err != nil || moved {
+	if moved, err := s.MakeRecurring(ctx, due[0], e2, nil, "2026-02-28"); err != nil || moved {
 		t.Fatalf("made twice: %v, %v", moved, err)
 	}
 	// The date made already (a crash between, the template moved back): the template moves, no second entry.
@@ -68,7 +69,7 @@ func TestRecurring(t *testing.T) {
 	if err := s.PutRecurring(ctx, a.ID, back); err != nil {
 		t.Fatal(err)
 	}
-	if moved, err := s.MakeRecurring(ctx, due[0], e2, "2026-02-28"); err != nil || !moved {
+	if moved, err := s.MakeRecurring(ctx, due[0], e2, nil, "2026-02-28"); err != nil || !moved {
 		t.Fatalf("again: %v, %v", moved, err)
 	}
 	es, _ := s.ListEntries(ctx, a.ID, domain.EntryFilter{}, 10)
@@ -100,5 +101,63 @@ func TestRecurring(t *testing.T) {
 	}
 	if u, _ := s.GetUser(ctx, a.ID); u.TimeZone != "Europe/Paris" {
 		t.Fatalf("time zone %q", u.TimeZone)
+	}
+}
+
+// A shared space's template keeps who pays, who it is for and its rule; due, it comes with the space's members and the
+// rule, and its entry with its shares, read in the ledger. The member it pays with stays; a deleted rule leaves the
+// weights.
+func TestSharedRecurring(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	a := newOwner(t, s, "a@b.c")
+	g, err := s.CreateGroup(ctx, a.ID, domain.Group{Name: "Family", Kind: domain.OtherGroup, Currency: "EUR", CreatedAt: time.Now(),
+		Members: []domain.Member{{UserID: a.ID, Name: a.Name, Role: domain.Owner, Weight: 1}, {Name: "Mum", Weight: 1}, {Name: "Dad", Weight: 1}}},
+		[]domain.Category{{Kind: domain.Expense, Name: "Gym", Icon: "x", Colour: "#fff"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payer, mum := g.Members[0].ID, g.Members[1].ID
+	rule, err := s.PutRule(ctx, a.ID, g.ID, domain.Rule{ID: ids.New(), Name: "All", Brackets: []domain.Bracket{{BP: 10000}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, _ := s.GroupCategories(ctx, a.ID, g.ID)
+	r := domain.Recurring{ID: ids.New(), Kind: domain.Expense, Amount: 3000, Currency: "EUR", CategoryID: cs[0].ID, Every: 1,
+		Unit: domain.Month, AnchorDay: 1, NextDate: "2026-01-01", CreatedBy: a.ID, MemberID: payer, For: []string{mum}, RuleID: rule.ID}
+	if err := s.PutRecurring(ctx, g.ID, r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetRecurring(ctx, g.ID, r.ID); !reflect.DeepEqual(got, r) {
+		t.Fatalf("read back %+v", got)
+	}
+	due, err := s.DueRecurring(ctx, g.ID, "2026-01-01")
+	if err != nil || len(due) != 1 || len(due[0].Members) != 3 || due[0].Rule == nil || due[0].Rule.Brackets[0].BP != 10000 {
+		t.Fatalf("due %+v, %v", due, err)
+	}
+	e := domain.Entry{ID: ids.New(), Kind: domain.Expense, Date: "2026-01-01", Amount: 3000, Currency: "EUR", HomeAmount: 3000,
+		CategoryID: cs[0].ID, RecurringID: r.ID, MemberID: payer, RuleID: rule.ID, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	shares := []domain.Share{{MemberID: mum, Amount: 3000}, {MemberID: payer, Amount: 0}}
+	if moved, err := s.MakeRecurring(ctx, due[0], e, shares, "2026-02-01"); err != nil || !moved {
+		t.Fatalf("made %v, %v", moved, err)
+	}
+	es, err := s.ListGroupEntries(ctx, a.ID, g.ID)
+	if err != nil || len(es) != 1 || es[0].MemberID != payer || es[0].RuleID != rule.ID || len(es[0].Shares) != 2 {
+		t.Fatalf("ledger %+v, %v", es, err)
+	}
+	if err := s.RemoveMember(ctx, a.ID, g.ID, g.Members[2].ID); err != nil {
+		t.Fatalf("a member the template doesn't name: %v", err)
+	}
+	if err := s.DeleteGroupEntry(ctx, a.ID, g.ID, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveMember(ctx, a.ID, g.ID, payer); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("removing the payer: %v", err)
+	}
+	if err := s.DeleteRule(ctx, a.ID, g.ID, rule.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetRecurring(ctx, g.ID, r.ID); got.RuleID != "" || got.MemberID != payer {
+		t.Fatalf("after deleting the rule %+v", got)
 	}
 }

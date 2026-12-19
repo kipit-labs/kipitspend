@@ -1,4 +1,5 @@
 import type { Account, AuthState as AccountsState } from "@kipit-labs/accounts";
+import { hashKey, type QueryKey } from "@tanstack/react-query";
 
 import type { Bracket } from "./money";
 
@@ -91,8 +92,9 @@ export type PaymentMethod = { id: string; name: string; position: number; archiv
 
 export type Unit = "day" | "week" | "month";
 
-/** A template: an entry, its date the first (or next) one, made every `every` units. */
-export type RecurringInput = EntryInput & { every: number; unit: Unit };
+/** A template: an entry, its date the first (or next) one, made every `every` units. In a shared space, an expense in
+ * its currency with who pays ("" the pot), the members it is for (all when empty) and its rule, as its ledger's. */
+export type RecurringInput = EntryInput & { every: number; unit: Unit; memberId?: string; for?: string[]; ruleId?: string };
 
 export type Recurring = Omit<RecurringInput, "date"> & { id: string; nextDate: string; paused: boolean };
 
@@ -221,6 +223,10 @@ export const setSpace = (id: string) => {
 };
 /** path (/entries…) in the current space. */
 const sp = (path: string) => `/spaces/${space}${path}`;
+
+/** The queries of sp's requests: one cache each per space, invalidated together by their key. */
+const perSpace = new Set(["overview", "entries", "recurring", "categories", "import-check"]);
+export const queryKeyHash = (key: QueryKey) => hashKey(perSpace.has(String(key[0])) ? [space, ...key] : key);
 
 const query = (params: Record<string, string | undefined>) => {
   const q = new URLSearchParams(Object.entries(params).filter((p): p is [string, string] => !!p[1])).toString();

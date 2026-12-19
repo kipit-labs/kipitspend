@@ -27,15 +27,21 @@ type Recurring struct {
 	AnchorDay  int    `json:"-"`
 	NextDate   string `json:"nextDate"`
 	Paused     bool   `json:"paused"`
+	// A shared space's: who pays ("" the pot), the members it is for (all for none), and the rule it is shared by.
+	MemberID string   `json:"memberId,omitempty"`
+	For      []string `json:"for,omitempty"`
+	RuleID   string   `json:"ruleId,omitempty"`
 	// CreatedBy is the person whose today its entries are made by, "" once they're gone (UTC then).
 	CreatedBy string `json:"-"`
 }
 
 // Due is an active template with what its entries need: its space and the space's currency, and the time zone its
-// today is in ("" for UTC).
+// today is in ("" for UTC); in a shared space, its members and its rule (nil for the weights) to share them by.
 type Due struct {
 	Recurring
 	Space, SpaceCurrency, TimeZone string
+	Members                        []Member
+	Rule                           *Rule
 }
 
 // RecurringRepository keeps each space's templates. Every method but DueRecurring takes the space.
@@ -49,7 +55,8 @@ type RecurringRepository interface {
 	// DueRecurring are the active templates due by date (the latest anyone's today can be), of space or of every space
 	// for "".
 	DueRecurring(ctx context.Context, space, date string) ([]Due, error)
-	// MakeRecurring adds e, the entry of r on r.NextDate (none when it is made already), and moves r to next, in one
-	// transaction; false, with nothing done, when r's next date isn't r.NextDate anymore.
-	MakeRecurring(ctx context.Context, r Due, e Entry, next string) (bool, error)
+	// MakeRecurring adds e, the entry of r on r.NextDate (none when it is made already), with its shares in a shared
+	// space, and moves r to next, in one transaction; false, with nothing done, when r's next date isn't r.NextDate
+	// anymore.
+	MakeRecurring(ctx context.Context, r Due, e Entry, shares []Share, next string) (bool, error)
 }

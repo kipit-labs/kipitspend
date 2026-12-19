@@ -4,12 +4,14 @@ package recurring
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/money"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 )
 
 const (
@@ -25,18 +27,24 @@ var ErrInvalid = domain.Coded(domain.ErrInvalid, "invalid_recurring", "a templat
 type Service struct {
 	repo    domain.RecurringRepository
 	entries *entries.Service
+	groups  *groups.Service
 	clock   domain.Clock
 }
 
-func NewService(repo domain.RecurringRepository, es *entries.Service, clock domain.Clock) *Service {
-	return &Service{repo: repo, entries: es, clock: clock}
+func NewService(repo domain.RecurringRepository, es *entries.Service, gs *groups.Service, clock domain.Clock) *Service {
+	return &Service{repo: repo, entries: es, groups: gs, clock: clock}
 }
 
-// Input is a template as the person types it: an entry, its Date the first one, and its period.
+// Input is a template as the person types it: an entry, its Date the first one, and its period. In a shared space it
+// is an expense in the space's currency, with who pays ("" the pot), the members it is for (all for none) and the rule
+// it is shared by ("" the weights), as its ledger's entries.
 type Input struct {
 	entries.Input
-	Every int         `json:"every"`
-	Unit  domain.Unit `json:"unit"`
+	Every    int         `json:"every"`
+	Unit     domain.Unit `json:"unit"`
+	MemberID string      `json:"memberId"`
+	For      []string    `json:"for"`
+	RuleID   string      `json:"ruleId"`
 }
 
 func (s *Service) List(ctx context.Context, ac domain.Access) ([]domain.Recurring, error) {
@@ -73,12 +81,27 @@ func (s *Service) put(ctx context.Context, ac domain.Access, r domain.Recurring,
 		e.MethodID, e.Note
 	r.Every, r.Unit, r.NextDate = in.Every, in.Unit, e.Date
 	r.AnchorDay = dayOf(e.Date)
+	r.MemberID, r.For, r.RuleID = "", nil, ""
+	if ac.Space.Kind != domain.Personal {
+		switch {
+		case e.Kind != domain.Expense:
+			return domain.Recurring{}, invalid("kind")
+		case e.Currency != ac.Space.Currency:
+			return domain.Recurring{}, invalid("currency")
+		}
+		ge, err := s.groups.CheckTemplate(ctx, ac, groups.EntryInput{Kind: domain.Spent, Date: e.Date, Amount: e.Amount,
+			CategoryID: e.CategoryID, Note: e.Note, MemberID: in.MemberID, For: in.For, RuleID: in.RuleID})
+		if err != nil {
+			return domain.Recurring{}, err
+		}
+		r.MemberID, r.For, r.RuleID = ge.MemberID, in.For, ge.RuleID
+	}
 	return r, s.repo.PutRecurring(ctx, ac.Space.ID, r)
 }
 
 // Pause stops the template of id, or starts it again: from its next date after today, without the ones missed.
 func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused bool) (domain.Recurring, error) {
-	if err := entries.Writable(ac); err != nil {
+	if err := ac.Can(domain.Editor); err != nil {
 		return domain.Recurring{}, err
 	}
 	r, err := s.repo.GetRecurring(ctx, ac.Space.ID, id)
@@ -96,7 +119,7 @@ func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused
 }
 
 func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
-	if err := entries.Writable(ac); err != nil {
+	if err := ac.Can(domain.Editor); err != nil {
 		return err
 	}
 	return s.repo.DeleteRecurring(ctx, ac.Space.ID, id)
@@ -137,14 +160,18 @@ func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
 			return 0, errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
 		}
 	}
+	shares, err := share(d, home)
+	if err != nil {
+		return 0, err
+	}
 	made := 0
 	for made < MaxRun && d.NextDate <= today {
 		at := s.clock.Now()
 		e := domain.Entry{ID: ids.New(), Kind: d.Kind, Date: d.NextDate, Amount: d.Amount, Currency: d.Currency, Rate: rate,
 			HomeAmount: home, CategoryID: d.CategoryID, MethodID: d.MethodID, Note: d.Note, NoteKey: entries.NoteKey(d.Note), RecurringID: d.ID,
-			CreatedAt: at, UpdatedAt: at}
+			MemberID: d.MemberID, RuleID: d.RuleID, CreatedAt: at, UpdatedAt: at}
 		next := Next(d.NextDate, d.Every, d.Unit, d.AnchorDay)
-		moved, err := s.repo.MakeRecurring(ctx, d, e, next)
+		moved, err := s.repo.MakeRecurring(ctx, d, e, shares, next)
 		if err != nil || !moved { // another run moved it: that one goes on
 			return made, err
 		}
@@ -152,6 +179,22 @@ func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
 		made++
 	}
 	return made, nil
+}
+
+// share is what each member owes of d's entries of amount, in a shared space (none in a personal one): by its rule or
+// the weights, as they are now, among the members it is for that are still there.
+func share(d domain.Due, amount int64) ([]domain.Share, error) {
+	if d.Members == nil {
+		return nil, nil
+	}
+	ids := slices.DeleteFunc(slices.Clone(d.For), func(id string) bool {
+		return !slices.ContainsFunc(d.Members, func(m domain.Member) bool { return m.ID == id })
+	})
+	shares, ok := groups.Shares(d.Members, amount, ids, d.MemberID, d.Rule)
+	if !ok || len(d.For) > 0 && len(ids) == 0 {
+		return nil, errors.New("recurring " + d.ID + ": nobody left to share it")
+	}
+	return shares, nil
 }
 
 // today is the date now in zone, UTC for "" or a zone the system doesn't know.

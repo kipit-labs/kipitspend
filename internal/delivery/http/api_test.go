@@ -75,7 +75,7 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	t.Cleanup(acc.Wait)
 	es := entries.NewService(st, st, st, st, domain.SystemClock{})
 	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Categories: categories.NewService(st), Entries: es,
-		Budgets: budgets.NewService(st, st), Recurring: recurring.NewService(st, es, domain.SystemClock{}),
+		Budgets: budgets.NewService(st, st), Recurring: recurring.NewService(st, es, nil, domain.SystemClock{}),
 		Imports: imports.NewService(st, es, categories.NewService(st), methods.NewService(st), domain.SystemClock{}),
 		Methods: methods.NewService(st)}, cfg, log)
 	apis.Store(a, wired{st, acc})

@@ -27,17 +27,22 @@ func (s *Store) Rules(ctx context.Context, user, group string) ([]domain.Rule, e
 		return nil, err
 	}
 	var rows []ruleRow
-	if err := s.db.NewSelect().Model(&rows).Where("space_id = ?", group).Order("position", "id").Scan(ctx); err != nil {
+	err := s.db.NewSelect().Model(&rows).Where("space_id = ?", group).Order("position", "id").Scan(ctx)
+	if err != nil {
 		return nil, mapErr(err)
 	}
 	out := make([]domain.Rule, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Rule{ID: r.ID, Name: r.Name, Default: r.IsDefault}
-		if err := json.Unmarshal([]byte(r.Brackets), &out[i].Brackets); err != nil {
+		if out[i], err = r.domain(); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func (r ruleRow) domain() (domain.Rule, error) {
+	out := domain.Rule{ID: r.ID, Name: r.Name, Default: r.IsDefault}
+	return out, json.Unmarshal([]byte(r.Brackets), &out.Brackets)
 }
 
 func (s *Store) PutRule(ctx context.Context, user, group string, r domain.Rule) (domain.Rule, error) {

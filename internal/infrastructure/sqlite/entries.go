@@ -39,13 +39,13 @@ type entryRow struct {
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
 		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, MethodID: r.MethodID,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		MemberID: r.MemberID, RuleID: r.RuleID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func newEntryRow(space string, e domain.Entry) entryRow {
 	return entryRow{ID: e.ID, SpaceID: space, Kind: e.Kind, Date: e.Date, Amount: e.Amount, Currency: e.Currency, Rate: e.Rate,
 		HomeAmount: e.HomeAmount, CategoryID: e.CategoryID, Note: e.Note, NoteKey: e.NoteKey, RecurringID: e.RecurringID,
-		MethodID: e.MethodID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
+		MethodID: e.MethodID, MemberID: e.MemberID, RuleID: e.RuleID, CreatedAt: stamp(e.CreatedAt), UpdatedAt: stamp(e.UpdatedAt)}
 }
 
 func (s *Store) GetEntry(ctx context.Context, space, id string) (domain.Entry, error) {

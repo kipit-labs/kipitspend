@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import {
@@ -23,7 +23,7 @@ import { fetcher, setSpace } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 import { useOnline } from "@/lib/online";
 
-import { useSpaces } from "./features/groups/queries";
+import { sharedIn, useSpaces } from "./features/groups/queries";
 import { Layout } from "./features/layout/Layout";
 
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
@@ -93,13 +93,28 @@ function Screen() {
   return <InSpace />;
 }
 
-/** The app in the person's personal space: the money requests go to it. */
+/** The space the last page was in, reopened by the app's home once, when the app starts there. */
+const LAST = "space";
+
+/** The app in the URL's space (/spaces/:id/…), else the personal one: the money requests go to it. The app's home
+ * opens in the space last used, while the person is still in it. */
 function InSpace() {
   const spaces = useSpaces();
+  const { pathname } = useLocation();
+  const shared = sharedIn(pathname);
+  // The space to reopen, when the app starts on its home.
+  const [opening, setOpening] = useState(() => (pathname === "/" ? localStorage.getItem(LAST) : null));
+  useEffect(() => {
+    if (spaces.isSuccess) localStorage.setItem(LAST, shared ?? "");
+  }, [spaces.isSuccess, shared]);
   if (spaces.isPending) return <Loading className="min-h-svh items-center" />;
   if (spaces.isError) return <Failed offline={false} retry={() => spaces.refetch()} />;
-  // The first is the personal one; set before any page asks for money.
-  setSpace(spaces.data[0].id);
+  // Once away from the home, it is never reopened.
+  if (opening && pathname !== "/") setOpening(null);
+  else if (opening && spaces.data.some((s) => s.id === opening && s.kind !== "personal"))
+    return <Navigate to={`/spaces/${opening}/overview`} replace />;
+  // Set before any page asks for money; the first space is the personal one.
+  setSpace(shared ?? spaces.data[0].id);
   return <Layout />;
 }
 

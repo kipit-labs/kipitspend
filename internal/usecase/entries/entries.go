@@ -26,8 +26,8 @@ var (
 	ErrRate             = domain.Coded(domain.ErrInvalid, "invalid_rate", "another currency needs a rate above 0, 6 decimals at most")
 	ErrKindMismatch     = domain.Coded(domain.ErrInvalid, "category_kind_mismatch", "the category is of the other kind")
 	ErrCategoryArchived = domain.Coded(domain.ErrInvalid, "category_archived", "the category is archived")
-	// ErrShared is an entry without who paid in a shared space: its entries are added in its activity, for now.
-	ErrShared = domain.Coded(domain.ErrConflict, "shared_space_entry", "a shared space's entries say who paid: add them in its activity")
+	// ErrShared is an entry without who paid in a shared space: its entries are added in its ledger.
+	ErrShared = domain.Coded(domain.ErrConflict, "shared_space_entry", "a shared space's entries say who paid: add them in its ledger")
 )
 
 type Service struct {
@@ -69,15 +69,18 @@ func (s *Service) Put(ctx context.Context, ac domain.Access, id string, in Input
 	return s.put(ctx, ac, id, in, true)
 }
 
-// Writable is ac's role allowing to change the space's entries, in a personal space: ErrShared in a shared one.
-func Writable(ac domain.Access) error {
+// plain is ErrShared in a shared space: an entry there has who paid and shares, written by its ledger.
+func plain(ac domain.Access) error {
 	if ac.Space.Kind != domain.Personal {
 		return ErrShared
 	}
-	return ac.Can(domain.Editor)
+	return nil
 }
 
 func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input, mayExist bool) (domain.Entry, error) {
+	if err := plain(ac); err != nil {
+		return domain.Entry{}, err
+	}
 	e, err := s.Check(ctx, ac, in, func() string {
 		if old, err := s.entries.GetEntry(ctx, ac.Space.ID, id); mayExist && err == nil {
 			return old.CategoryID
@@ -104,7 +107,7 @@ func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input
 // home amount worked out. An archived category passes only when kept, asked then, is the category of what is edited:
 // it keeps it.
 func (s *Service) Check(ctx context.Context, ac domain.Access, in Input, kept func() string) (domain.Entry, error) {
-	if err := Writable(ac); err != nil {
+	if err := ac.Can(domain.Editor); err != nil {
 		return domain.Entry{}, err
 	}
 	e, err := Make(ac.Space.Currency, in)
@@ -171,7 +174,10 @@ func Make(currency string, in Input) (domain.Entry, error) {
 }
 
 func (s *Service) Delete(ctx context.Context, ac domain.Access, id string) error {
-	if err := Writable(ac); err != nil {
+	if err := plain(ac); err != nil {
+		return err
+	}
+	if err := ac.Can(domain.Editor); err != nil {
 		return err
 	}
 	return s.entries.DeleteEntry(ctx, ac.Space.ID, id)

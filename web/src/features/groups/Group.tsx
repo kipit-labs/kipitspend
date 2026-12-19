@@ -26,7 +26,7 @@ type Tab = "activity" | "members";
 /** A shared space: what came in and went out, and its members. A viewer reads it; an editor adds and edits. */
 export function Group() {
   const { t } = useTranslation();
-  const id = useParams().id!;
+  const id = useParams().space!;
   const me = useMe().id;
   const [month, setMonth] = useState(thisMonth);
   const g = useGroup(id).data;

@@ -30,6 +30,7 @@ type fake struct {
 	home    string
 	zone    string
 	stolen  bool // the next MakeRecurring finds the template moved by another run
+	shares  [][]domain.Share
 	failPut error
 }
 
@@ -85,11 +86,12 @@ func (f *fake) DueRecurring(_ context.Context, _, date string) ([]domain.Due, er
 	return out, nil
 }
 
-func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, next string) (bool, error) {
+func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, shares []domain.Share, next string) (bool, error) {
 	if f.stolen || f.ts[d.ID].NextDate != d.NextDate {
 		return false, nil
 	}
 	f.made = append(f.made, e)
+	f.shares = append(f.shares, shares)
 	r := f.ts[d.ID]
 	r.NextDate = next
 	f.ts[d.ID] = r
@@ -99,7 +101,7 @@ func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, ne
 func newService(now time.Time) (*Service, *fake, *clock) {
 	f := &fake{ts: map[string]domain.Recurring{}, home: "EUR"}
 	c := &clock{now}
-	return NewService(f, entries.NewService(f, f, f, f, c), c), f, c
+	return NewService(f, entries.NewService(f, f, f, f, c), nil, c), f, c
 }
 
 var me = domain.PersonalAccess(domain.User{Account: accounts.Account{ID: "me"}, HomeCurrency: "EUR"})
@@ -250,5 +252,45 @@ func TestPause(t *testing.T) {
 	}
 	if list, _ := s.List(ctx, me); len(list) != 0 {
 		t.Fatalf("listed %v", list)
+	}
+}
+
+// A shared space's template shares its entries among the members it is for that are still there, by its rule or the
+// weights; none left, it fails rather than share it among everyone. A personal one has no shares.
+func TestShare(t *testing.T) {
+	ms := []domain.Member{{ID: "ana", Weight: 1}, {ID: "bo", Weight: 3}}
+	d := domain.Due{Members: ms}
+	if sh, err := share(d, 400); err != nil || len(sh) != 2 || sh[1].Amount != 300 {
+		t.Fatalf("by weights %+v, %v", sh, err)
+	}
+	d.For, d.MemberID, d.Rule = []string{"bo", "gone"}, "ana", &domain.Rule{Brackets: []domain.Bracket{{BP: 10000}}}
+	if sh, err := share(d, 400); err != nil || len(sh) != 2 || sh[0].Amount != 0 || sh[1].Amount != 400 {
+		t.Fatalf("by the rule, for bo %+v, %v", sh, err)
+	}
+	d.For = []string{"gone"}
+	if _, err := share(d, 400); err == nil {
+		t.Fatal("shared among nobody")
+	}
+	if sh, err := share(domain.Due{}, 400); err != nil || sh != nil {
+		t.Fatalf("personal %+v, %v", sh, err)
+	}
+}
+
+// A viewer of a shared space reads its templates, never adds, pauses nor deletes one.
+func TestViewerChangesNone(t *testing.T) {
+	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	r, _ := s.Create(ctx, me, rent("2026-12-20", 1, domain.Week))
+	viewer := domain.Access{Space: domain.Space{ID: me.Space.ID, Kind: "flat", Currency: "EUR", Role: domain.Viewer}, User: me.User}
+	if _, err := s.Create(ctx, viewer, rent("2026-12-20", 1, domain.Week)); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("created: %v", err)
+	}
+	if _, err := s.Pause(ctx, viewer, r.ID, true); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("paused: %v", err)
+	}
+	if err := s.Delete(ctx, viewer, r.ID); !errors.Is(err, domain.ErrRole) || len(f.ts) != 1 {
+		t.Errorf("deleted: %v", err)
+	}
+	if list, err := s.List(ctx, viewer); err != nil || len(list) != 1 {
+		t.Errorf("listed %v, %v", list, err)
 	}
 }

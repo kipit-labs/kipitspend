@@ -15,8 +15,8 @@ import {
 
 import { CategoryIcon } from "@/features/entries/parts";
 import { useCategories } from "@/features/entries/queries";
+import { useCurrentSpace } from "@/features/groups/queries";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/auth";
 import { daysLeft, formatMonth, thisMonth } from "@/lib/dates";
 import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 
@@ -31,6 +31,8 @@ export function Budgets() {
   const o = useQuery({ queryKey: ["overview", month], queryFn: () => api.overview(month) }).data;
   const categories = (useCategories().data ?? []).filter((c) => c.kind === "expense" && !c.archived);
   const [editing, setEditing] = useState<Editing>();
+  // A viewer of a shared space reads the limits.
+  const { canWrite } = useCurrentSpace();
   if (!o) return <PageHeader title={t("nav.budgets")} />;
   const limit = (id: string) => o.budgets.find((b) => b.categoryId === id)?.monthLimit;
   const spentIn = (id: string) => o.byCategory.find((b) => b.categoryId === id)?.amount ?? 0;
@@ -46,9 +48,11 @@ export function Budgets() {
       <section aria-labelledby="overall" className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 id="overall" className="font-heading font-semibold">{t("budgets.overall")}</h2>
-          <Button variant="outline" size="sm" onClick={() => setEditing({ categoryId: "", name: t("budgets.overall"), limit: overall })}>
-            {t(overall ? "budgets.edit" : "budgets.set")}
-          </Button>
+          {canWrite && (
+            <Button variant="outline" size="sm" onClick={() => setEditing({ categoryId: "", name: t("budgets.overall"), limit: overall })}>
+              {t(overall ? "budgets.edit" : "budgets.set")}
+            </Button>
+          )}
         </div>
         {overall ? (
           <>
@@ -69,10 +73,12 @@ export function Budgets() {
               <div className="flex items-center gap-3">
                 <CategoryIcon category={c} />
                 <h2 className="flex-1 truncate font-medium">{c.name}</h2>
-                <Button variant="ghost" size="sm" onClick={() => setEditing({ categoryId: c.id, name: c.name, limit: limit(c.id) })}>
-                  {t("budgets.edit")}
-                  <span className="sr-only"> {c.name}</span>
-                </Button>
+                {canWrite && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditing({ categoryId: c.id, name: c.name, limit: limit(c.id) })}>
+                    {t("budgets.edit")}
+                    <span className="sr-only"> {c.name}</span>
+                  </Button>
+                )}
               </div>
               <Meter spent={spentIn(c.id)} limit={limit(c.id)!} currency={o.currency} colour={c.colour} />
             </li>
@@ -89,10 +95,12 @@ export function Budgets() {
                 <CategoryIcon category={c} />
                 <span className="flex-1 truncate">{c.name}</span>
                 <span className="text-sm text-muted-foreground tabular-nums">{fmt(spentIn(c.id))}</span>
-                <Button variant="outline" size="sm" onClick={() => setEditing({ categoryId: c.id, name: c.name })}>
-                  {t("budgets.set")}
-                  <span className="sr-only"> {c.name}</span>
-                </Button>
+                {canWrite && (
+                  <Button variant="outline" size="sm" onClick={() => setEditing({ categoryId: c.id, name: c.name })}>
+                    {t("budgets.set")}
+                    <span className="sr-only"> {c.name}</span>
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -122,7 +130,7 @@ function LimitSheet({ editing, onClose }: { editing?: Editing; onClose: () => vo
 function LimitFields({ editing, close }: { editing: Editing; close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
-  const home = useMe().homeCurrency;
+  const home = useCurrentSpace().space?.currency ?? "";
   const [text, setText] = useState(editing.limit ? formatInput(editing.limit, digits(home), i18n.language) : "");
   const [tried, setTried] = useState(false);
   const amount = parseAmount(text, digits(home));

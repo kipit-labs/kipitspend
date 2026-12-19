@@ -8,6 +8,7 @@ import { SortableList } from "@kipit-labs/kipitidy/sortable-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kipit-labs/kipitidy/tabs";
 
 import { CategoryIcon } from "@/features/entries/parts";
+import { useCurrentSpace } from "@/features/groups/queries";
 import { categoriesQuery, useCategories } from "@/features/entries/queries";
 import { api, type Category, type Kind } from "@/lib/api";
 
@@ -20,15 +21,19 @@ export function Categories() {
   const [kind, setKind] = useState<Kind>("expense");
   const [editing, setEditing] = useState<Category | "new">();
   const all = useCategories().data ?? [];
+  // A viewer of a shared space reads them only.
+  const edit = useCurrentSpace().canWrite ? setEditing : undefined;
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("nav.categories")}
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus />
-            {t("categories.new")}
-          </Button>
+          edit && (
+            <Button onClick={() => setEditing("new")}>
+              <Plus />
+              {t("categories.new")}
+            </Button>
+          )
         }
       />
       <Tabs value={kind} onValueChange={(k) => setKind(k as Kind)}>
@@ -38,8 +43,8 @@ export function Categories() {
         </TabsList>
         {(["expense", "income"] as const).map((k) => (
           <TabsContent key={k} value={k} className="space-y-4 pt-2">
-            <Ordered list={all.filter((c) => c.kind === k && !c.archived)} kind={k} onEdit={setEditing} />
-            <Archived list={all.filter((c) => c.kind === k && c.archived)} onEdit={setEditing} />
+            <Ordered list={all.filter((c) => c.kind === k && !c.archived)} kind={k} onEdit={edit} />
+            <Archived list={all.filter((c) => c.kind === k && c.archived)} onEdit={edit} />
           </TabsContent>
         ))}
       </Tabs>
@@ -54,7 +59,7 @@ export function Categories() {
 }
 
 /** Active categories, reordered by dragging their handle (or Space and the arrows). */
-function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit: (c: Category) => void }) {
+function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit?: (c: Category) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const order = useMutation({
@@ -68,6 +73,17 @@ function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit:
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: categoriesQuery.queryKey }),
   });
+  if (!onEdit)
+    return (
+      <ul className="divide-y rounded-xl border bg-card" aria-label={t(`categories.kinds.${kind}`)}>
+        {list.map((c) => (
+          <li key={c.id} className="flex items-center gap-3 p-3">
+            <CategoryIcon category={c} />
+            <span className="flex-1 truncate">{c.name}</span>
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <SortableList
       items={list}
@@ -99,7 +115,7 @@ function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit:
   );
 }
 
-function Archived({ list, onEdit }: { list: Category[]; onEdit: (c: Category) => void }) {
+function Archived({ list, onEdit }: { list: Category[]; onEdit?: (c: Category) => void }) {
   const { t } = useTranslation();
   if (list.length === 0) return null;
   return (
@@ -110,9 +126,11 @@ function Archived({ list, onEdit }: { list: Category[]; onEdit: (c: Category) =>
           <li key={c.id} className="flex items-center gap-3 p-3 text-muted-foreground">
             <CategoryIcon category={c} />
             <span className="flex-1 truncate">{c.name}</span>
-            <Button variant="ghost" size="icon-sm" aria-label={t("categories.edit", { name: c.name })} onClick={() => onEdit(c)}>
-              <Pencil />
-            </Button>
+            {onEdit && (
+              <Button variant="ghost" size="icon-sm" aria-label={t("categories.edit", { name: c.name })} onClick={() => onEdit(c)}>
+                <Pencil />
+              </Button>
+            )}
           </li>
         ))}
       </ul>
