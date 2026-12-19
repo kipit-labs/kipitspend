@@ -1,4 +1,5 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router";
 import { Heart, House, Plane, Users, type LucideIcon } from "lucide-react";
 
 import { api, type GroupKind, type Member, type Role } from "@/lib/api";
@@ -8,7 +9,19 @@ export const spacesQuery = { queryKey: ["spaces"], queryFn: api.spaces, staleTim
 /** The person's spaces, personal first. */
 export const useSpaces = () => useQuery(spacesQuery);
 
-export const useGroup = (id: string) => useQuery({ queryKey: ["groups", id], queryFn: () => api.group(id) });
+/** The shared space's id in a path, /spaces/:id/…; none for the personal space's pages. */
+export const sharedIn = (path: string) => path.match(/^\/spaces\/([^/]+)/)?.[1];
+
+/** The space the page is in: the URL's shared one, else the personal one. base is its pages' path prefix; what the
+ * person may do there, canWrite. */
+export function useCurrentSpace() {
+  const spaces = useSpaces().data ?? [];
+  const id = sharedIn(useLocation().pathname);
+  const space = id ? spaces.find((s) => s.id === id) : spaces[0];
+  return { space, shared: !!id, base: id ? `/spaces/${id}` : "", canWrite: space?.role === "owner" || space?.role === "editor" };
+}
+
+export const useGroup = (id: string, enabled = true) => useQuery({ queryKey: ["groups", id], queryFn: () => api.group(id), enabled });
 /** The group's entries and summary: the month's (YYYY-MM), or all of them for "". */
 export const useGroupEntries = (id: string, month: string, enabled = true) =>
   useQuery({ queryKey: ["groups", id, "entries", month], queryFn: () => api.groupEntries(id, month), placeholderData: (prev) => prev, enabled });

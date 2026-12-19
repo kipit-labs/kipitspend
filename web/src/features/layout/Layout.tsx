@@ -6,6 +6,7 @@ import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 
 import { AddEntry } from "@/features/entries/AddEntry";
 import { GroupSheet } from "@/features/groups/GroupSheet";
+import { useCurrentSpace } from "@/features/groups/queries";
 import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin } from "@/lib/api";
@@ -14,29 +15,34 @@ import { focusHeading } from "@/lib/focus";
 import { useOnline } from "@/lib/online";
 import { setTitle } from "@/lib/title";
 
-/** Each nav entry with the paths that are its pages; a path matches itself and what is under it. `tab: false` entries
- * sit under More on phones. */
-const groups = [
+/** Each nav entry of the space whose pages start with base ("" the personal one, /spaces/:id a shared one), with the
+ * paths that are its pages; a path matches itself and what is under it, unless exact. `tab: false` entries sit under
+ * More on phones. A shared space's activity is its ledger; importing is the personal space's alone, for now. */
+const navOf = (base: string) => [
   {
     items: [
-      { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/"] },
-      { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },
-      { href: "/budgets", icon: Target, label: "nav.budgets", paths: ["/budgets"] },
-      { href: "/recurring", icon: Repeat, label: "nav.recurring", paths: ["/recurring"], tab: false },
-      { href: "/categories", icon: Shapes, label: "nav.categories", paths: ["/categories"], tab: false },
+      base
+        ? { href: `${base}/overview`, icon: ChartPie, label: "nav.overview", paths: [`${base}/overview`] }
+        : { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/"] },
+      base
+        ? { href: base, icon: List, label: "nav.activity", paths: [base], exact: true }
+        : { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },
+      { href: `${base}/budgets`, icon: Target, label: "nav.budgets", paths: [`${base}/budgets`] },
+      { href: `${base}/recurring`, icon: Repeat, label: "nav.recurring", paths: [`${base}/recurring`], tab: false },
+      { href: `${base}/categories`, icon: Shapes, label: "nav.categories", paths: [`${base}/categories`], tab: false },
     ],
   },
   {
     items: [
-      { href: "/import", icon: FolderInput, label: "nav.import", paths: ["/import"], tab: false },
+      ...(base ? [] : [{ href: "/import", icon: FolderInput, label: "nav.import", paths: ["/import"], tab: false }]),
       { href: "/settings", icon: Settings, label: "nav.settings", paths: ["/settings"], tab: false },
       { href: "/admin", icon: ShieldCheck, label: "nav.admin", paths: ["/admin"], tab: false },
     ],
   },
 ];
 
-const under = (path: string, paths: string[]) =>
-  paths.some((p) => path === p || (p !== "/" && path.startsWith(p + "/")));
+const under = (path: string, paths: string[], exact?: boolean) =>
+  paths.some((p) => path === p || (!exact && p !== "/" && path.startsWith(p + "/")));
 
 /**
  * The signed-in app: an icon rail from md, a full sidebar from lg, a bottom tab bar on phones (Overview, Activity,
@@ -49,19 +55,21 @@ export function Layout() {
   const online = useOnline();
   useStartup();
   const [adding, setAdding] = useState(false);
+  const { base } = useCurrentSpace();
+  const groups = navOf(base);
   const nav: AppShellGroup[] = groups.map((g) => ({
     items: g.items
       .filter((i) => i.href !== "/admin" || isAdmin(me))
-      .map(({ paths, label, ...i }) => ({
+      .map(({ paths, label, exact, ...i }) => ({
         ...i,
         label: t(label),
         current: path === i.href,
-        active: under(path, paths),
+        active: under(path, paths, exact),
       })),
   }));
   // The page names the tab; a page swapped in takes the focus to its heading, as a page load would leave it at the
   // top, so screen readers say where they are and the keyboard starts there.
-  const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths));
+  const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths, "exact" in i && i.exact));
   useEffect(() => setTitle(item ? t(item.label) : ""), [item, t]);
   const main = useRef<HTMLDivElement>(null);
   const first = useRef(true);

@@ -11,7 +11,7 @@ import { TooltipProvider } from "@kipit-labs/kipitidy/tooltip";
 import "./index.css";
 import i18n from "./i18n";
 import { App } from "./App";
-import { ApiError } from "./lib/api";
+import { ApiError, queryKeyHash } from "./lib/api";
 import { errorMessage } from "./lib/errors";
 import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
 import { Budgets } from "./features/budgets/Budgets";
@@ -47,7 +47,7 @@ const queryClient: QueryClient = new QueryClient({
     },
   }),
   defaultOptions: {
-    queries: { retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2 },
+    queries: { retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2, queryKeyHashFn: queryKeyHash },
   },
 });
 
@@ -61,7 +61,12 @@ const router = createBrowserRouter([
       { index: true, element: <Overview /> },
       { path: "activity", element: <Activity /> },
       { path: "budgets", element: <Budgets /> },
-      { path: "spaces/:id", element: <Group /> },
+      // A shared space: its ledger is its activity; its other pages are the personal ones'.
+      { path: "spaces/:space", element: <Group /> },
+      { path: "spaces/:space/overview", element: <Overview /> },
+      { path: "spaces/:space/budgets", element: <Budgets /> },
+      { path: "spaces/:space/recurring", element: <Recurring /> },
+      { path: "spaces/:space/categories", element: <Categories /> },
       { path: "recurring", element: <Recurring /> },
       { path: "categories", element: <Categories /> },
       { path: "import", element: <Import /> },

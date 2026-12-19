@@ -10,6 +10,7 @@ import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
 import { Meter } from "@/features/budgets/Meter";
 import { AddEntry } from "@/features/entries/AddEntry";
+import { useCurrentSpace } from "@/features/groups/queries";
 import { EntrySheet } from "@/features/entries/EntrySheet";
 import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
@@ -26,11 +27,13 @@ export function Overview() {
   const { t } = useTranslation();
   const [month, setMonth] = useState(thisMonth);
   const o = useQuery({ queryKey: ["overview", month], queryFn: () => api.overview(month) });
-  const empty = o.data && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
+  // A shared space's entries are added in its ledger, in its own currency.
+  const { shared } = useCurrentSpace();
+  const empty = !shared && o.data && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
   return (
     <div className="space-y-6">
       <InstallCard />
-      <PageHeader title={t("nav.overview")} actions={<AddEntry />} />
+      <PageHeader title={t("nav.overview")} actions={shared ? undefined : <AddEntry />} />
       {empty ? (
         <FirstSteps />
       ) : (
@@ -75,6 +78,7 @@ function Month({ data }: { data: Data }) {
   const { t, i18n } = useTranslation();
   const cats = byId(useCategories().data);
   const [editing, setEditing] = useState<Entry>();
+  const { shared, base } = useCurrentSpace();
   const fmt = (n: number) => formatMoney(n, data.currency, i18n.language);
   const now = data.months.at(-1)!;
   const before = data.months.at(-2)!;
@@ -191,16 +195,28 @@ function Month({ data }: { data: Data }) {
           <ul className="divide-y rounded-xl border bg-card">
             {data.latest.map((e) => {
               const c = cats.get(e.categoryId);
+              const row = (
+                <>
+                  <CategoryIcon category={c} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{e.note || c?.name}</span>
+                    <span className="block text-xs text-muted-foreground">{formatDate(e.date, i18n.language)}</span>
+                  </span>
+                  <Amount entry={e} />
+                </>
+              );
+              // A shared space's entry opens in its ledger, where who paid and the shares are.
               return (
                 <li key={e.id}>
-                  <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 p-3 text-left">
-                    <CategoryIcon category={c} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{e.note || c?.name}</span>
-                      <span className="block text-xs text-muted-foreground">{formatDate(e.date, i18n.language)}</span>
-                    </span>
-                    <Amount entry={e} />
-                  </button>
+                  {shared ? (
+                    <Link to={base} className="flex w-full items-center gap-3 p-3 text-left">
+                      {row}
+                    </Link>
+                  ) : (
+                    <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 p-3 text-left">
+                      {row}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -228,6 +244,7 @@ function ComingUp() {
   const { t, i18n } = useTranslation();
   const cats = byId(useCategories().data);
   const list = useQuery({ queryKey: ["recurring"], queryFn: api.recurring });
+  const { base } = useCurrentSpace();
   const next = (list.data ?? [])
     .filter((r) => !r.paused)
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
@@ -237,7 +254,7 @@ function ComingUp() {
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-heading font-semibold">{t("overview.comingUp")}</h2>
-        <Link to="/recurring" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link to={`${base}/recurring`} className="text-sm text-muted-foreground hover:text-foreground">
           {t("overview.allRecurring")}
         </Link>
       </div>

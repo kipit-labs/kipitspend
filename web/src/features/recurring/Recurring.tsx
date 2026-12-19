@@ -8,6 +8,8 @@ import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { EntrySheet } from "@/features/entries/EntrySheet";
+import { GroupEntrySheet } from "@/features/groups/GroupEntrySheet";
+import { useCurrentSpace, useGroup } from "@/features/groups/queries";
 import { CategoryIcon } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
 import { api, type Category, type Recurring as Template } from "@/lib/api";
@@ -17,10 +19,13 @@ import { formatDate } from "@/lib/dates";
 import { convert, digits, formatMoney, perMonth } from "@/lib/money";
 
 /** Every template: what it makes, how often, its next date; a switch to pause it; what the active ones add up to in
- * a month. */
+ * a month. A shared space's are its ledger's entries: who pays, for whom, by which rule. */
 export function Recurring() {
   const { t, i18n } = useTranslation();
-  const home = useMe().homeCurrency;
+  const { space, shared, canWrite } = useCurrentSpace();
+  const mine = useMe().homeCurrency;
+  const home = shared && space ? space.currency : mine;
+  const group = useGroup(shared && space ? space.id : "", !!shared);
   const list = useQuery({ queryKey: ["recurring"], queryFn: api.recurring });
   const cats = byId(useCategories().data);
   const [editing, setEditing] = useState<Template | "new">();
@@ -37,10 +42,12 @@ export function Recurring() {
       <PageHeader
         title={t("nav.recurring")}
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus />
-            {t("recurring.new")}
-          </Button>
+          canWrite && (
+            <Button onClick={() => setEditing("new")}>
+              <Plus />
+              {t("recurring.new")}
+            </Button>
+          )
         }
       />
       {list.isSuccess && list.data.length === 0 ? (
@@ -49,7 +56,7 @@ export function Recurring() {
         <>
           <ul className="divide-y rounded-xl border bg-card">
             {list.data?.map((r) => (
-              <Row key={r.id} template={r} category={cats.get(r.categoryId)} onEdit={() => setEditing(r)} />
+              <Row key={r.id} template={r} category={cats.get(r.categoryId)} canWrite={canWrite} onEdit={() => setEditing(r)} />
             ))}
           </ul>
           {list.isSuccess && (
@@ -62,17 +69,29 @@ export function Recurring() {
           )}
         </>
       )}
-      <EntrySheet
-        template={editing === "new" ? undefined : editing}
-        repeat={editing === "new"}
-        open={!!editing}
-        onOpenChange={(o) => !o && setEditing(undefined)}
-      />
+      {shared ? (
+        group.data && (
+          <GroupEntrySheet
+            group={group.data}
+            template={editing === "new" ? undefined : editing}
+            repeat={editing === "new"}
+            open={!!editing && canWrite}
+            onOpenChange={(o) => !o && setEditing(undefined)}
+          />
+        )
+      ) : (
+        <EntrySheet
+          template={editing === "new" ? undefined : editing}
+          repeat={editing === "new"}
+          open={!!editing}
+          onOpenChange={(o) => !o && setEditing(undefined)}
+        />
+      )}
     </div>
   );
 }
 
-function Row({ template: r, category, onEdit }: { template: Template; category?: Category; onEdit: () => void }) {
+function Row({ template: r, category, canWrite, onEdit }: { template: Template; category?: Category; canWrite: boolean; onEdit: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const name = r.note || category?.name || "";
@@ -83,7 +102,7 @@ function Row({ template: r, category, onEdit }: { template: Template; category?:
   return (
     <li className={cls("flex items-center gap-3 p-3", r.paused && "text-muted-foreground")}>
       <CategoryIcon category={category} />
-      <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={onEdit} disabled={!canWrite} className="min-w-0 flex-1 text-left">
         <span className="block truncate">{name}</span>
         <span className="block text-xs text-muted-foreground">
           {t(`recurring.everyN.${r.unit}`, { count: r.every })}
@@ -98,7 +117,7 @@ function Row({ template: r, category, onEdit }: { template: Template; category?:
       <Switch
         aria-label={t("recurring.active", { name })}
         checked={!r.paused}
-        disabled={pause.isPending}
+        disabled={pause.isPending || !canWrite}
         onCheckedChange={(on) => pause.mutate(!on)}
       />
     </li>

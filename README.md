@@ -151,7 +151,7 @@ catalogs.
 | PATCH | `/api/spaces/{space}/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
 | PUT | `/api/spaces/{space}/categories/order` | session | `{kind, ids}`: every category of the kind once. |
 | GET PUT | `/api/spaces/{space}/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
-| GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`). |
+| GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`); in a shared space an expense in its currency, with `memberId` (who pays, none for the pot), `for` and `ruleId` as its ledger's. |
 | PUT PATCH DELETE | `/api/spaces/{space}/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |
 | POST | `/api/spaces/{space}/recurring/run` | session | Makes your entries due by today now: `{made}`. The server also runs it every hour. |
 | POST | `/api/spaces/{space}/imports/check` | session | `{rows}` (at most 5 000): each row's duplicate flag and guessed category, nothing stored. |

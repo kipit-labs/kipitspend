@@ -142,21 +142,47 @@ func (s *Service) check(ctx context.Context, user string, g domain.Group, in Ent
 		if !slices.ContainsFunc(cs, func(c domain.Category) bool { return c.ID == e.CategoryID }) {
 			return e, entryErr("categoryId")
 		}
-		shares, ok := split(g.Members, e.Amount, in.For)
+		var r *domain.Rule
 		if in.RuleID != "" {
-			r, err := s.rule(ctx, user, g.ID, in.RuleID, e.MemberID)
+			rule, err := s.rule(ctx, user, g.ID, in.RuleID, e.MemberID)
 			if err != nil {
 				return e, err
 			}
-			e.RuleID = r.ID
-			shares, ok = byRule(g.Members, e.Amount, in.For, e.MemberID, r)
+			e.RuleID, r = rule.ID, &rule
 		}
+		shares, ok := Shares(g.Members, e.Amount, in.For, e.MemberID, r)
 		if !ok {
 			return e, entryErr("for")
 		}
 		e.Shares = shares
 	}
 	return e, nil
+}
+
+// Shares is what each of members owes of a spent amount paid by payer ("" the pot), for the members of ids (all for
+// none): by r when there is one (it needs a payer), else by their weights. In the members' order; false for an id twice
+// or of nobody, or nobody but the payer by a rule.
+func Shares(members []domain.Member, amount int64, ids []string, payer string, r *domain.Rule) ([]domain.Share, bool) {
+	if r != nil {
+		return byRule(members, amount, ids, payer, *r)
+	}
+	return split(members, amount, ids)
+}
+
+// CheckTemplate checks in as a spent entry an editor of ac's shared space could add, nothing stored: a template's.
+func (s *Service) CheckTemplate(ctx context.Context, ac domain.Access, e EntryInput) (domain.GroupEntry, error) {
+	user, group, err := in(ac, domain.Editor)
+	if err != nil {
+		return domain.GroupEntry{}, err
+	}
+	if e.Kind != domain.Spent {
+		return domain.GroupEntry{}, entryErr("kind")
+	}
+	g, err := s.repo.GetGroup(ctx, user, group)
+	if err != nil {
+		return domain.GroupEntry{}, err
+	}
+	return s.check(ctx, user, g, e)
 }
 
 // rule is the group's rule of id for an entry paid by payer.

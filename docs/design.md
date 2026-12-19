@@ -214,10 +214,14 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
   current one; a shared space adds its Members tab (balances, even up, settle) and Settings (members, roles, rules,
   links). The web URL carries it: `/spaces/{space}/…` (`/s/` is taken by share links; `/` opens the last one used,
   kept in `localStorage`, else the personal one), so links and the installed PWA reopen in the right one. A viewer
-  sees no Add button and no edit. Until step 4, a shared space is its one page, `/spaces/{space}` (its ledger,
-  members and settings), and the other pages stay the personal space's.
+  sees no Add button and no edit. A shared space's ledger is `/spaces/{space}` (Activity, with its members and
+  settings); its Overview, Budgets, Recurring and Categories are `/spaces/{space}/overview` and so on. Import /
+  export stays the personal space's for now: an imported line has no payer nor shares.
 - **The recurring job** makes a template's entries up to today in the time zone of the person who made it (UTC when
-  they're gone), each once, as now.
+  they're gone), each once, as now. A shared space's template is an expense in its currency, added from its ledger
+  with Repeat: it keeps who pays (`member_id`, NULL = the pot), who it is for (`for_members`, everyone when empty)
+  and its rule (`rule_id`, dropped with the rule); each entry's shares are worked out when it is made, among the
+  members still there. Its payer can't be removed while the template is kept (`member_used`).
 - **Share links, months, even up, settle, rules:** unchanged, per shared space; the share link page reads the space's
   entries, members and balances, never the person-only parts (methods, mappings, budgets).
 - **Deleting an account** deletes their personal space with all its money, in the same transaction; in a shared space

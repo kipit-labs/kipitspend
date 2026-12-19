@@ -128,3 +128,23 @@ func TestEntriesStoreFails(t *testing.T) {
 		}
 	}
 }
+
+// A template is checked as a spent entry an editor adds, nothing stored; a viewer can't make one.
+func TestCheckTemplate(t *testing.T) {
+	s, w := newWorld()
+	in := EntryInput{Kind: domain.Spent, Date: "2027-01-15", Amount: 600, CategoryID: "food", MemberID: "m-bo"}
+	if e, err := s.CheckTemplate(ctx, anaIn, in); err != nil || e.MemberID != "m-bo" || len(e.Shares) != 3 || len(w.es) != 0 {
+		t.Fatalf("checked %+v, %v, stored %d", e, err, len(w.es))
+	}
+	var ce *domain.Error
+	if _, err := s.CheckTemplate(ctx, anaIn, EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 1}); !errors.As(err, &ce) || ce.Params["field"] != "kind" {
+		t.Errorf("put in: %v", err)
+	}
+	if _, err := s.CheckTemplate(ctx, access("g", domain.Viewer), in); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("viewer: %v", err)
+	}
+	w.fail = "GetGroup"
+	if _, err := s.CheckTemplate(ctx, anaIn, in); err == nil {
+		t.Error("store failed")
+	}
+}
