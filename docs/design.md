@@ -16,7 +16,7 @@ Built on the kipitchat pattern: one Go binary, one SQLite file, the React app em
 | Icons | lucide (`lucide-react`, as kipitidy); categories pick from a short list of lucide icons; no emoji |
 | Languages | English + French from day one |
 | Accounts | the shared `kipitid/accounts` module, as kipitchat: local accounts, kipitid sign-in optional; first account by setup token, sign-up by invite |
-| Privacy | an entry is seen by its owner only, admins included; in phase 2 a group's entries by its members only |
+| Privacy | an entry is seen by its owner only, admins included; in phase 2 a group's entries by its members only; with spaces (#46), a space's money by its members only |
 | Import / export | CSV both ways; import with a column mapping remembered per bank; no bank sync |
 | Colour | lime `#a3e635`, slot 6 (the K's upper arm); the logo is an up arrow (income) and a dim down arrow (spending) |
 | Image | `ghcr.io/kipit-labs/kipitspend:x.y.z`, amd64 and arm64, MIT |
@@ -173,6 +173,47 @@ splits and no plan lines.
 - Visibility: members only, admins included, and the share links they make; a guest has no login in phase 2. A person who leaves, or deletes their
   account, becomes a guest by name in the group's history.
 
+### Spaces instead of groups (designed 2026-12-19, #46)
+Groups made a second copy of every personal feature (recurring, budgets, import, the overview) and mirror entries
+between the two. The case we have is one person's ledger the family reads, with part of each expense owed back by a
+rule. So money belongs to a **space**, like an organization: one model, every feature in every space. Where this
+section and Phase 2 above differ, this one wins; Phase 2 stays as the history of the rules it keeps.
+
+- **A space** has a name, a kind (`personal`, `couple`, `flat`, `trip`, `other`), one currency, optional dates and
+  budget, month by month or not (as groups), and owns everything that is money: entries, categories, budgets,
+  recurring templates, payment methods, import mappings, rules, share links.
+- **Personal space:** made at sign-up (and by the migration for every existing account), kind `personal`, its
+  currency the person's home currency (`users.home_currency` moves to `spaces.currency`, locked while the space has an
+  entry, as now). Exactly one member, its owner, for life: it can't get members, rules or links, can't be left or
+  deleted except with the account. Nothing about members, payers, shares or rules shows in it: it is phase 1's app.
+- **Shared space:** what a group is. Made from the switcher, any kind but `personal`, its own currency. Its members
+  are people of this instance or guests by name (no account, they owe and are owed, never sign in; linked to a person
+  later, keeping their history), each with a weight, as groups.
+- **Roles** of a person member: `owner` (settings, members and roles, rules, links, delete the space), `editor` (adds,
+  edits and deletes entries, recurring templates, categories, budgets, methods, imports; settles a month), `viewer`
+  (reads everything a member reads, writes nothing). A guest has no role. Whoever makes a space is its owner. A space
+  always keeps an owner: the last one can't leave or be demoted; when the last owner deletes their account, the
+  earliest person member left becomes owner; a space with no person left is deleted.
+- **Entries:** one table for both. Kinds `expense` and `income` everywhere; `put_in` and `transfer` in a shared
+  space only (the pot's moves, as `pot_entries`). An entry in a shared space has its payer (`member_id`: who paid, who
+  put in; NULL = from the pot), a rule or by parts, and its shares stored on save, exactly as Phase 2's spent entries.
+  A personal entry has none of these. Any entry may be in another currency with a typed rate: `home_amount` is in the
+  space's currency.
+- **No more mirror entries:** an expense lives once, in its space; the person's "Shared" category and the group's
+  per-person category and rate (`/mine`) go. What you put in a shared space no longer shows as an expense of your
+  personal space. "Everything I spent", across spaces by your shares, is a later view, computed, never copied.
+- **Switcher:** in the sidebar's header on desktop, at the top of More on the phone: the spaces you're a member of,
+  personal first, then New space. Overview, Activity, Budgets, Recurring, Categories, Import / export act on the
+  current one; a shared space adds its Members tab (balances, even up, settle) and Settings (members, roles, rules,
+  links). The web URL carries it: `/s/{space}/…` (`/` opens the last one used, kept in `localStorage`, else the
+  personal one), so links and the installed PWA reopen in the right one. A viewer sees no Add button and no edit.
+- **The recurring job** makes a template's entries up to today in the time zone of the person who made it (UTC when
+  they're gone), each once, as now.
+- **Share links, months, even up, settle, rules:** unchanged, per shared space; the share link page reads the space's
+  entries, members and balances, never the person-only parts (methods, mappings, budgets).
+- **Deleting an account** deletes their personal space with all its money, in the same transaction; in a shared space
+  they stay a guest by name where they owe or are owed, as now.
+
 ## Architecture
 
 Same layers and rules as kipitchat (see `CLAUDE.md`): dependencies point inward, enforced by depguard.
@@ -249,6 +290,35 @@ an account keeps its members as guests by name, and deletes the groups nobody of
 rules, `pot_entries.rule_id` the rule a spent entry was shared by (NULL: by parts; set NULL when the rule goes), and
 `pot_links` (id, pot_id, token_hash unique, created_by, created_at, expires_at) its share links.
 
+**Spaces (#46)** replace the owner and the pots. `pot*` and the accounts module's `user_groups` (kipitid's app
+groups, unrelated) are why the names are `space*`:
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `spaces` | id, kind (personal\|couple\|flat\|trip\|other), name, currency, starts, ends, budget, monthly, closed_at, created_at | `users.home_currency` moves here |
+| `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at | unique (space_id, user_id); index (user_id); a personal space has one row |
+| `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
+| `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
+| `categories`, `budgets`, `recurring`, `payment_methods`, `import_mappings` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
+| `space_rules`, `space_links` | `pot_id` → `space_id` | were `pot_rules`, `pot_links` |
+| `rates_used` | unchanged | the person's, across spaces |
+
+`users` keeps the person's own: time zone, week start, language. The `users_delete_pots` trigger becomes one on
+spaces: deletes the personal space, makes the member a guest by name elsewhere, promotes the earliest person left
+where they were the last owner, deletes a shared space with no person left.
+
+**The migration** (two goose migrations, one per PR of steps 2 and 3 below, released together; tested on a copy of
+the production database, 1 person and 1 group, and on a fixture with several):
+1. `spaces` and `space_members`; a personal space per user (their home currency, them as owner); `space_id` on every
+   money table, filled from `owner_id`, then the tables rebuilt without `owner_id` (SQLite can't drop a referenced
+   column in place).
+2. Each pot becomes a shared space with its members (person members `owner`: today any member may do anything);
+   `pot_categories` become its expense categories (plus the seeded income ones and the Other of each kind, in the
+   language of its first person member); `pot_entries` become entries (currency the pot's, rate NULL, home amount =
+   amount, kind spent → expense, `note_key` filled by a Go step: SQLite's lower() is ASCII only), `pot_shares`
+   entry shares, rules and links moved; entries with a `pot_entry_id` (the mirrors) deleted; the `pot*` tables and the
+   members' Shared categories nobody used otherwise dropped.
+
 ## HTTP API
 
 JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor units with their currency
@@ -277,6 +347,15 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 | GET | `/healthz` | `200` once the database is open |
 
+**Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`,
+`/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`…/payment-methods`, and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`,
+`…/entries?month=` with balances). `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
+makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes
+`role`. `/api/groups/*` and `/mine` go; `/api/shared/{token}`, `/api/rates/last`, `/api/me` stay. Not a member, or a
+space that doesn't exist: `404 not_found`; a viewer writing, or an editor doing an owner's part: `403 forbidden_role`
+(new); members, rules or links on a personal space: `personal_space`.
+
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
 `other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
@@ -293,6 +372,10 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
 - **Ownership:** every repository method takes the owner's id; an entry, category, budget, template or mapping of
   someone else is `404 not_found`, admins included. There is no admin route that lists or reads money.
   The one read without its owner is a group's share link: that group only, read-only, while the token lives.
+  **With spaces (#46):** a space's money is its members' alone. The HTTP layer resolves the caller's membership once
+  per request (`spaces.Service.Member(ctx, userID, spaceID)` → a `domain.Member`: space, member and role, made only
+  there); every use case takes that `Member`, checks the role its action needs, and every repository method that reads
+  or writes money takes its space id. Not a member is `404`, admins included; no admin route lists spaces.
 - **Categories:** an entry's category has the entry's kind (`category_kind_mismatch`); a new entry can't use an
   archived one (`category_archived`), an old one keeps it.
 - **Recurring:** the job makes, for each active template, every date from `next_date` up to today in the owner's time
@@ -364,6 +447,12 @@ One PR stack per phase.
    payment methods; the memory budgets; README. Release 0.1.0.
 5. **Groups (phase 2)** — designed 2026-12-18 (Phase 2 above): the group screens redrawn in the mockup first; then
    groups, members and parts; pot entries and balances; the personal entries.
+6. **Spaces (#46)** — one PR each: (1) this design, reviewed before code; (2) `spaces`, `space_members` and
+   `space_id` on every money table with the personal space only, the routes under `/api/spaces/{space}`, the app
+   behaving as today; (3) shared spaces, members and roles, the switcher, groups' features moved over (shares, rules,
+   months, links), mirror entries and `/api/groups` gone; (4) recurring and budgets in any space (what #45 asked);
+   (5) the privacy matrix (a viewer writing, a non-member reading, an expired link) in `routeAccess` and both
+   end-to-end suites; CLAUDE.md's privacy rule rewritten; release.
 
 ## Open questions
 
@@ -379,5 +468,8 @@ One PR stack per phase.
 - **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
   weights, equal by default; each expense has For (all by default, some members switched off), like Tricount, so
   friends on a trip note who paid each time and close with the payments; what you put in counts as one expense of yours, not your share of the pot's categories.
+- **Spaces, open (2026-12-19):** a shared space's `budget` (a whole-trip limit) next to the monthly `budgets`: keep
+  both, or fold it into an overall budget? Payment methods per space (as the issue says) or per person across spaces
+  (your card is yours wherever you pay)? Import mappings likewise. Whether an editor may delete entries others made.
 - **Taking money out of a pot** (evening up the other way, closing it): a negative put-in, or an income entry of
   yours?
