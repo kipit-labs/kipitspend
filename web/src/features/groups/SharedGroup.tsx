@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { Loading } from "@kipit-labs/kipitidy/loading";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody, TopBar } from "@kipit-labs/kipitidy/top-bar";
 
 import { MonthPicker, Segmented } from "@/features/entries/parts";
 import { api, ApiError } from "@/lib/api";
@@ -44,37 +44,47 @@ export function SharedGroup() {
   const { group: g, entries, summary, categories, rules, expiresAt } = shared.data;
   const until = new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(new Date(expiresAt));
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            {createElement(kindIcon[g.kind], { className: "size-6 text-muted-foreground", "aria-hidden": true })}
-            {g.name}
-          </span>
-        }
-        description={t("shared.until", { date: until })}
+    <main>
+      <TopBar
+        trigger={false}
+        crumbs={[
+          {
+            label: (
+              <>
+                {createElement(kindIcon[g.kind], { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })}
+                <span className="truncate">{g.name}</span>
+              </>
+            ),
+          },
+        ]}
+        title={g.name}
       />
-      {rules.length > 0 && (
-        <ul aria-label={t("rules.title")} className="space-y-1 text-sm text-muted-foreground">
-          {rules.map((r) => (
-            <li key={r.id}>
-              <span className="font-medium text-foreground">{r.name}</span> · <RuleText brackets={r.brackets} currency={g.currency} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
-      <Segmented
-        label={t("groups.view")}
-        value={tab}
-        options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
-        onChange={setTab}
-      />
-      {tab === "activity" ? (
-        <Activity group={g} entries={entries} summary={summary} categories={categories} rules={rules} />
-      ) : (
-        <Members group={g} summary={summary} month={g.monthly ? month : undefined} entries={entries.length} />
-      )}
+      <PageBody className="max-w-5xl">
+        <p className="text-sm text-muted-foreground">{t("shared.until", { date: until })}</p>
+        {rules.length > 0 && (
+          <ul aria-label={t("rules.title")} className="space-y-1 text-sm text-muted-foreground">
+            {rules.map((r) => (
+              <li key={r.id}>
+                <span className="font-medium text-foreground">{r.name}</span> · <RuleText brackets={r.brackets} currency={g.currency} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {g.monthly && <MonthPicker month={month} onChange={setMonth} />}
+          <Segmented
+            label={t("groups.view")}
+            value={tab}
+            options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
+            onChange={setTab}
+          />
+        </div>
+        {tab === "activity" ? (
+          <Activity group={g} entries={entries} summary={summary} categories={categories} rules={rules} />
+        ) : (
+          <Members group={g} summary={summary} month={g.monthly ? month : undefined} entries={entries.length} />
+        )}
+      </PageBody>
     </main>
   );
 }

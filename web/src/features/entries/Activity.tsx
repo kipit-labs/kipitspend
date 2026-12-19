@@ -7,9 +7,10 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { api, type Category, type Entry, type Kind, type PaymentMethod, type Totals } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, thisMonth } from "@/lib/dates";
@@ -44,53 +45,55 @@ export function Activity() {
   const totals = pages.data?.pages[0].totals;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("nav.activity")} actions={<AddEntry />} />
-      <div className="flex flex-wrap items-center gap-3">
-        <MonthPicker month={month} onChange={setMonth} />
-        <Segmented
-          label={t("activity.kind")}
-          value={kind}
-          options={(["all", "expense", "income"] as const).map((k) => ({ value: k, label: t(`activity.kinds.${k}`) }))}
-          onChange={setKind}
-        />
-        <FloatingSelect
-          label={t("entry.category")}
-          value={category || "all"}
-          onValueChange={(c) => setCategory(c === "all" ? "" : c)}
-          options={[
-            { value: "all", label: t("activity.allCategories") },
-            ...(categories ?? []).filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          className="w-48"
-        />
-        <FloatingInput
-          type="search"
-          size="sm"
-          label={t("activity.search")}
-          icon={<Search className="size-4" />}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="min-w-48 flex-1"
-        />
-      </div>
+    <>
+      <TopBar crumbs={[{ label: t("nav.activity") }]} actions={<AddEntry />} />
+      <PageBody>
+        <div className="flex flex-wrap items-center gap-3">
+          <MonthPicker month={month} onChange={setMonth} />
+          <Segmented
+            label={t("activity.kind")}
+            value={kind}
+            options={(["all", "expense", "income"] as const).map((k) => ({ value: k, label: t(`activity.kinds.${k}`) }))}
+            onChange={setKind}
+          />
+          <FloatingSelect
+            label={t("entry.category")}
+            value={category || "all"}
+            onValueChange={(c) => setCategory(c === "all" ? "" : c)}
+            options={[
+              { value: "all", label: t("activity.allCategories") },
+              ...(categories ?? []).filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            className="w-48"
+          />
+          <FloatingInput
+            type="search"
+            size="sm"
+            label={t("activity.search")}
+            icon={<Search className="size-4" />}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="min-w-48 flex-1"
+          />
+        </div>
 
-      {pages.isSuccess && entries.length === 0 ? (
-        <EmptyState icon={List} title={t("activity.empty")} description={t("activity.emptyDescription")} />
-      ) : (
-        <>
-          <EntryTable entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
-          <ByDay entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
-          {pages.hasNextPage && (
-            <Button variant="outline" className="w-full" loading={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
-              {t("activity.more")}
-            </Button>
-          )}
-          {totals && <TotalsLine totals={totals} />}
-        </>
-      )}
-      <EntrySheet entry={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(undefined)} />
-    </div>
+        {pages.isSuccess && entries.length === 0 ? (
+          <EmptyState icon={List} title={t("activity.empty")} description={t("activity.emptyDescription")} />
+        ) : (
+          <>
+            <EntryTable entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
+            <ByDay entries={entries} categories={cats} methods={methods} onEdit={setEditing} />
+            {pages.hasNextPage && (
+              <Button variant="outline" className="w-full" loading={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
+                {t("activity.more")}
+              </Button>
+            )}
+            {totals && <TotalsLine totals={totals} />}
+          </>
+        )}
+        <EntrySheet entry={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(undefined)} />
+      </PageBody>
+    </>
   );
 }
 
