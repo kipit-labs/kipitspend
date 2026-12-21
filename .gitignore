@@ -9,7 +9,3 @@ web/dist/
 cover.out
 web/.vitest/json/output.json
 web/dist-ssr/
-
-# Claude Code local files: it reads AGENTS.md itself, skills are linked by a local hook
-CLAUDE.md
-.claude/
