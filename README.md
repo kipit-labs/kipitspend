@@ -68,7 +68,32 @@ set `KIPITSPEND_SECRET_KEY` for authenticator apps, or use a passkey. Invite peo
 each invite is a link that works once, for 7 days. Set `KIPITSPEND_REGISTRATION_ENABLED=true` to let anyone sign up.
 
 For development, run `make dev-api` and `make dev-web` side by side, then open http://localhost:5173 (Vite proxies
-`/api` to the Go server on :8080). The setup token is in the `make dev-api` output.
+`/api`, `/mcp` and `/.well-known` to the Go server on :8080). The setup token is in the `make dev-api` output.
+
+## AI agents
+
+kipitspend is an [MCP](https://modelcontextprotocol.io) server at `<APP_URL>/mcp`: an AI agent can read your money and
+add entries, once you let it in by signing in. No token to copy.
+
+```sh
+claude mcp add --transport http kipitspend https://spend.example.com/mcp
+```
+
+Then run `/mcp` in Claude Code and pick kipitspend: your browser opens, you sign in if you aren't, and choose whether
+it may read, add, or both. Settings lists the agents connected and disconnects them; one not used for 30 days, or a new
+password, disconnects them too. An agent reaches only what you can (your personal space, and shared ones in your role)
+and can't change or delete anything. The agent must describe itself by a client ID metadata document, as Claude Code
+does.
+
+| Tool | Needs | Does |
+|---|---|---|
+| `list_spaces` | read | Your spaces. |
+| `get_space` | read | A space's categories, your payment methods, and a shared one's members and rules, with their ids. |
+| `month_overview` | read | A month's income and spending, by category, with the budgets and the five months before. |
+| `search_entries` | read | Entries by month, kind, category or note, with their totals. |
+| `get_balances` | read | A shared space's balances and what would settle it. |
+| `add_entry` | write | Adds an expense or an income to your personal space. |
+| `add_shared_entry` | write | Adds an expense, a put-in or a transfer to a shared space. |
 
 ## Configuration
 
@@ -121,6 +146,7 @@ internal/
     passkeys/              WebAuthn
     smtp/                  the mailer
     kipitid/               kipitid's people sync for the accounts module
+  delivery/mcp/            the tools AI agents call, over the use cases
   delivery/http/           handlers, the accounts module's routes (accountshttp), kipitid sign-in, security headers
   config/                  KIPITSPEND_* settings
 web/                       React app (src/features/<area>, src/lib); web/embed.go embeds web/dist

@@ -10,6 +10,11 @@ export default defineConfig({
   },
   server: {
     // Keep the browser's Host: the API refuses mutations, and the socket, whose Origin differs. ws: the socket too.
-    proxy: { "/api": { target: "http://localhost:8080", changeOrigin: false, ws: true } },
+    // /mcp and /.well-known: AI agents.
+    proxy: {
+      "/api": { target: "http://localhost:8080", changeOrigin: false, ws: true },
+      "/mcp": { target: "http://localhost:8080", changeOrigin: false },
+      "/.well-known": { target: "http://localhost:8080", changeOrigin: false },
+    },
   },
 });

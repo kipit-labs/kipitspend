@@ -2,6 +2,10 @@
   "common": {
     "retry": "Retry"
   },
+  "agents": {
+    "read": "Read your spending, income, budgets and shared spaces",
+    "write": "Add expenses, income and payments"
+  },
   "nav": {
     "main": "Main",
     "more": "More",

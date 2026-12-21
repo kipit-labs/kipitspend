@@ -80,6 +80,9 @@ func Parse(s string, digits int) (int64, error) {
 
 // Format writes amount, minor units with digits decimals, as a plain decimal: "12.30", "1200".
 func Format(amount int64, digits int) string {
+	if amount < 0 {
+		return "-" + Format(-amount, digits)
+	}
 	s := big.NewInt(amount).String()
 	if digits == 0 {
 		return s

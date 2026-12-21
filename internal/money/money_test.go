@@ -192,6 +192,19 @@ func TestTieredProperties(t *testing.T) {
 	}
 }
 
+// A balance may be below zero: a member's, or what is left in a pot.
+func TestFormatNegative(t *testing.T) {
+	for _, c := range []struct {
+		amount int64
+		digits int
+		want   string
+	}{{-5, 2, "-0.05"}, {-50, 2, "-0.50"}, {-1230, 2, "-12.30"}, {-1230, 0, "-1230"}, {-5, 3, "-0.005"}} {
+		if got := Format(c.amount, c.digits); got != c.want {
+			t.Errorf("Format(%d, %d) = %q, want %q", c.amount, c.digits, got, c.want)
+		}
+	}
+}
+
 // Parsing what Format wrote gives the amount back.
 func TestFormatParseRoundTrip(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
