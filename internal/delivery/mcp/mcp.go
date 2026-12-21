@@ -16,6 +16,7 @@ import (
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
@@ -47,6 +48,7 @@ type Services struct {
 	Methods    *methods.Service
 	Groups     *groups.Service
 	Recurring  *recurring.Service
+	Budgets    *budgets.Service
 }
 
 type tools struct {

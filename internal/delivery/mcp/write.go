@@ -36,6 +36,11 @@ func (t *tools) addWrites(srv *mcp.Server) {
 	}
 	add(t, srv, changes("pause_recurring", "Pause or resume a recurring entry",
 		"Pauses a template, which then makes no entries, or resumes it: from its next date after today, without the missed ones."), t.pauseRecurring)
+	overwrites := true
+	limits := changes("set_budget", "Set a budget",
+		"Sets a space's monthly limit, on one spending category or on all spending. It takes the place of the one there, answered as was.")
+	limits.Annotations.DestructiveHint = &overwrites
+	add(t, srv, limits, t.setBudget)
 }
 
 type addIn struct {
