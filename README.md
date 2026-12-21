@@ -17,11 +17,15 @@ One Go binary with SQLite and the React app embedded, installed as a PWA on phon
 is theirs alone: no admin page lists or reads it. Invite-only unless you open registration, English and French.
 Part of [kipit-labs](https://github.com/kipit-labs).
 
-**Status: phase 1.** Entries (expenses and income, in any currency with the rate kept, converted to your home
-currency), categories, an overview of the month, monthly budgets, recurring entries (made on their dates in your
-time zone), payment methods, CSV export and import (columns remembered per bank, duplicates skipped, categories
-guessed from your past notes), and the settings. Groups and trip planning with friends come in phase 2; see
-[docs/design.md](docs/design.md).
+- **Entries**: expenses and income in any currency, converted to your home one at a rate that is kept. Categories,
+  payment methods, and recurring entries made on their dates.
+- **The month**: what came in, what went out and what is left, by category, against monthly budgets.
+- **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
+  read-only links for people without an account.
+- **CSV import and export**: columns remembered per bank, duplicates skipped, categories guessed from your past notes.
+- **AI agents** read and add entries over [MCP](#ai-agents), once you let them in.
+
+[docs/design.md](docs/design.md) explains the choices and lists what is left for later.
 
 ## Screenshots
 
