@@ -24,6 +24,9 @@ func (t *tools) addReads(srv *mcp.Server) {
 		"Expenses and incomes of a space, newest first, at most 100 a page, with the totals of all that match."), t.search)
 	add(t, srv, reads("get_balances", "Shared space balances",
 		"Who put in what in a shared space, where each member stands, and the payments that would settle it."), t.balances)
+	add(t, srv, reads("list_recurring", "List recurring entries",
+		"A space's templates, which make an entry on their own every so many days, weeks or months. "+
+			"Look here before adding a charge that repeats: one its template makes too would count twice."), t.listRecurring)
 }
 
 type spaceIn struct {

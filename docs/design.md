@@ -383,7 +383,8 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
 cases. The accounts module lets agents in with OAuth and serves its metadata under `/.well-known/`: kipitspend stores
 the agents (`agents`, `agent_tokens`) and names the scopes, `read` and `write`, which decide the tools an agent is told
 of. Amounts there are decimal strings, parsed and formatted by `internal/money`: an agent mistakes minor units. Tools
-read and add only: nothing edits or deletes until asked for.
+read and add only: nothing edits or deletes until asked for. `add_recurring` (#65) makes the entries due by today at
+once, as the app does when it opens, and answers them.
 
 ## Rules of the domain
 

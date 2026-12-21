@@ -20,6 +20,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
+	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 )
 
@@ -53,10 +54,45 @@ func TestExplain(t *testing.T) {
 	}
 }
 
+// newTools are the tools over a new database at path, with its one person.
+func newTools(t *testing.T) (tl *tools, me domain.User, path string) {
+	t.Helper()
+	path = filepath.Join(t.TempDir(), "kipitspend.db")
+	st, err := sqlite.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	me, err = st.CreateUser(t.Context(), domain.User{Account: accounts.Account{Email: "ana@kipitspend.test", Name: "Ana", PasswordHash: "h"}, HomeCurrency: "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl = &tools{Services: Services{Spaces: spaces.NewService(st), Categories: categories.NewService(st), Methods: methods.NewService(st),
+		Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
+		Groups:  groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{})}, log: slog.New(slog.DiscardHandler)}
+	tl.Recurring = recurring.NewService(st, tl.Entries, tl.Groups, domain.SystemClock{})
+	return tl, me, path
+}
+
+// A template whose entries can't be made now is answered all the same: told it failed, the agent would add it twice.
+func TestAddRecurringNotRun(t *testing.T) {
+	tl, me, path := newTools(t)
+	ac := domain.PersonalAccess(me)
+	c, err := tl.Categories.Create(t.Context(), ac, categories.New{Name: "Gym", Kind: domain.Expense, Icon: "dumbbell", Colour: categories.Palette[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropTable(t, path, "entries")
+	r, err := tl.addRecurring(t.Context(), me, addRecurringIn{Kind: domain.Expense, Date: "2026-01-01", Every: 1, Unit: domain.Month,
+		Amount: "10", CategoryID: c.ID})
+	if err != nil || r.ID == "" || len(r.Made) != 0 || r.NextDate != "2026-01-01" {
+		t.Fatalf("added %+v, %v", r, err)
+	}
+}
+
 // With a table gone, every tool that needs it fails rather than answer part of the truth.
 func TestToolsStorageDown(t *testing.T) {
 	ctx := context.Background()
-	me := domain.User{Account: accounts.Account{Email: "ana@kipitspend.test", Name: "Ana", PasswordHash: "h"}, HomeCurrency: "EUR"}
 	type call func(tl *tools, me domain.User, shared string) error
 	reads := map[string]call{
 		"list_spaces": func(tl *tools, me domain.User, _ string) error {
@@ -73,28 +109,21 @@ func TestToolsStorageDown(t *testing.T) {
 			_, err := tl.balances(ctx, me, balancesIn{Space: shared})
 			return err
 		},
+		"list_recurring": func(tl *tools, me domain.User, _ string) error {
+			_, err := tl.listRecurring(ctx, me, spaceIn{})
+			return err
+		},
 	}
 	for table, names := range map[string][]string{
-		"spaces":          {"list_spaces", "get_space", "month_overview", "search_entries", "get_balances"},
-		"categories":      {"get_space", "month_overview", "search_entries"},
+		"spaces":          {"list_spaces", "get_space", "month_overview", "search_entries", "get_balances", "list_recurring"},
+		"categories":      {"get_space", "month_overview", "search_entries", "list_recurring"},
+		"recurring":       {"list_recurring"},
 		"payment_methods": {"get_space"},
 		"space_rules":     {"get_space"},
 		"entries":         {"month_overview", "search_entries", "get_balances"},
 	} {
 		t.Run(table, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "kipitspend.db")
-			st, err := sqlite.Open(ctx, path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = st.Close() })
-			me, err := st.CreateUser(ctx, me)
-			if err != nil {
-				t.Fatal(err)
-			}
-			tl := &tools{Services: Services{Spaces: spaces.NewService(st), Categories: categories.NewService(st), Methods: methods.NewService(st),
-				Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
-				Groups:  groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{})}}
+			tl, me, path := newTools(t)
 			g, err := tl.Groups.Create(ctx, me, groups.Input{Name: "Flat", Kind: domain.Flat, Currency: "EUR"})
 			if err != nil {
 				t.Fatal(err)

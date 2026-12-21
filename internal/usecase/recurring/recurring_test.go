@@ -276,6 +276,27 @@ func TestShare(t *testing.T) {
 	}
 }
 
+// RunOne makes the entries of its template alone, and answers them with its next date.
+func TestRunOne(t *testing.T) {
+	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	other, _ := s.Create(ctx, me, rent("2026-12-01", 1, domain.Month))
+	r, _ := s.Create(ctx, me, rent("2026-11-01", 4, domain.Week))
+	r, made, err := s.RunOne(ctx, me, r)
+	if err != nil || r.NextDate != "2026-12-27" || len(made) != 2 || made[0].Date != "2026-11-01" || made[1].Date != "2026-11-29" {
+		t.Fatalf("ran %+v, %+v, %v", r, made, err)
+	}
+	if f.ts[other.ID].NextDate != "2026-12-01" {
+		t.Errorf("ran the other: %+v", f.ts[other.ID])
+	}
+	if again, made, err := s.RunOne(ctx, me, r); err != nil || len(made) != 0 || again.NextDate != r.NextDate {
+		t.Errorf("again %+v, %+v, %v", again, made, err)
+	}
+	viewer := domain.Access{Space: domain.Space{ID: me.Space.ID, Kind: "flat", Currency: "EUR", Role: domain.Viewer}, User: me.User}
+	if _, _, err := s.RunOne(ctx, viewer, other); !errors.Is(err, domain.ErrRole) {
+		t.Errorf("a viewer: %v", err)
+	}
+}
+
 // A viewer of a shared space reads its templates, never adds, pauses nor deletes one.
 func TestViewerChangesNone(t *testing.T) {
 	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))

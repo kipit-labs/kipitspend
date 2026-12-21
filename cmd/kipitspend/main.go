@@ -228,7 +228,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services.Recurring = recurring.NewService(st, services.Entries, services.Groups, domain.SystemClock{})
 	services.Imports = imports.NewService(st, services.Entries, services.Categories, services.Methods, domain.SystemClock{})
 	services.MCP = mcp.Handler(mcp.Services{Spaces: services.Spaces, Categories: services.Categories, Entries: services.Entries,
-		Methods: services.Methods, Groups: services.Groups}, cfg.Version, log)
+		Methods: services.Methods, Groups: services.Groups, Recurring: services.Recurring}, cfg.Version, log)
 	go runRecurring(ctx, services.Recurring, log)
 	app := wired{wait: acc.Wait}
 	if puller != nil {

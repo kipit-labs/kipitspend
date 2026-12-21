@@ -21,7 +21,14 @@ func (t *tools) addWrites(srv *mcp.Server) {
 	add(t, srv, adds("add_entry", "Add an entry",
 		"Adds an expense or an income to the person's personal space. Calling it twice adds two."), t.addEntry)
 	add(t, srv, adds("add_shared_entry", "Add a shared entry",
-		"Adds to a shared space an expense, money a member puts in the pot, or a payment between members. Calling it twice adds two."), t.addShared)
+		"Adds to a shared space an expense, money a member puts in the pot, or a payment between members. "+
+			"Without ruleId an expense is shared by the members' weights, even when the space has a default rule, which the app would preselect. "+
+			"Calling it twice adds two."), t.addShared)
+	add(t, srv, adds("add_recurring", "Add a recurring entry",
+		"Adds a template that makes an entry every so many days, weeks or months, in the personal space or a shared one. "+
+			"With a first date in the past, the entries due by today are made at once: one already added by hand is then there twice, "+
+			"so start from the next date instead. In a shared space, without ruleId it is shared by the members' weights, even when the space has "+
+			"a default rule, which the app would preselect. Calling it twice adds two."), t.addRecurring)
 }
 
 type addIn struct {

@@ -20,6 +20,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
+	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 )
 
@@ -45,6 +46,7 @@ type Services struct {
 	Entries    *entries.Service
 	Methods    *methods.Service
 	Groups     *groups.Service
+	Recurring  *recurring.Service
 }
 
 type tools struct {
