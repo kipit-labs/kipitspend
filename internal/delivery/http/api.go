@@ -56,18 +56,19 @@ type Services struct {
 }
 
 type API struct {
-	acc     *accountshttp.Server[domain.User]
-	cfg     config.Config
-	log     *slog.Logger
-	limiter accountshttp.Limiter // forged sign-in callbacks, per network
-	oidc    *client.Client       // nil: no provider
-	kipitid bool
-	handler http.Handler
-	spaces  *spaces.Service
+	acc      *accountshttp.Server[domain.User]
+	accounts *accounts.Service[domain.User]
+	cfg      config.Config
+	log      *slog.Logger
+	limiter  accountshttp.Limiter // forged sign-in callbacks, per network
+	oidc     *client.Client       // nil: no provider
+	kipitid  bool
+	handler  http.Handler
+	spaces   *spaces.Service
 }
 
 func New(s Services, cfg config.Config, log *slog.Logger) *API {
-	a := &API{cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, spaces: s.Spaces}
+	a := &API{accounts: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, spaces: s.Spaces}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	if cfg.OIDCIssuer != "" {

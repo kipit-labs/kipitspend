@@ -8,14 +8,19 @@ import fr from "@/locales/fr.json";
 export const languages = ["en", "fr"] as const;
 export type Language = (typeof languages)[number];
 
+/** A cookie too: the server picks the home page's language from it. */
 const STORAGE_KEY = "lang";
 
 export function isLanguage(v: unknown): v is Language {
   return languages.includes(v as Language);
 }
 
-/** The last choice made on this device, else the browser's language, else English. */
+/** The last choice made on this device, else the browser's language, else English. The home page's links set the cookie
+ * alone, the app both: the cookie holds the latest choice, storage outlives it. */
 function initialLanguage(): Language {
+  if (typeof document === "undefined") return "en"; // the home page's prerender, which picks its own
+  const cookie = document.cookie.match(/(?:^|; )lang=([^;]*)/)?.[1];
+  if (isLanguage(cookie)) return cookie;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (isLanguage(saved)) return saved;
@@ -42,9 +47,11 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-const applyLanguage = (lng: string) => (document.documentElement.lang = lng);
-applyLanguage(i18n.language);
-i18n.on("languageChanged", applyLanguage);
+if (typeof document !== "undefined") {
+  const applyLanguage = (lng: string) => (document.documentElement.lang = lng);
+  applyLanguage(i18n.language);
+  i18n.on("languageChanged", applyLanguage);
+}
 
 /** Switches the UI language and remembers it on this device. */
 export function setLanguage(lng: Language) {
@@ -53,6 +60,7 @@ export function setLanguage(lng: Language) {
   } catch {
     // Storage blocked; the choice lasts until reload.
   }
+  document.cookie = `${STORAGE_KEY}=${lng}; path=/; max-age=31536000; samesite=lax`;
   if (i18n.language !== lng) void i18n.changeLanguage(lng);
 }
 
