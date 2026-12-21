@@ -384,7 +384,7 @@ cases. The accounts module lets agents in with OAuth and serves its metadata und
 the agents (`agents`, `agent_tokens`) and names the scopes, `read` and `write`, which decide the tools an agent is told
 of. Amounts there are decimal strings, parsed and formatted by `internal/money`: an agent mistakes minor units. Tools
 read and add, and `pause_recurring` (#66) stops a template added by mistake. `set_budget` (#67) answers the limit
-it replaced, to put back. Nothing deletes. `add_recurring` (#65) makes the entries due by today at
+it replaced, to put back; `add_category` (#68) takes only the icons the app draws. Nothing deletes. `add_recurring` (#65) makes the entries due by today at
 once, as the app does when it opens, and answers them.
 
 ## Rules of the domain

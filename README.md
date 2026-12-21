@@ -102,6 +102,7 @@ does.
 | `add_recurring` | write | Adds a recurring entry to your personal space or a shared one, and makes those due by today. |
 | `pause_recurring` | write | Pauses a recurring entry, or resumes it. |
 | `set_budget` | write | Sets a monthly limit, on a category or on all spending. |
+| `add_category` | write | Adds a category to a space. |
 
 ## Configuration
 
