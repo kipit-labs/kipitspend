@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, home, mainNav, navTo, test } from "./fixtures";
 
 // From 768px a sidebar (icons only until 1024px); on phones a tab bar with Overview, Activity and Budgets, the other
@@ -23,6 +25,27 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeFocused();
   await navTo(page, "Overview");
   await expect(home(page)).toBeFocused();
+});
+
+// The sidebar, on phones the More sheet, says which release runs and who is signed in, whose menu opens the account and
+// signs out.
+test("the sidebar shows the version and the user's menu", async ({ page, account, phone }) => {
+  const more = async () => {
+    if (phone) await mainNav(page).getByRole("button", { name: "More" }).click();
+  };
+  const user = page.getByRole("button", { name: /, account menu$/ });
+  await expect(home(page)).toBeVisible();
+  await more();
+  await expect(page.getByText(`v${readFileSync("../VERSION", "utf8").trim()}`, { exact: true })).toBeVisible();
+  await expect(user).toContainText(account.email);
+  await user.click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await more();
+  await user.click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });
 
 // Nothing pushes a page wider than the screen: no sideways scrolling.

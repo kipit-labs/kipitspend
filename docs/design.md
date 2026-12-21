@@ -209,7 +209,7 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
 - **No more mirror entries:** an expense lives once, in its space; the person's "Shared" category and the group's
   per-person category and rate (`/mine`) go. What you put in a shared space no longer shows as an expense of your
   personal space. "Everything I spent", across spaces by your shares, is a later view, computed, never copied.
-- **Switcher:** in the sidebar's header on desktop, at the top of More on the phone: the spaces you're a member of,
+- **Switcher:** under the name and version in the sidebar's header on desktop, at the top of More on the phone: the spaces you're a member of,
   personal first, then New space. Overview, Activity, Budgets, Recurring, Categories, Import / export act on the
   current one; a shared space adds its Members tab (balances, even up, settle) and Settings (members, roles, rules,
   links). The web URL carries it: `/spaces/{space}/…` (`/s/` is taken by share links; `/` opens the last one used,
