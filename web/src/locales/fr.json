@@ -2,6 +2,10 @@
   "common": {
     "retry": "Réessayer"
   },
+  "agents": {
+    "read": "Lire vos dépenses, revenus, budgets et espaces partagés",
+    "write": "Ajouter des dépenses, des revenus et des paiements"
+  },
   "nav": {
     "main": "Principal",
     "more": "Plus",

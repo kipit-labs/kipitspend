@@ -377,6 +377,12 @@ Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.fiel
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
 `other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
 
+**AI agents (#58):** `/mcp` is an MCP server (`internal/delivery/mcp`, the official Go SDK, stateless) over the same use
+cases. The accounts module lets agents in with OAuth and serves its metadata under `/.well-known/`: kipitspend stores
+the agents (`agents`, `agent_tokens`) and names the scopes, `read` and `write`, which decide the tools an agent is told
+of. Amounts there are decimal strings, parsed and formatted by `internal/money`: an agent mistakes minor units. Tools
+read and add only: nothing edits or deletes until asked for.
+
 ## Rules of the domain
 
 - **Amounts:** an integer from 1 to 10^13 − 1 minor units (a lot of money, far from int64's edge, safe as a JSON

@@ -17,10 +17,12 @@ import (
 	_ "time/tzdata" // the people's time zones, whatever the image has
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	kipitidclient "github.com/kipit-labs/kipitid/client"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitspend/internal/delivery/http"
+	"github.com/kipit-labs/kipitspend/internal/delivery/mcp"
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/kipitid"
@@ -180,7 +182,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
 		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitspend", KeyName: "KIPITSPEND_SECRET_KEY",
 		SetupToken: cfg.SetupToken, SetupTokenName: "KIPITSPEND_SETUP_TOKEN", AppURL: cfg.AppURL, Registration: cfg.RegistrationEnabled,
-		LocalOff: cfg.LocalLoginOff}
+		LocalOff: cfg.LocalLoginOff, Agents: st, AgentScopes: mcp.Scopes, AgentDocument: accountshttp.AgentDocument(cfg.AppURL)}
 	if v, err := passkeys.New(cfg.AppURL); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
@@ -225,6 +227,8 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{})
 	services.Recurring = recurring.NewService(st, services.Entries, services.Groups, domain.SystemClock{})
 	services.Imports = imports.NewService(st, services.Entries, services.Categories, services.Methods, domain.SystemClock{})
+	services.MCP = mcp.Handler(mcp.Services{Spaces: services.Spaces, Categories: services.Categories, Entries: services.Entries,
+		Methods: services.Methods, Groups: services.Groups}, cfg.Version, log)
 	go runRecurring(ctx, services.Recurring, log)
 	app := wired{wait: acc.Wait}
 	if puller != nil {
@@ -246,7 +250,11 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
-	mux.Handle("/api/", httpdelivery.New(services, cfg, log))
+	api := httpdelivery.New(services, cfg, log)
+	mux.Handle("/api/", api)
+	for _, p := range accountshttp.AgentPaths {
+		mux.Handle(p, api)
+	}
 	mux.Handle("/", web.Handler())
 	app.handler = httpdelivery.RealIP(cfg.RealIPHeader, cfg.TrustedProxies)(httpdelivery.SecureHeaders(mux, cfg.CookieSecure))
 	return app, nil

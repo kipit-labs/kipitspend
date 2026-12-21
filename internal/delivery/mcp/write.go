@@ -1,0 +1,125 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/money"
+	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
+	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
+)
+
+func (t *tools) addWrites(srv *mcp.Server) {
+	no := false
+	adds := func(name, title, description string) *mcp.Tool {
+		return &mcp.Tool{Name: name, Title: title, Description: description,
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no}}
+	}
+	add(t, srv, adds("add_entry", "Add an entry",
+		"Adds an expense or an income to the person's personal space. Calling it twice adds two."), t.addEntry)
+	add(t, srv, adds("add_shared_entry", "Add a shared entry",
+		"Adds to a shared space an expense, money a member puts in the pot, or a payment between members. Calling it twice adds two."), t.addShared)
+}
+
+type addIn struct {
+	Kind       domain.Kind `json:"kind" jsonschema:"expense or income"`
+	Date       string      `json:"date" jsonschema:"YYYY-MM-DD, in the person's time zone"`
+	Amount     string      `json:"amount" jsonschema:"a decimal above zero, such as 12.30"`
+	Currency   string      `json:"currency,omitempty" jsonschema:"ISO 4217; the personal space's when left out"`
+	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency"`
+	CategoryID string      `json:"categoryId" jsonschema:"one of get_space's, of the same kind"`
+	MethodID   string      `json:"methodId,omitempty" jsonschema:"the payment method, one of get_space's"`
+	Note       string      `json:"note,omitempty" jsonschema:"what it was, 200 characters at most"`
+}
+
+func (t *tools) addEntry(ctx context.Context, me domain.User, in addIn) (entry, error) {
+	ac, err := t.access(ctx, me, "")
+	if err != nil {
+		return entry{}, err
+	}
+	if in.Currency == "" {
+		in.Currency = ac.Space.Currency
+	}
+	amount, err := parse(in.Amount, in.Currency)
+	if err != nil {
+		return entry{}, err
+	}
+	e, err := t.Entries.Add(ctx, ac, entries.Input{Kind: in.Kind, Date: in.Date, Amount: amount, Currency: in.Currency, Rate: in.Rate,
+		CategoryID: in.CategoryID, MethodID: in.MethodID, Note: in.Note})
+	if err != nil {
+		return entry{}, err
+	}
+	names, err := t.categoryNames(ctx, ac)
+	return entryOf(e, ac.Space.Currency, names[e.CategoryID]), err
+}
+
+type addSharedIn struct {
+	Space      string                `json:"space" jsonschema:"the shared space's id from list_spaces"`
+	Kind       domain.GroupEntryKind `json:"kind" jsonschema:"spent (an expense), put_in (a member puts money in the pot) or transfer (a member or the pot pays a member)"`
+	Date       string                `json:"date" jsonschema:"YYYY-MM-DD, in the person's time zone"`
+	Amount     string                `json:"amount" jsonschema:"a decimal above zero, in the space's currency"`
+	MemberID   string                `json:"memberId" jsonschema:"the member who paid or put in, one of get_space's; empty when the common pot paid"`
+	ToMemberID string                `json:"toMemberId,omitempty" jsonschema:"for a transfer, the member who receives it"`
+	CategoryID string                `json:"categoryId,omitempty" jsonschema:"for spent, an expense category of get_space's"`
+	For        []string              `json:"for,omitempty" jsonschema:"for spent, the ids of the members it is for; all of them when left out"`
+	RuleID     string                `json:"ruleId,omitempty" jsonschema:"for spent paid by a member, one of get_space's rules to share it by, instead of the weights"`
+	Note       string                `json:"note,omitempty" jsonschema:"what it was, 200 characters at most"`
+}
+
+type share struct {
+	MemberID string `json:"memberId"`
+	Amount   string `json:"amount"`
+}
+
+type sharedEntry struct {
+	ID       string                `json:"id"`
+	Kind     domain.GroupEntryKind `json:"kind"`
+	Date     string                `json:"date"`
+	Amount   string                `json:"amount"`
+	Currency string                `json:"currency"`
+	Shares   []share               `json:"shares,omitempty" jsonschema:"each member's part of what was spent"`
+}
+
+func (t *tools) addShared(ctx context.Context, me domain.User, in addSharedIn) (sharedEntry, error) {
+	ac, err := t.access(ctx, me, in.Space)
+	if err != nil {
+		return sharedEntry{}, err
+	}
+	cur := ac.Space.Currency
+	amount, err := parse(in.Amount, cur)
+	if err != nil {
+		return sharedEntry{}, err
+	}
+	e, err := t.Groups.AddEntry(ctx, ac, groups.EntryInput{Kind: in.Kind, Date: in.Date, Amount: amount, CategoryID: in.CategoryID, Note: in.Note,
+		MemberID: in.MemberID, ToMemberID: in.ToMemberID, For: in.For, RuleID: in.RuleID})
+	if err != nil {
+		return sharedEntry{}, err
+	}
+	out := sharedEntry{ID: e.ID, Kind: e.Kind, Date: e.Date, Amount: format(e.Amount, cur), Currency: cur}
+	for _, s := range e.Shares {
+		out.Shares = append(out.Shares, share{s.MemberID, format(s.Amount, cur)})
+	}
+	return out, nil
+}
+
+// parse reads an amount above zero of currency.
+func parse(amount, currency string) (int64, error) {
+	digits, ok := money.Digits(currency)
+	if !ok {
+		return 0, domain.ErrUnknownCurrency
+	}
+	n, err := money.Parse(amount, digits)
+	if err != nil || n == 0 {
+		return 0, inputError(fmt.Sprintf("invalid amount %q: a decimal above zero with at most %d decimals for %s", amount, digits, currency))
+	}
+	return n, nil
+}
+
+// format writes an amount stored in currency, one kipitspend takes.
+func format(amount int64, currency string) string {
+	digits, _ := money.Digits(currency)
+	return money.Format(amount, digits)
+}

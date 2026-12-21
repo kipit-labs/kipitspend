@@ -24,8 +24,11 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
   accounts (sign-in, sessions, passkeys, second factors, invites, members, audit) come from
   `github.com/kipit-labs/kipitid/accounts`, mounted with `accountshttp`, and `usecase/users` holds only kipitspend's
   own profile rules; `internal/infrastructure` the adapters (SQLite, bcrypt and the TOTP key sealing, passkeys, SMTP,
-  kipitid's people sync); `internal/delivery/http` the handlers. Wiring only in `cmd/kipitspend/main.go` (`wire()`).
+  kipitid's people sync); `internal/delivery/http` the handlers, `internal/delivery/mcp` the agents' tools. Wiring only in `cmd/kipitspend/main.go` (`wire()`).
   Handlers never touch SQL. depguard in `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
+- AI agents reach the app through `/mcp` alone (`internal/delivery/mcp`): thin tools over the use cases, resolving
+  `domain.Access` first like a route. A tool that writes needs the `write` scope; none deletes or touches accounts,
+  members or admin. Letting agents in is the accounts module's.
 - Interfaces only where the code meets the outside (database, password hashing, mail, clock), declared as ports in
   `domain`. A use case that needs another takes its `*Service`: no interface for code with one implementation inside
   the app.

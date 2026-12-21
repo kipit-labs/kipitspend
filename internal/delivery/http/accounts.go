@@ -39,7 +39,7 @@ func (a *API) mountAccounts(mux *http.ServeMux, s Services) {
 			return s.Users.UpdateMe(ctx, me, p)
 		},
 		Public: publicRoutes, LocalOff: a.cfg.LocalLoginOff, MailOff: a.cfg.SMTPHost == "", PasskeysOff: s.PasskeysOff,
-		ProvidersOff: true}
+		ProvidersOff: true, Agents: s.MCP}
 	if a.oidc != nil {
 		o.Home = home{a}
 	}

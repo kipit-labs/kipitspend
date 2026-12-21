@@ -49,6 +49,8 @@ type Services struct {
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
 	Poke http.HandlerFunc
+	// MCP serves AI agents their tools, once the accounts module let them in.
+	MCP http.Handler
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
 	Kipitid bool
 }

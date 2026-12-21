@@ -5,6 +5,7 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 import {
   AcceptInvite,
   AccountsProvider,
+  ConnectAgent,
   ForgotPassword,
   LinkAccount,
   NewRecoveryCodes,
@@ -31,6 +32,7 @@ const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
 /** The accounts package's pages on kipitspend's router and requests; with a provider, it is the home one. */
 export function App() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const auth = useQuery(authQuery).data;
   const home = auth?.oidc
@@ -50,6 +52,7 @@ export function App() {
       home={home}
       providers={false}
       usernames={false}
+      agentScopes={{ read: t("agents.read"), write: t("agents.write") }}
       onLanguage={onLanguage}
       page={AccountsLayout}
     >
@@ -91,6 +94,8 @@ function Screen() {
     if (pathname === "/register" && registrationOpen) return <Register />;
     return <SignIn />;
   }
+  // Signed out, an AI agent's request waits on this same page behind the sign-in.
+  if (pathname === "/connect-agent") return <ConnectAgent />;
   if (signedOutPaths.includes(pathname)) return <Navigate to="/" replace />;
   return <InSpace />;
 }
