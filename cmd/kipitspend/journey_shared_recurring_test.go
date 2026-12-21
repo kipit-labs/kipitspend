@@ -65,6 +65,15 @@ func TestJourneySharedRecurring(t *testing.T) {
 		t.Fatalf("the gym in the ledger %+v", ge.Entries)
 	}
 
+	// Bo, a viewer, goes from the entry to its template and back.
+	var its struct {
+		Entries []struct{ ID, RecurringID string }
+	}
+	want(t, "its entries", bo.do("GET", base+"/entries?recurring="+tmpl.ID, nil, &its), http.StatusOK)
+	if ge.Entries[0].RecurringID != tmpl.ID || len(its.Entries) != 1 || its.Entries[0].ID != ge.Entries[0].ID {
+		t.Fatalf("ledger %+v, the template's %+v", ge.Entries, its.Entries)
+	}
+
 	// The space's budgets and overview read the expense as any space's.
 	want(t, "budget", ana.do("PUT", base+"/budgets", map[string]any{"categoryId": "", "monthLimit": 10000}, nil), http.StatusNoContent)
 	want(t, "bo's budget", bo.do("PUT", base+"/budgets", map[string]any{"categoryId": "", "monthLimit": 1}, nil),

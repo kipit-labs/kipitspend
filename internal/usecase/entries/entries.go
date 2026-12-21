@@ -54,6 +54,8 @@ type Input struct {
 	// MethodID is one of the person's payment methods, an archived one too, or "" for none.
 	MethodID string `json:"methodId"`
 	Note     string `json:"note"`
+	// RecurringID is the template that made a deleted entry, for Put to put back; nothing else reads it.
+	RecurringID string `json:"recurringId"`
 }
 
 // Get is the entry of id in ac's space.
@@ -96,6 +98,9 @@ func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input
 		return domain.Entry{}, err
 	}
 	e.ID = id
+	if mayExist {
+		e.RecurringID = in.RecurringID
+	}
 	e.UpdatedAt = s.clock.Now()
 	e.CreatedAt = e.UpdatedAt
 	e, err = s.entries.PutEntry(ctx, ac.Space.ID, e)

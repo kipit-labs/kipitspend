@@ -131,7 +131,7 @@ function EntryTable({ entries, categories, methods, onEdit }: ListProps) {
                 <button type="button" className="text-left hover:underline" onClick={() => onEdit(e)}>
                   {label(e, c)}
                 </button>
-                <RecurringMark entry={e} />
+                <RecurringMark entry={e} to="" />
               </TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">

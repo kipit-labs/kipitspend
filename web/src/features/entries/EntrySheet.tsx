@@ -26,7 +26,7 @@ import { categoryIcon } from "@/lib/icons";
 import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
 
-import { Segmented } from "./parts";
+import { MadeBy, Segmented } from "./parts";
 import { refreshEntries, useCategories, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
@@ -185,6 +185,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "o
       }}
     >
       <div className="space-y-4 px-4 pb-4">
+      <MadeBy entry={entry} onClick={close} />
       <Segmented
         label={t("entry.kind")}
         value={v.kind}

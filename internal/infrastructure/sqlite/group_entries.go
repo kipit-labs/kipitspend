@@ -29,7 +29,8 @@ func groupEntry(r entryRow, shares []domain.Share) domain.GroupEntry {
 		kind = domain.Spent
 	}
 	return domain.GroupEntry{ID: r.ID, Kind: kind, Date: r.Date, Amount: r.Amount, CategoryID: r.CategoryID, Note: r.Note,
-		MemberID: r.MemberID, ToMemberID: r.ToMemberID, Shares: shares, RuleID: r.RuleID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		MemberID: r.MemberID, ToMemberID: r.ToMemberID, Shares: shares, RuleID: r.RuleID, RecurringID: r.RecurringID,
+		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // shares are the shares of the entries of space, or of entry id when not "", by entry, in the members' order.
@@ -90,14 +91,14 @@ func (s *Store) PutGroupEntry(ctx context.Context, user, group string, e domain.
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
-		// Another space's id updates nothing: no row comes back. An edit keeps who made it and when.
+		// Another space's id updates nothing: no row comes back. An edit keeps who, or which template, made it and when.
 		err := tx.NewInsert().Model(&r).Value("currency", "(SELECT currency FROM spaces WHERE id = ?)", group).
 			On("CONFLICT (id) DO UPDATE").
 			Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, home_amount = excluded.home_amount").
 			Set("category_id = excluded.category_id, note = excluded.note, note_key = excluded.note_key").
 			Set("member_id = excluded.member_id, to_member_id = excluded.to_member_id, rule_id = excluded.rule_id").
 			Set("updated_at = excluded.updated_at").
-			Where("e.space_id = excluded.space_id").Returning("created_by, created_at").Scan(ctx)
+			Where("e.space_id = excluded.space_id").Returning("created_by, created_at, recurring_id").Scan(ctx)
 		if err != nil {
 			return err
 		}

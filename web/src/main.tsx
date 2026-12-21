@@ -21,6 +21,7 @@ import { Group } from "./features/groups/Group";
 import { SharedGroup } from "./features/groups/SharedGroup";
 import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
+import { Schedule } from "./features/recurring/Schedule";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
 
@@ -66,8 +67,10 @@ const router = createBrowserRouter([
       { path: "spaces/:space/overview", element: <Overview /> },
       { path: "spaces/:space/budgets", element: <Budgets /> },
       { path: "spaces/:space/recurring", element: <Recurring /> },
+      { path: "spaces/:space/recurring/:id", element: <Schedule /> },
       { path: "spaces/:space/categories", element: <Categories /> },
       { path: "recurring", element: <Recurring /> },
+      { path: "recurring/:id", element: <Schedule /> },
       { path: "categories", element: <Categories /> },
       { path: "import", element: <Import /> },
       { path: "settings", element: <Me /> },

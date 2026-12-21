@@ -51,7 +51,8 @@ Categories, Import / export and Settings.
 - **Budgets** — the overall monthly limit and one bar per category with a limit: spent / limit, left or over (red),
   and for the overall one what is left per day until the month ends. Categories without a limit are listed with "Set".
 - **Recurring** — every template: icon, note, how often, next date, amount; the monthly net of the active ones; a
-  switch to pause one. New / edit: amount, kind, category, note, method, every N days / weeks / months, from a date.
+  switch to pause one. One opens on its page (`/recurring/{id}`): what it makes, the total so far and every entry it
+  made; each of those entries links back to it from its sheet, or from its mark for a viewer. New / edit: amount, kind, category, note, method, every N days / weeks / months, from a date.
 - **Categories** — tabs Spending and Income; a table in the person's order (drag to reorder: also the chips' order in
   Add), icon, colour, this month's total, budget; archived ones folded at the end. Edit: name, icon (the lucide list),
   colour (the kipit palette), monthly budget (spending only), Archive. Desktop: the edit panel beside the table;
@@ -106,6 +107,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Due entries are made by a job at start-up and every hour, and when the person opens the app: every date up to
   today not yet made, each once (see Rules of the domain). Monthly on the 31st falls on the month's last day and comes
   back to the 31st after.
+- An entry keeps its template (`recurringId`), through edits and Undo; deleting the template keeps its entries, unlinked.
 
 ### Import and export
 - **Export:** `GET /api/export.csv`: date, kind, amount (decimal, `.`), currency, home amount, rate, category, note,
@@ -345,7 +347,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/overview?month=YYYY-MM` | the month's income, spent, left, by category with budgets, the 6 months before, coming up |
-| GET | `/api/entries?month=&category=&kind=&q=&before=` | entries, newest first, 100 a page, with the filter's totals |
+| GET | `/api/entries?month=&category=&kind=&q=&recurring=&before=` | entries, newest first, 100 a page, with the filter's totals |
 | POST | `/api/entries` | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201` the entry |
 | PUT | `/api/entries/{id}` | creates or replaces (Undo puts a deleted entry back with its id) |
 | DELETE | `/api/entries/{id}` | `204` |

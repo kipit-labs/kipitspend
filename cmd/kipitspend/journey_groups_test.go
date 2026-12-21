@@ -121,9 +121,9 @@ func TestJourneyGroups(t *testing.T) {
 
 type groupEntries struct {
 	Entries []struct {
-		ID, Kind, MemberID string
-		Amount             int64
-		Shares             []struct {
+		ID, Kind, MemberID, RecurringID string
+		Amount                          int64
+		Shares                          []struct {
 			MemberID string
 			Amount   int64
 		}

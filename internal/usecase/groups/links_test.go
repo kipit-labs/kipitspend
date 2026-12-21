@@ -69,6 +69,7 @@ func TestShareLinks(t *testing.T) {
 	if _, err := s.AddEntry(ctx, anaIn, EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 500, MemberID: "m-ana"}); err != nil {
 		t.Fatal(err)
 	}
+	w.es[0].RecurringID = "r"
 	v, err := s.Shared(ctx, l.Token, "")
 	if err != nil || v.Group.Name != "Home" || len(v.Entries) != 1 || v.Summary.In != 500 || !v.ExpiresAt.Equal(l.ExpiresAt) {
 		t.Fatalf("shared %+v, %v", v, err)
@@ -84,8 +85,8 @@ func TestShareLinks(t *testing.T) {
 			t.Fatalf("an account id shows: %+v", m)
 		}
 	}
-	if v.Entries[0].CreatedBy != "" {
-		t.Fatalf("who wrote it shows: %+v", v.Entries[0])
+	if v.Entries[0].CreatedBy != "" || v.Entries[0].RecurringID != "" {
+		t.Fatalf("who or what wrote it shows: %+v", v.Entries[0])
 	}
 	if w.g.Members[0].UserID == "" {
 		t.Fatal("the stored group lost its ids")

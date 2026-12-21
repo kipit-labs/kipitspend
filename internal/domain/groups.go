@@ -121,9 +121,11 @@ type GroupEntry struct {
 	ToMemberID string         `json:"toMemberId,omitempty"`
 	Shares     []Share        `json:"shares,omitempty"`
 	RuleID     string         `json:"ruleId,omitempty"`
-	CreatedBy  string         `json:"createdBy,omitempty"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	UpdatedAt  time.Time      `json:"updatedAt"`
+	// RecurringID is the template that made the entry, "" for none.
+	RecurringID string    `json:"recurringId,omitempty"`
+	CreatedBy   string    `json:"createdBy,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 // Share is a member's part of a spent entry.

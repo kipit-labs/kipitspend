@@ -193,6 +193,11 @@
   "recurring": {
     "new": "Nouvelle opération récurrente",
     "edit": "Modifier l'opération récurrente",
+    "editShort": "Modifier",
+    "made": "Opérations créées",
+    "total": "Total à ce jour",
+    "madeNone": "Aucune pour l'instant.",
+    "madeBy": "Créée par une opération récurrente",
     "repeat": "Répéter",
     "every": "Tous les",
     "unit": "Période",

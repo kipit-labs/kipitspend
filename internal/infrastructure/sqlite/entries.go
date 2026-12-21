@@ -56,8 +56,10 @@ func (s *Store) GetEntry(ctx context.Context, space, id string) (domain.Entry, e
 
 func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (domain.Entry, error) {
 	r := newEntryRow(space, e)
-	// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry.
-	err := s.db.NewInsert().Model(&r).On("CONFLICT (id) DO UPDATE").
+	// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry; one put
+	// back gets it again, when the space still has it.
+	err := s.db.NewInsert().Model(&r).
+		Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).On("CONFLICT (id) DO UPDATE").
 		Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 		Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
 		Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
@@ -83,6 +85,9 @@ func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQ
 		q = q.Where("e.kind = ?", f.Kind)
 	} else { // a shared space's pot moves are its ledger's
 		q = q.Where("e.kind IN ('expense', 'income')")
+	}
+	if f.RecurringID != "" {
+		q = q.Where("e.recurring_id = ?", f.RecurringID)
 	}
 	if f.Query != "" {
 		q = q.Where(`e.note_key LIKE ? ESCAPE '\'`, "%"+likeEscape.Replace(f.Query)+"%")
