@@ -29,6 +29,13 @@ func (t *tools) addWrites(srv *mcp.Server) {
 			"With a first date in the past, the entries due by today are made at once: one already added by hand is then there twice, "+
 			"so start from the next date instead. In a shared space, without ruleId it is shared by the members' weights, even when the space has "+
 			"a default rule, which the app would preselect. Calling it twice adds two."), t.addRecurring)
+	changes := func(name, title, description string) *mcp.Tool {
+		tool := adds(name, title, description)
+		tool.Annotations.IdempotentHint = true
+		return tool
+	}
+	add(t, srv, changes("pause_recurring", "Pause or resume a recurring entry",
+		"Pauses a template, which then makes no entries, or resumes it: from its next date after today, without the missed ones."), t.pauseRecurring)
 }
 
 type addIn struct {

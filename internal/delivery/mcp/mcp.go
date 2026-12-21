@@ -104,6 +104,14 @@ type inputError string
 
 func (e inputError) Error() string { return string(e) }
 
+// missing is err, or what for a thing that isn't in the space.
+func missing(err error, what string) error {
+	if domain.IsKind(err, domain.ErrNotFound) {
+		return inputError(what)
+	}
+	return err
+}
+
 // explain is err as the agent reads it: what it can act on; anything else is logged, and says nothing of the server.
 func (t *tools) explain(ctx context.Context, tool string, err error) error {
 	var coded *domain.Error
