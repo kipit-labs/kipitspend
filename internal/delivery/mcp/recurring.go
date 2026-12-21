@@ -128,3 +128,22 @@ func (t *tools) addRecurring(ctx context.Context, me domain.User, in addRecurrin
 	}
 	return out, nil
 }
+
+type pauseIn struct {
+	spaceIn
+	ID     string `json:"id" jsonschema:"one of list_recurring's"`
+	Paused bool   `json:"paused" jsonschema:"true pauses it, false resumes it"`
+}
+
+func (t *tools) pauseRecurring(ctx context.Context, me domain.User, in pauseIn) (template, error) {
+	ac, err := t.access(ctx, me, in.Space)
+	if err != nil {
+		return template{}, err
+	}
+	r, err := t.Recurring.Pause(ctx, ac, in.ID, in.Paused)
+	if err != nil {
+		return template{}, missing(err, "no such recurring entry: list_recurring has the ids")
+	}
+	names, err := t.categoryNames(ctx, ac)
+	return templateOf(r, names[r.CategoryID]), err
+}

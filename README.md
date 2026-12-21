@@ -88,7 +88,7 @@ claude mcp add --transport http kipitspend https://spend.example.com/mcp
 Then run `/mcp` in Claude Code and pick kipitspend: your browser opens, you sign in if you aren't, and choose whether
 it may read, add, or both. Settings lists the agents connected and disconnects them; one not used for 30 days, or a new
 password, disconnects them too. An agent reaches only what you can (your personal space, and shared ones in your role)
-and can't change or delete anything. The agent must describe itself by a client ID metadata document, as Claude Code
+and can't delete anything, nor change more than the tools below say. The agent must describe itself by a client ID metadata document, as Claude Code
 does.
 
 | Tool | Needs | Does |
@@ -102,6 +102,7 @@ does.
 | `add_entry` | write | Adds an expense or an income to your personal space. |
 | `add_shared_entry` | write | Adds an expense, a put-in or a transfer to a shared space. |
 | `add_recurring` | write | Adds a recurring entry to your personal space or a shared one, and makes those due by today. |
+| `pause_recurring` | write | Pauses a recurring entry, or resumes it. |
 
 ## Configuration
 
