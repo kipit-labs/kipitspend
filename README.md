@@ -226,7 +226,7 @@ detector and fails under `COVERAGE_FLOOR`; CI runs it. The journeys in `cmd/kipi
 real wiring over HTTP on a fresh SQLite database, and `routes_test.go` lists who may call each route. `make e2e`
 builds the app and runs the UI tests (`web/e2e`) with Playwright in its Docker image: WebKit at iPhone size and
 desktop Chromium, on the real binary and a fresh database. `make bench-memory` measures the server's RSS at rest,
-importing 5 000 rows and with 100 000 entries. Rules for contributors (and Claude) are in [CLAUDE.md](CLAUDE.md).
+importing 5 000 rows and with 100 000 entries. Rules for contributors (and coding agents) are in [AGENTS.md](AGENTS.md).
 
 ## License
 
