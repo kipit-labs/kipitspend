@@ -142,9 +142,9 @@ func (s *Service) Run(ctx context.Context, space string) (int, error) {
 		return 0, err
 	}
 	made, errs := 0, []error{}
-	for _, d := range due {
-		n, err := s.make(ctx, d)
-		made += n
+	for i := range due {
+		es, err := s.make(ctx, &due[i])
+		made += len(es)
 		if err != nil {
 			errs = append(errs, err)
 		}
@@ -152,8 +152,26 @@ func (s *Service) Run(ctx context.Context, space string) (int, error) {
 	return made, errors.Join(errs...)
 }
 
-// make makes d's entries due by its today.
-func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
+// RunOne makes the entries of r, a template of ac's space, due by its today, as Run does: r with its next date, and
+// the entries made, also those before an error.
+func (s *Service) RunOne(ctx context.Context, ac domain.Access, r domain.Recurring) (domain.Recurring, []domain.Entry, error) {
+	if err := ac.Can(domain.Editor); err != nil {
+		return r, nil, err
+	}
+	due, err := s.repo.DueRecurring(ctx, ac.Space.ID, r.NextDate)
+	if err != nil {
+		return r, nil, err
+	}
+	i := slices.IndexFunc(due, func(d domain.Due) bool { return d.ID == r.ID })
+	if i < 0 {
+		return r, nil, nil
+	}
+	made, err := s.make(ctx, &due[i])
+	return due[i].Recurring, made, err
+}
+
+// make makes d's entries due by its today, and moves its next date.
+func (s *Service) make(ctx context.Context, d *domain.Due) ([]domain.Entry, error) {
 	today := s.today(d.TimeZone)
 	home, rate := d.Amount, d.Rate
 	if d.Currency == d.SpaceCurrency {
@@ -163,26 +181,26 @@ func (s *Service) make(ctx context.Context, d domain.Due) (int, error) {
 		to, ok2 := money.Digits(d.SpaceCurrency)
 		var err error
 		if home, err = money.Convert(d.Amount, from, to, d.Rate); !ok1 || !ok2 || err != nil || home < 1 || home > money.MaxAmount {
-			return 0, errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
+			return nil, errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
 		}
 	}
-	shares, err := share(d, home)
+	shares, err := share(*d, home)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	made := 0
-	for made < MaxRun && d.NextDate <= today {
+	var made []domain.Entry
+	for len(made) < MaxRun && d.NextDate <= today {
 		at := s.clock.Now()
 		e := domain.Entry{ID: ids.New(), Kind: d.Kind, Date: d.NextDate, Amount: d.Amount, Currency: d.Currency, Rate: rate,
 			HomeAmount: home, CategoryID: d.CategoryID, MethodID: d.MethodID, Note: d.Note, NoteKey: entries.NoteKey(d.Note), RecurringID: d.ID,
 			MemberID: d.MemberID, RuleID: d.RuleID, CreatedAt: at, UpdatedAt: at}
 		next := Next(d.NextDate, d.Every, d.Unit, d.AnchorDay)
-		moved, err := s.repo.MakeRecurring(ctx, d, e, shares, next)
+		moved, err := s.repo.MakeRecurring(ctx, *d, e, shares, next)
 		if err != nil || !moved { // another run moved it: that one goes on
 			return made, err
 		}
 		d.NextDate = next
-		made++
+		made = append(made, e)
 	}
 	return made, nil
 }

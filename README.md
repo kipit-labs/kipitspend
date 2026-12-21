@@ -96,8 +96,10 @@ does.
 | `month_overview` | read | A month's income and spending, by category, with the budgets and the five months before. |
 | `search_entries` | read | Entries by month, kind, category or note, with their totals. |
 | `get_balances` | read | A shared space's balances and what would settle it. |
+| `list_recurring` | read | A space's recurring entries: how often, the next date, paused or not. |
 | `add_entry` | write | Adds an expense or an income to your personal space. |
 | `add_shared_entry` | write | Adds an expense, a put-in or a transfer to a shared space. |
+| `add_recurring` | write | Adds a recurring entry to your personal space or a shared one, and makes those due by today. |
 
 ## Configuration
 

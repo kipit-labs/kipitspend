@@ -281,7 +281,7 @@ func TestJourneyAgent(t *testing.T) {
 	}
 
 	bos := app.agent(t, connectAgent(t, bo.at(app), agent, "read").Access)
-	if got := bos.tools(); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "add") }) || len(got) != 5 {
+	if got := bos.tools(); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "add") }) || len(got) != 6 {
 		t.Errorf("granted to read, tools = %v", got)
 	}
 	for _, tool := range []string{"get_space", "month_overview", "search_entries", "get_balances"} {
