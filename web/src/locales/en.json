@@ -18,7 +18,10 @@
     "categories": "Categories",
     "import": "Import and export",
     "settings": "Settings",
-    "admin": "Members and invites"
+    "admin": "Members and invites",
+    "user": "{{name}}, account menu",
+    "account": "Account",
+    "signOut": "Sign out"
   },
   "install": {
     "title": "Install kipitspend",

@@ -1,8 +1,14 @@
-import { ChartPie, FolderInput, List, Repeat, Settings, ShieldCheck, Shapes, Target } from "lucide-react";
+import { useSignOut } from "@kipit-labs/accounts";
+import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
+import { toast } from "sonner";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
+import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
+import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
+import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { AddEntry } from "@/features/entries/AddEntry";
 import { GroupSheet } from "@/features/groups/GroupSheet";
@@ -11,6 +17,7 @@ import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { errorMessage } from "@/lib/errors";
 import { focusHeading } from "@/lib/focus";
 import { useOnline } from "@/lib/online";
 import { setTitle } from "@/lib/title";
@@ -89,7 +96,17 @@ export function Layout() {
       collapse="md"
       // Link, not NavLink: the shell sets aria-current itself, from `current` and `active`.
       renderLink={(item, children) => <Link to={item.href}>{children}</Link>}
-      header={<Switcher onNew={() => setAdding(true)} />}
+      header={
+        <>
+          <SidebarBrand
+            logo={<img src="/icon.svg" alt="" className="rounded-[27%] dark:ring-1 dark:ring-white/25" />}
+            name="kipitspend"
+            version={__APP_VERSION__}
+          />
+          <Switcher onNew={() => setAdding(true)} />
+        </>
+      }
+      footer={<UserMenu />}
     >
       {/* Kept on screen so the change is read out; what the app showed stays, said to be maybe out of date. */}
       <p role="status" className="shrink-0 bg-muted text-center text-sm">
@@ -105,5 +122,28 @@ export function Layout() {
       {!under(path, ["/import"]) && !path.startsWith("/spaces/") && <AddEntry floating />}
       <GroupSheet open={adding} onOpenChange={setAdding} />
     </AppShell>
+  );
+}
+
+/** Who is signed in, at the bottom of the sidebar: their account, and signing out. */
+function UserMenu() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const { setOpenMobile } = useSidebar();
+  const signOut = useSignOut((err) => toast.error(t("errors.generic"), { description: errorMessage(err) }));
+  return (
+    <SidebarUser person={me} detail={me.email} label={t("nav.user", { name: me.name })}>
+      <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
+        <Link to="/settings">
+          <UserRound aria-hidden />
+          {t("nav.account")}
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onSelect={() => signOut.mutate()}>
+        <LogOut aria-hidden />
+        {t("nav.signOut")}
+      </DropdownMenuItem>
+    </SidebarUser>
   );
 }
