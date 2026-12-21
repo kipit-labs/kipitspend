@@ -37,7 +37,7 @@ function Header({ open }: { open: boolean }) {
       <div className={`${container} flex items-center justify-between gap-3 py-4`}>
         <a href="/" className="flex items-center gap-2 rounded-md font-display text-lg font-bold tracking-tight">
           <img src="/icon.svg" alt="" width={28} height={28} className="rounded-md dark:ring-1 dark:ring-white/20" />
-          kipitspend
+          <span className="max-[23rem]:sr-only">kipitspend</span>
         </a>
         <nav aria-label={t("home.account")} className="flex items-center gap-1 text-sm font-medium">
           {/* Plain links: the server remembers the choice and serves the page in that language. */}
