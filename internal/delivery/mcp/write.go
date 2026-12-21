@@ -43,6 +43,14 @@ func (t *tools) addWrites(srv *mcp.Server) {
 	add(t, srv, limits, t.setBudget)
 	add(t, srv, adds("add_category", "Add a category",
 		"Adds a category to a space, for when none of get_space's fits: prefer one of those, as it can't be deleted here."), t.addCategory)
+	edits := func(name, title, description string) *mcp.Tool {
+		tool := changes(name, title, description+" Only the fields given change. The entry as it was is answered too, to put it back if need be.")
+		tool.Annotations.DestructiveHint = &overwrites
+		return tool
+	}
+	add(t, srv, edits("update_entry", "Change an entry", "Changes an entry of the person's personal space."), t.updateEntry)
+	add(t, srv, edits("update_shared_entry", "Change a shared entry",
+		"Changes an entry of a shared space, but not its kind. An expense is shared again, whatever changes, by the members' weights or the rule as they are now."), t.updateShared)
 }
 
 type addIn struct {
@@ -96,12 +104,17 @@ type share struct {
 }
 
 type sharedEntry struct {
-	ID       string                `json:"id"`
-	Kind     domain.GroupEntryKind `json:"kind"`
-	Date     string                `json:"date"`
-	Amount   string                `json:"amount"`
-	Currency string                `json:"currency"`
-	Shares   []share               `json:"shares,omitempty" jsonschema:"each member's part of what was spent"`
+	ID         string                `json:"id"`
+	Kind       domain.GroupEntryKind `json:"kind"`
+	Date       string                `json:"date"`
+	Amount     string                `json:"amount"`
+	Currency   string                `json:"currency"`
+	CategoryID string                `json:"categoryId,omitempty"`
+	Note       string                `json:"note,omitempty"`
+	MemberID   string                `json:"memberId,omitempty" jsonschema:"who paid or put in; left out for the common pot"`
+	ToMemberID string                `json:"toMemberId,omitempty"`
+	RuleID     string                `json:"ruleId,omitempty" jsonschema:"the rule it is shared by; left out for the weights"`
+	Shares     []share               `json:"shares,omitempty" jsonschema:"each member's part of what was spent"`
 }
 
 func (t *tools) addShared(ctx context.Context, me domain.User, in addSharedIn) (sharedEntry, error) {
@@ -119,11 +132,16 @@ func (t *tools) addShared(ctx context.Context, me domain.User, in addSharedIn) (
 	if err != nil {
 		return sharedEntry{}, err
 	}
-	out := sharedEntry{ID: e.ID, Kind: e.Kind, Date: e.Date, Amount: format(e.Amount, cur), Currency: cur}
+	return sharedOf(e, cur), nil
+}
+
+func sharedOf(e domain.GroupEntry, cur string) sharedEntry {
+	out := sharedEntry{ID: e.ID, Kind: e.Kind, Date: e.Date, Amount: format(e.Amount, cur), Currency: cur, CategoryID: e.CategoryID,
+		Note: e.Note, MemberID: e.MemberID, ToMemberID: e.ToMemberID, RuleID: e.RuleID}
 	for _, s := range e.Shares {
 		out.Shares = append(out.Shares, share{s.MemberID, format(s.Amount, cur)})
 	}
-	return out, nil
+	return out
 }
 
 // parse reads an amount above zero of currency.

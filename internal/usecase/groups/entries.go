@@ -60,6 +60,15 @@ func (s *Service) Entries(ctx context.Context, ac domain.Access, month string) (
 }
 
 // AddEntry adds an entry to the group.
+// Entry is the group's entry of id.
+func (s *Service) Entry(ctx context.Context, ac domain.Access, id string) (domain.GroupEntry, error) {
+	user, group, err := in(ac, domain.Viewer)
+	if err != nil {
+		return domain.GroupEntry{}, err
+	}
+	return s.entries.GetGroupEntry(ctx, user, group, id)
+}
+
 func (s *Service) AddEntry(ctx context.Context, ac domain.Access, e EntryInput) (domain.GroupEntry, error) {
 	user, group, err := in(ac, domain.Editor)
 	if err != nil {

@@ -30,7 +30,7 @@ test("an AI agent connects by signing in, for what it was allowed, until disconn
   await expect(page.getByText("Connect Test agent to kipitspend?")).toBeVisible();
   await expect(page.getByText(account.email)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Read your spending, income, budgets and shared spaces" })).toBeChecked();
-  await page.getByRole("checkbox", { name: "Add expenses, income, payments and recurring entries" }).uncheck();
+  await page.getByRole("checkbox", { name: "Add and change expenses, income, payments, recurring entries, budgets and categories" }).uncheck();
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Back at the agent" })).toBeVisible();
   const back = new URL(page.url()).searchParams;
@@ -57,6 +57,7 @@ test("an AI agent connects by signing in, for what it was allowed, until disconn
   expect(names).toContain("search_entries");
   expect(names).not.toContain("add_entry");
   expect(names).not.toContain("add_recurring");
+  expect(names).not.toContain("update_entry");
 
   await page.goto("/settings");
   await page.getByRole("button", { name: "Disconnect Test agent" }).click();
