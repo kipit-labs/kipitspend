@@ -8,6 +8,7 @@
 </p>
 
 <p align="center">
+  <a href="https://kipit-labs.github.io/kipitspend/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/design.md">Design</a>
 </p>
@@ -70,6 +71,7 @@ each invite is a link that works once, for 7 days. Set `KIPITSPEND_REGISTRATION_
 Signed out, `/` is a home page in English or French, prerendered at build time (`web/src/home`), with the links to sign
 up only while registration is open; signed in, it is the app. `/robots.txt` and `/sitemap.xml` go by
 `KIPITSPEND_APP_URL`.
+The [website](https://kipit-labs.github.io/kipitspend/) is the same page without the ways to sign in, published from `main` (`web/scripts/pages.mjs`).
 
 For development, run `make dev-api` and `make dev-web` side by side, then open http://localhost:5173 (Vite proxies
 `/api`, `/mcp` and `/.well-known` to the Go server on :8080; the home page is at `/home.html` there). The setup token is in the `make dev-api` output.
