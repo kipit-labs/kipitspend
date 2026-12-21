@@ -30,6 +30,9 @@ import { AccountsLayout } from "./features/layout/TopBar";
 
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
+/** Signed out, "/" is the server's home page: signing in has its own address, which a reload keeps. */
+const paths = { signIn: "/login" };
+
 /** The accounts package's pages on kipitspend's router and requests; with a provider, it is the home one. */
 export function App() {
   const { t } = useTranslation();
@@ -50,6 +53,7 @@ export function App() {
       navigate={(href, options) => void navigate(href, options)}
       fetcher={fetcher}
       home={home}
+      paths={paths}
       providers={false}
       usernames={false}
       agentScopes={{ read: t("agents.read"), write: t("agents.write") }}

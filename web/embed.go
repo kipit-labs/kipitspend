@@ -11,15 +11,25 @@ import (
 //go:embed all:dist
 var distFS embed.FS
 
-// Handler serves static assets and falls back to index.html for SPA routes.
-func Handler() http.Handler {
+// Dist is the built web app; it may hold only a stub index.html (make ui-stub).
+func Dist() fs.FS {
 	dist, err := fs.Sub(distFS, "dist")
 	if err != nil {
 		panic(err)
 	}
+	return dist
+}
+
+// Handler serves static assets and falls back to index.html for SPA routes.
+func Handler() http.Handler {
+	dist := Dist()
 	files := http.FileServer(http.FS(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
+		if strings.HasPrefix(p, "home.") && strings.HasSuffix(p, ".html") { // the home page's files: it is served at /
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+			return
+		}
 		if p != "" {
 			if _, err := fs.Stat(dist, p); err == nil {
 				if strings.HasPrefix(p, "assets/") { // Vite hashes these filenames

@@ -1,6 +1,6 @@
 // kipitspend's service worker, as kipitfit's: the app opens with no signal, and says so.
 // - Pages: the network first, else the last index.html (the app shell, nothing of an account in it), also when the
-//   network answers a server error or takes over WAIT_MS.
+//   network answers a server error or takes over WAIT_MS. Signed out, / is the home page, never kept: it isn't the app.
 // - /assets (hashed names): from the cache, else the network, kept; a new release's index.html drops what it doesn't name.
 // - /api is never cached: old figures would look live. Offline, the app shows it is (src/lib/online.ts).
 // public/ is copied as is, so sw.js changes only when it is edited: a new release's page and assets come through the
@@ -9,12 +9,14 @@
 const SHELL = "shell";
 const ASSETS = "assets";
 const WAIT_MS = 4000;
+// index.html whoever asks, signed in or not.
+const APP = "/login";
 
 const assetsOf = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    fetch("/", { cache: "no-cache" })
+    fetch(APP, { cache: "no-cache" })
       .then(keep)
       .catch(() => {}) // no shell kept yet: the next page load keeps it
       .then(() => self.skipWaiting()),
@@ -45,7 +47,9 @@ async function page(e) {
 
 async function keep(res) {
   if (!res.ok || res.redirected || !res.headers.get("Content-Type")?.startsWith("text/html")) return;
-  const list = assetsOf(await res.clone().text());
+  const html = await res.clone().text();
+  if (!html.includes('<div id="root">')) return; // the home page, or any other that isn't the app
+  const list = assetsOf(html);
   const shell = await caches.open(SHELL);
   const old = await shell.match("/");
   if (!old || assetsOf(await old.text()).join() !== list.join()) {

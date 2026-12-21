@@ -8,3 +8,4 @@ web/dist/
 *.tsbuildinfo
 cover.out
 web/.vitest/json/output.json
+web/dist-ssr/

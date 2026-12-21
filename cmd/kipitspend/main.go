@@ -255,6 +255,9 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	for _, p := range accountshttp.AgentPaths {
 		mux.Handle(p, api)
 	}
+	mux.Handle("GET /{$}", api.Home(web.Dist(), web.Handler()))
+	mux.HandleFunc("GET /robots.txt", api.Robots)
+	mux.HandleFunc("GET /sitemap.xml", api.Sitemap)
 	mux.Handle("/", web.Handler())
 	app.handler = httpdelivery.RealIP(cfg.RealIPHeader, cfg.TrustedProxies)(httpdelivery.SecureHeaders(mux, cfg.CookieSecure))
 	return app, nil

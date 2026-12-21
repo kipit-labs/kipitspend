@@ -67,8 +67,12 @@ Open http://localhost:8080, paste the setup token and create the admin account. 
 set `KIPITSPEND_SECRET_KEY` for authenticator apps, or use a passkey. Invite people from **Members and invites**:
 each invite is a link that works once, for 7 days. Set `KIPITSPEND_REGISTRATION_ENABLED=true` to let anyone sign up.
 
+Signed out, `/` is a home page in English or French, prerendered at build time (`web/src/home`), with the links to sign
+up only while registration is open; signed in, it is the app. `/robots.txt` and `/sitemap.xml` go by
+`KIPITSPEND_APP_URL`.
+
 For development, run `make dev-api` and `make dev-web` side by side, then open http://localhost:5173 (Vite proxies
-`/api`, `/mcp` and `/.well-known` to the Go server on :8080). The setup token is in the `make dev-api` output.
+`/api`, `/mcp` and `/.well-known` to the Go server on :8080; the home page is at `/home.html` there). The setup token is in the `make dev-api` output.
 
 ## AI agents
 
@@ -104,7 +108,7 @@ Environment variables, all optional:
 | `KIPITSPEND_ADDR` | `:8080` | Listen address for the app and API. |
 | `KIPITSPEND_DATA_DIR` | `/data` | Holds `kipitspend.db`. Local disk only, never NFS/SMB. |
 | `KIPITSPEND_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
-| `KIPITSPEND_APP_URL` | `http://localhost:<port>` | Public URL, used in invite links. Passkeys are bound to its host name: they need HTTPS (or localhost). |
+| `KIPITSPEND_APP_URL` | `http://localhost:<port>` | Public URL, used in invite links and the home page's link previews. Passkeys are bound to its host name: they need HTTPS (or localhost). |
 | `KIPITSPEND_COOKIE_SECURE` | `true` with an `https://` app URL | Secure `__Host-` session cookie and HSTS. Set `false` only to test over plain HTTP. |
 | `KIPITSPEND_REGISTRATION_ENABLED` | `false` | `true` lets anyone create an account once the admin exists; invites work either way. |
 | `KIPITSPEND_SETUP_TOKEN` | random | Token required to create the first admin, instead of the one printed in the logs. |

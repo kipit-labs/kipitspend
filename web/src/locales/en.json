@@ -487,5 +487,101 @@
     "owner": "Owner",
     "editor": "Editor",
     "viewer": "Viewer"
+  },
+  "home": {
+    "meta": {
+      "title": "kipitspend: where the money went, and who owes whom",
+      "description": "Track what you spend and earn, set monthly budgets, import your bank's CSV, and share a trip or a flat with friends: kipitspend works out who owes whom."
+    },
+    "account": "Language and account",
+    "signIn": "Sign in",
+    "createAccount": "Create an account",
+    "hero": {
+      "title": "Where the money went, and who owes whom.",
+      "text": "Note what you spend and what you earn. Share a trip or a flat with friends, and kipitspend works out who pays whom at the end."
+    },
+    "trip": {
+      "alt": "A shared trip: four expenses, where each person stands, and the two payments that settle it",
+      "name": "Lisbon",
+      "people": "Trip, 3 people",
+      "total": "Spent together",
+      "flat": "Flat, 3 nights",
+      "dinner": "Dinner in Alfama",
+      "train": "Train to Sintra",
+      "groceries": "Groceries",
+      "paid": "{{name}} paid",
+      "stand": "Where everyone stands",
+      "even": "To settle up",
+      "pays": "{{from}} pays {{to}}"
+    },
+    "split": {
+      "title": "Not everything splits evenly",
+      "parts": "Give each person a part: 3 for whoever has the big room, 2 for the other. An expense can also be for only some of you. People without an account join as guests, by name.",
+      "rules": "For the rest, write a rule with brackets, the way income tax works. Pick it when you add the expense and it does the sum.",
+      "rent": "Rent",
+      "rentParts": "by parts, {{a}} to {{b}}",
+      "dentist": "Dentist",
+      "dentistPaid": "Sam paid, Nora owes a share",
+      "rule": "50% up to {{limit}}, 100% above",
+      "ruleAlt": "The first {{limit}} is shared half and half; everything above it is Nora's",
+      "owes": "Nora owes",
+      "keeps": "Sam keeps"
+    },
+    "month": {
+      "title": "See the month before it ends",
+      "text": "Your own space shows what came in, what went out and what is left, category by category. Set a limit on one category or on everything, and see what you can still spend.",
+      "private": "It is yours alone. No admin page lists or reads anyone's money.",
+      "food": "Food",
+      "groceries": "Groceries",
+      "transport": "Transport",
+      "housing": "Housing",
+      "bills": "Bills",
+      "leisure": "Leisure"
+    },
+    "bank": {
+      "title": "Bring your bank's file",
+      "text": "Drop in the CSV your bank exports. Tell kipitspend once which column is which, and it remembers for the next file.",
+      "again": "Lines you already imported are skipped. The others take the category you last gave the same note.",
+      "file": "The bank's file",
+      "result": "What kipitspend makes of it",
+      "csv": "Date;Label;Amount",
+      "bakery": "MILLET BAKERY",
+      "market": "COVERED MARKET",
+      "metro": "METRO 10 TICKETS",
+      "cinema": "LUX CINEMA"
+    },
+    "details": {
+      "title": "The rest of the ledger",
+      "recurring": {
+        "term": "Rent, salary, subscriptions",
+        "text": "Add them once with how often they come back. They are entered on their dates, and you can pause them."
+      },
+      "currency": {
+        "term": "Other currencies",
+        "text": "In your own space, enter an amount in the currency you paid in, with your rate. Totals stay in your home currency, and the last rate is offered next time."
+      },
+      "links": {
+        "term": "Links to read only",
+        "text": "Show a shared space to someone without an account. The link lasts from a day to a year, and you can revoke it."
+      },
+      "months": {
+        "term": "Month by month",
+        "text": "A flat or a couple settles each month on its own. A trip runs as one list from start to end."
+      },
+      "export": {
+        "term": "Your data, in a CSV",
+        "text": "Export every entry of your own space, with its category, currency and rate, whenever you like."
+      },
+      "install": {
+        "term": "Phone and computer",
+        "text": "Install it from the browser on either. It follows your light or dark theme, in English or French."
+      }
+    },
+    "closing": {
+      "title": "Start with what you spent today.",
+      "open": "An amount and a category are enough. The rest can wait.",
+      "closed": "An amount and a category are enough. Your ledger is where you left it."
+    },
+    "source": "Source code on GitHub"
   }
 }

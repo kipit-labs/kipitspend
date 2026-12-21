@@ -274,6 +274,8 @@ web/
 - PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else
   the last `index.html`, hashed `/assets` from the cache, `/api` never cached; offline, a banner says the figures may
   be out of date and Add is disabled. An install card on Overview.
+- Signed out, `/` is a prerendered home page (`web/src/home`, no React shipped); the server picks it, its language and
+  whether it links to sign up (`internal/delivery/http/home.go`). The service worker keeps the app only, never it.
 - Image `ghcr.io/kipit-labs/kipitspend`, distroless static, non-root, amd64 and arm64.
 
 ## Data model

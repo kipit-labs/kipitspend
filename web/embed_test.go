@@ -30,3 +30,14 @@ func TestSharePage(t *testing.T) {
 		t.Fatalf("the app itself: %v", rec.Header())
 	}
 }
+
+// The home page's files are only served at /, where the server picks one.
+func TestHomeFilesRedirect(t *testing.T) {
+	for _, path := range []string{"/home.html", "/home.fr.html", "/home.en.open.html"} {
+		rec := httptest.NewRecorder()
+		Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/" {
+			t.Errorf("%s: %d to %q", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}

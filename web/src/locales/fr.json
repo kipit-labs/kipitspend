@@ -504,5 +504,101 @@
     "owner": "Propriétaire",
     "editor": "Éditeur",
     "viewer": "Lecteur"
+  },
+  "home": {
+    "meta": {
+      "title": "kipitspend : où passe l'argent, et qui doit combien à qui",
+      "description": "Suivez vos dépenses et vos revenus, fixez des budgets par mois, importez le CSV de votre banque et partagez un voyage ou une coloc : kipitspend calcule qui doit combien à qui."
+    },
+    "account": "Langue et compte",
+    "signIn": "Se connecter",
+    "createAccount": "Créer un compte",
+    "hero": {
+      "title": "Où passe l'argent, et qui doit combien à qui.",
+      "text": "Notez ce que vous dépensez et ce que vous gagnez. Partagez un voyage ou une coloc entre amis : à la fin, kipitspend calcule qui paie qui."
+    },
+    "trip": {
+      "alt": "Un voyage partagé : quatre dépenses, où en est chacun, et les deux paiements qui soldent le tout",
+      "name": "Lisbonne",
+      "people": "Voyage, 3 personnes",
+      "total": "Dépensé ensemble",
+      "flat": "Appartement, 3 nuits",
+      "dinner": "Dîner dans l'Alfama",
+      "train": "Train pour Sintra",
+      "groceries": "Courses",
+      "paid": "{{name}} a payé",
+      "stand": "Où en est chacun",
+      "even": "Pour solder",
+      "pays": "{{from}} paie {{to}}"
+    },
+    "split": {
+      "title": "Tout ne se partage pas à égalité",
+      "parts": "Donnez une part à chacun : 3 pour la grande chambre, 2 pour l'autre. Une dépense peut aussi ne concerner que certains d'entre vous. Ceux qui n'ont pas de compte participent comme invités, sous leur nom.",
+      "rules": "Pour le reste, écrivez une règle par tranches, comme pour l'impôt sur le revenu. Choisissez-la en ajoutant la dépense, elle fait le calcul.",
+      "rent": "Loyer",
+      "rentParts": "selon les parts, {{a}} pour {{b}}",
+      "dentist": "Dentiste",
+      "dentistPaid": "Sam a payé, Nora en doit une part",
+      "rule": "50 % jusqu'à {{limit}}, 100 % au-delà",
+      "ruleAlt": "Les premiers {{limit}} sont partagés moitié-moitié ; tout ce qui dépasse est pour Nora",
+      "owes": "Nora doit",
+      "keeps": "Reste à Sam"
+    },
+    "month": {
+      "title": "Voyez le mois avant qu'il soit fini",
+      "text": "Votre espace personnel montre ce qui est entré, ce qui est sorti et ce qui reste, catégorie par catégorie. Fixez une limite sur une catégorie ou sur l'ensemble, et voyez ce que vous pouvez encore dépenser.",
+      "private": "Il n'est qu'à vous. Aucune page d'administration ne liste ni ne lit l'argent de qui que ce soit.",
+      "food": "Restaurants",
+      "groceries": "Courses",
+      "transport": "Transports",
+      "housing": "Logement",
+      "bills": "Factures",
+      "leisure": "Loisirs"
+    },
+    "bank": {
+      "title": "Apportez le fichier de votre banque",
+      "text": "Déposez le CSV exporté par votre banque. Indiquez une fois à quoi correspond chaque colonne : kipitspend s'en souvient pour le fichier suivant.",
+      "again": "Les lignes déjà importées sont ignorées. Les autres reprennent la dernière catégorie donnée au même libellé.",
+      "file": "Le fichier de la banque",
+      "result": "Ce qu'en fait kipitspend",
+      "csv": "Date;Libellé;Montant",
+      "bakery": "BOULANGERIE MILLET",
+      "market": "MARCHE COUVERT",
+      "metro": "METRO 10 TICKETS",
+      "cinema": "CINEMA LUX"
+    },
+    "details": {
+      "title": "Et le reste des comptes",
+      "recurring": {
+        "term": "Loyer, salaire, abonnements",
+        "text": "Ajoutez-les une fois avec leur fréquence. Ils s'inscrivent à leur date, et vous pouvez les mettre en pause."
+      },
+      "currency": {
+        "term": "Autres devises",
+        "text": "Dans votre espace personnel, saisissez le montant dans la devise payée, avec votre taux. Les totaux restent dans votre devise principale, et le dernier taux est proposé la fois suivante."
+      },
+      "links": {
+        "term": "Des liens en lecture seule",
+        "text": "Montrez un espace partagé à quelqu'un qui n'a pas de compte. Le lien dure d'un jour à un an, et vous pouvez le révoquer."
+      },
+      "months": {
+        "term": "Mois par mois",
+        "text": "Une coloc ou un couple solde chaque mois à part. Un voyage tient en une seule liste, du départ au retour."
+      },
+      "export": {
+        "term": "Vos données, en CSV",
+        "text": "Exportez quand vous voulez toutes les opérations de votre espace personnel, avec leur catégorie, leur devise et leur taux."
+      },
+      "install": {
+        "term": "Téléphone et ordinateur",
+        "text": "Installez-le depuis le navigateur, sur l'un comme sur l'autre. Il suit votre thème clair ou sombre, en français ou en anglais."
+      }
+    },
+    "closing": {
+      "title": "Commencez par la dépense du jour.",
+      "open": "Un montant et une catégorie suffisent. Le reste peut attendre.",
+      "closed": "Un montant et une catégorie suffisent. Vos comptes sont là où vous les avez laissés."
+    },
+    "source": "Code source sur GitHub"
   }
 }

@@ -1,0 +1,116 @@
+/* The prerendered home page's own stylesheet: it scans the home sources only, not to ship the app's utilities. */
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque";
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-mark: var(--mark);
+  --color-behind: var(--behind);
+  --color-field: var(--field);
+  --color-on-field: var(--on-field);
+  --color-on-field-soft: var(--on-field-soft);
+  --color-lime: #a3e635;
+  --color-on-lime: #1c2410;
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+}
+
+/* Lime can't be text on white, so by day it is the ground and the ink sits on it; by night the icon's dark green is the
+   ground and lime the ink. mark is lime made readable on the page: the app's own primary in each theme. */
+:root {
+  color-scheme: light;
+  --page: #fbfcf8;
+  --card: #ffffff;
+  --ink: #1c2410;
+  --soft: #55603f;
+  --line: #dde4cd;
+  --mark: #3f6212;
+  --behind: #b3261e;
+  --field: #a3e635;
+  --on-field: #1c2410;
+  --on-field-soft: #34431a;
+  --action: #1c2410;
+  --on-action: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #11150b;
+  --card: #181e0f;
+  --ink: #eef3e2;
+  --soft: #a9b592;
+  --line: #313b20;
+  --mark: #a3e635;
+  --behind: #ff8f7d;
+  --field: #1f2911;
+  --on-field: #a3e635;
+  --on-field-soft: #c3d1a4;
+  --action: #a3e635;
+  --on-action: #1c2410;
+}
+
+@layer base {
+  html {
+    background: var(--field);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/* The one moment of motion: the trip's expenses land one by one, everyone's balance follows each, then the payments
+   that settle it appear. A step lasts --beat; --n is the row's or step's place. */
+.trip {
+  --beat: 0.85s;
+  --start: 0.5s;
+}
+.land {
+  animation: land 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) calc(var(--start) + var(--n) * var(--beat)) backwards;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-1.25rem);
+  }
+}
+.balance {
+  transform: scaleX(var(--b3));
+  animation: balance calc(4 * var(--beat)) ease-out calc(var(--start) + 0.15s) backwards;
+}
+@keyframes balance {
+  0% { transform: scaleX(0); }
+  10%, 25% { transform: scaleX(var(--b0)); }
+  35%, 50% { transform: scaleX(var(--b1)); }
+  60%, 75% { transform: scaleX(var(--b2)); }
+  85%, 100% { transform: scaleX(var(--b3)); }
+}
+/* A balance on its way: shown for its beat only, over the final one, which waits. */
+.passing {
+  opacity: 0;
+  animation: hold var(--beat) linear calc(var(--start) + 0.15s + var(--n) * var(--beat));
+}
+@keyframes hold {
+  from, to { opacity: 1; }
+}
+.settled {
+  animation: settled 0.5s ease-out calc(var(--start) + 0.15s + var(--n) * var(--beat)) backwards;
+}
+@keyframes settled {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land, .balance, .passing, .settled {
+    animation: none;
+  }
+}
