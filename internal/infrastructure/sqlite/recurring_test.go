@@ -83,6 +83,42 @@ func TestRecurring(t *testing.T) {
 		t.Fatalf("edited %+v, %v", got, err)
 	}
 
+	// Its entries alone, with their total.
+	other := domain.Entry{ID: ids.New(), Kind: domain.Expense, Date: "2026-01-31", Amount: 50, Currency: "EUR", HomeAmount: 50,
+		CategoryID: cs[0].ID, CreatedAt: at, UpdatedAt: at}
+	if _, err := s.PutEntry(ctx, a.ID, other); err != nil {
+		t.Fatal(err)
+	}
+	its := domain.EntryFilter{RecurringID: r.ID}
+	if es, err := s.ListEntries(ctx, a.ID, its, 10); err != nil || len(es) != 1 || es[0].ID != e.ID {
+		t.Fatalf("its entries %+v, %v", es, err)
+	}
+	if tot, err := s.EntryTotals(ctx, a.ID, its); err != nil || tot != (domain.Totals{Expense: 900}) {
+		t.Fatalf("its total %+v, %v", tot, err)
+	}
+	if es, _ := s.ListEntries(ctx, b.ID, its, 10); len(es) != 0 {
+		t.Fatalf("b reads a's: %+v", es)
+	}
+	if err := s.DeleteEntry(ctx, a.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Deleted and put back, it is the template's again; another space's template, or one gone, links nothing.
+	if err := s.DeleteEntry(ctx, a.ID, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.PutEntry(ctx, a.ID, edited); err != nil || got.RecurringID != r.ID {
+		t.Fatalf("put back %+v, %v", got, err)
+	}
+	if err := s.SeedCategories(ctx, b.ID, []domain.Category{{Kind: domain.Expense, Name: "Rent", Icon: "x", Colour: "#a3e635"}}); err != nil {
+		t.Fatal(err)
+	}
+	bcs, _ := s.ListCategories(ctx, b.ID)
+	theirs := edited
+	theirs.ID, theirs.CategoryID, theirs.Date = ids.New(), bcs[0].ID, "2026-03-31"
+	if got, err := s.PutEntry(ctx, b.ID, theirs); err != nil || got.RecurringID != "" {
+		t.Fatalf("b links a's template: %+v, %v", got, err)
+	}
+
 	// Paused, it isn't due.
 	back.Paused = true
 	_ = s.PutRecurring(ctx, a.ID, back)
@@ -144,6 +180,14 @@ func TestSharedRecurring(t *testing.T) {
 	es, err := s.ListGroupEntries(ctx, a.ID, g.ID)
 	if err != nil || len(es) != 1 || es[0].MemberID != payer || es[0].RuleID != rule.ID || len(es[0].Shares) != 2 {
 		t.Fatalf("ledger %+v, %v", es, err)
+	}
+	if es[0].RecurringID != r.ID {
+		t.Fatalf("the ledger's entry doesn't tell its template: %+v", es[0])
+	}
+	ge := es[0]
+	ge.RecurringID, ge.Note = "", "Gym"
+	if got, err := s.PutGroupEntry(ctx, a.ID, g.ID, ge); err != nil || got.RecurringID != r.ID {
+		t.Fatalf("edited %+v, %v", got, err)
 	}
 	if err := s.RemoveMember(ctx, a.ID, g.ID, g.Members[2].ID); err != nil {
 		t.Fatalf("a member the template doesn't name: %v", err)

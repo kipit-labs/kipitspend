@@ -51,6 +51,33 @@ func TestJourneyRecurring(t *testing.T) {
 		t.Fatalf("templates %+v, today %s", list, today)
 	}
 
+	// The template's entries, whatever their month; one deleted then put back (Undo) is its again.
+	var its struct {
+		Entries []struct{ ID, RecurringID, Date string }
+		Totals  totals
+	}
+	of := ana.mine("/entries?recurring=") + r.ID
+	want(t, "its entries", ana.do("GET", of, nil, &its), http.StatusOK)
+	if len(its.Entries) != 3 || its.Totals.Expense != 60000 || its.Entries[0].RecurringID != r.ID {
+		t.Fatalf("its entries %+v", its)
+	}
+	last := its.Entries[0]
+	want(t, "delete one", ana.do("DELETE", ana.mine("/entries/")+last.ID, nil, nil), http.StatusNoContent)
+	back := map[string]any{"kind": "expense", "date": last.Date, "amount": 20000, "currency": "EUR", "categoryId": rent, "note": "Rent", "recurringId": r.ID}
+	want(t, "undo", ana.do("PUT", ana.mine("/entries/")+last.ID, back, nil), http.StatusOK)
+	want(t, "add by hand", ana.do("POST", ana.mine("/entries"), back, nil), http.StatusCreated)
+	its.Entries = nil
+	want(t, "its entries again", ana.do("GET", of, nil, &its), http.StatusOK)
+	if len(its.Entries) != 3 || its.Totals.Expense != 60000 {
+		t.Fatalf("after undo %+v", its)
+	}
+	its.Entries = nil
+	want(t, "admin reads them", adm.do("GET", adm.mine("/entries?recurring=")+r.ID, nil, &its), http.StatusOK)
+	if len(its.Entries) != 0 {
+		t.Fatalf("admin sees %+v", its)
+	}
+	want(t, "admin in ana's space", adm.do("GET", of, nil, nil), http.StatusNotFound, "not_found")
+
 	// The admin, another account.
 	want(t, "admin pauses", adm.do("PATCH", adm.mine("/recurring/")+r.ID, map[string]bool{"paused": true}, nil), http.StatusNotFound, "not_found")
 	in["unit"], in["categoryId"] = "week", byName(t, mustCategories(t, adm), "expense", "Housing")

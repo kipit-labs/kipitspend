@@ -189,6 +189,11 @@
   "recurring": {
     "new": "New recurring entry",
     "edit": "Edit recurring entry",
+    "editShort": "Edit",
+    "made": "Entries made",
+    "total": "Total so far",
+    "madeNone": "None yet.",
+    "madeBy": "Made by a recurring entry",
     "repeat": "Repeat",
     "every": "Every",
     "unit": "Period",

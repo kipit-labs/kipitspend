@@ -17,7 +17,7 @@ import {
 } from "@kipit-labs/kipitidy/responsive-sheet";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
-import { Segmented } from "@/features/entries/parts";
+import { MadeBy, Segmented } from "@/features/entries/parts";
 import {
   api,
   type Group,
@@ -181,6 +181,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
       }}
     >
       <div className="space-y-4 px-4 pb-4">
+        <MadeBy entry={entry} onClick={close} />
         {kind !== "transfer" && !repeating && (
           <Segmented
             label={t("groupEntry.kind")}

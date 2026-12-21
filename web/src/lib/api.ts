@@ -100,7 +100,7 @@ export type Recurring = Omit<RecurringInput, "date"> & { id: string; nextDate: s
 
 export type Totals = { income: number; expense: number };
 
-export type EntryFilter = { month?: string; category?: string; kind?: Kind; q?: string };
+export type EntryFilter = { month?: string; category?: string; kind?: Kind; q?: string; /** The id of the template that made them. */ recurring?: string };
 
 /** A page of entries, newest first, with the totals of all the filter picks; next asks for the page after. */
 export type EntryPage = { entries: Entry[]; totals: Totals; next?: string };
@@ -185,6 +185,8 @@ export type GroupEntry = Omit<GroupEntryInput, "for"> & {
   id: string;
   /** A spent entry's members' parts. */
   shares?: Share[];
+  /** The template that made it. */
+  recurringId?: string;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;

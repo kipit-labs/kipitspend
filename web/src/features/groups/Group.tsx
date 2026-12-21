@@ -8,7 +8,7 @@ import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
 import { TopBar } from "@/features/layout/TopBar";
-import { MonthPicker, Segmented } from "@/features/entries/parts";
+import { MonthPicker, RecurringMark, Segmented } from "@/features/entries/parts";
 import type { Category, Group as GroupT, GroupEntry, GroupEntryInput, Rule, Summary } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
@@ -179,7 +179,11 @@ export function Activity({ group: g, entries, summary: s, categories: cs, rules,
                           })}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate">{title}</span>
+                          <span className="block truncate">
+                            {title}
+                            {/* A row that opens has the link in its sheet. */}
+                            <RecurringMark entry={e} to={onEdit ? undefined : `/spaces/${g.id}`} />
+                          </span>
                           <span className="block truncate text-sm text-muted-foreground">{detail.filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className={cls("font-medium whitespace-nowrap tabular-nums", e.kind === "put_in" && "text-primary")}>

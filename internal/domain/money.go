@@ -51,14 +51,15 @@ type Entry struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys; Before is
-// the date and id of the last entry of the page before.
+// EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys;
+// RecurringID is the template that made them; Before is the date and id of the last entry of the page before.
 type EntryFilter struct {
-	Month      string
-	CategoryID string
-	Kind       Kind
-	Query      string
-	Before     *Cursor
+	Month       string
+	CategoryID  string
+	Kind        Kind
+	Query       string
+	RecurringID string
+	Before      *Cursor
 }
 
 // Cursor is where a page of entries, newest first, ends.

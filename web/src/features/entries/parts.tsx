@@ -1,8 +1,10 @@
 import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { createElement } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 
+import { useCurrentSpace } from "@/features/groups/queries";
 import type { Category, Entry } from "@/lib/api";
 import { cls } from "@/lib/cls";
 import { addMonths, formatMonth, thisMonth } from "@/lib/dates";
@@ -93,10 +95,31 @@ export function Segmented<T extends string>({
   );
 }
 
-
-/** Marks an entry a recurring template made. */
-export function RecurringMark({ entry }: { entry: Entry }) {
+/** Marks an entry a recurring template made; with to, its space's path prefix, a link to that template's page. */
+export function RecurringMark({ entry, to }: { entry: { recurringId?: string }; to?: string }) {
   const { t } = useTranslation();
   if (!entry.recurringId) return null;
-  return <Repeat role="img" aria-label={t("activity.recurring")} className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />;
+  const icon = <Repeat role="img" aria-label={t("activity.recurring")} className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />;
+  return to === undefined ? icon : (
+    <Link to={`${to}/recurring/${entry.recurringId}`} aria-label={t("recurring.madeBy")}>
+      {icon}
+    </Link>
+  );
+}
+
+/** In an entry's sheet, the way to the template that made it; onClick closes the sheet. */
+export function MadeBy({ entry, onClick }: { entry?: { recurringId?: string }; onClick: () => void }) {
+  const { t } = useTranslation();
+  const { base } = useCurrentSpace();
+  if (!entry?.recurringId) return null;
+  return (
+    <Link
+      to={`${base}/recurring/${entry.recurringId}`}
+      onClick={onClick}
+      className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+    >
+      <Repeat className="size-3.5" aria-hidden />
+      {t("recurring.madeBy")}
+    </Link>
+  );
 }

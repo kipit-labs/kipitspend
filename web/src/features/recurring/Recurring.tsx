@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
@@ -19,17 +20,17 @@ import { cls } from "@/lib/cls";
 import { formatDate } from "@/lib/dates";
 import { convert, digits, formatMoney, perMonth } from "@/lib/money";
 
-/** Every template: what it makes, how often, its next date; a switch to pause it; what the active ones add up to in
+/** Every template: what it makes, how often, its next date, opening its page; a switch to pause it; what the active ones add up to in
  * a month. A shared space's are its ledger's entries: who pays, for whom, by which rule. */
 export function Recurring() {
   const { t, i18n } = useTranslation();
-  const { space, shared, canWrite } = useCurrentSpace();
+  const { space, shared, base, canWrite } = useCurrentSpace();
   const mine = useMe().homeCurrency;
   const home = shared && space ? space.currency : mine;
   const group = useGroup(shared && space ? space.id : "", !!shared);
   const list = useQuery({ queryKey: ["recurring"], queryFn: api.recurring });
   const cats = byId(useCategories().data);
-  const [editing, setEditing] = useState<Template | "new">();
+  const [adding, setAdding] = useState(false);
   // In the home currency, at each template's rate.
   const monthly = (list.data ?? [])
     .filter((r) => !r.paused)
@@ -43,7 +44,7 @@ export function Recurring() {
       <TopBar
         crumbs={[{ label: t("nav.recurring") }]}
         actions={
-          <Button onClick={() => setEditing("new")}>
+          <Button onClick={() => setAdding(true)}>
             <Plus />
             {t("recurring.new")}
           </Button>
@@ -56,7 +57,7 @@ export function Recurring() {
           <>
             <ul className="divide-y rounded-xl border bg-card">
               {list.data?.map((r) => (
-                <Row key={r.id} template={r} category={cats.get(r.categoryId)} canWrite={canWrite} onEdit={() => setEditing(r)} />
+                <Row key={r.id} template={r} category={cats.get(r.categoryId)} canWrite={canWrite} to={`${base}/recurring/${r.id}`} />
               ))}
             </ul>
             {list.isSuccess && (
@@ -71,28 +72,17 @@ export function Recurring() {
         )}
         {shared ? (
           group.data && (
-            <GroupEntrySheet
-              group={group.data}
-              template={editing === "new" ? undefined : editing}
-              repeat={editing === "new"}
-              open={!!editing && canWrite}
-              onOpenChange={(o) => !o && setEditing(undefined)}
-            />
+            <GroupEntrySheet group={group.data} repeat open={adding && canWrite} onOpenChange={setAdding} />
           )
         ) : (
-          <EntrySheet
-            template={editing === "new" ? undefined : editing}
-            repeat={editing === "new"}
-            open={!!editing}
-            onOpenChange={(o) => !o && setEditing(undefined)}
-          />
+          <EntrySheet repeat open={adding} onOpenChange={setAdding} />
         )}
       </PageBody>
     </>
   );
 }
 
-function Row({ template: r, category, canWrite, onEdit }: { template: Template; category?: Category; canWrite: boolean; onEdit: () => void }) {
+function Row({ template: r, category, canWrite, to }: { template: Template; category?: Category; canWrite: boolean; to: string }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const name = r.note || category?.name || "";
@@ -103,14 +93,14 @@ function Row({ template: r, category, canWrite, onEdit }: { template: Template; 
   return (
     <li className={cls("flex items-center gap-3 p-3", r.paused && "text-muted-foreground")}>
       <CategoryIcon category={category} />
-      <button type="button" onClick={onEdit} disabled={!canWrite} className="min-w-0 flex-1 text-left">
+      <Link to={to} className="min-w-0 flex-1">
         <span className="block truncate">{name}</span>
         <span className="block text-xs text-muted-foreground">
           {t(`recurring.everyN.${r.unit}`, { count: r.every })}
           {" · "}
           {r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}
         </span>
-      </button>
+      </Link>
       <span className={cls("font-medium whitespace-nowrap tabular-nums", r.kind === "income" && "text-primary")}>
         {r.kind === "income" ? "+" : "−"}
         {formatMoney(r.amount, r.currency, i18n.language)}

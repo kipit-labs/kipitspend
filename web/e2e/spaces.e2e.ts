@@ -24,7 +24,13 @@ test("spaces: a shared space's recurring, overview and budgets", async ({ page, 
 
   await navTo(page, "Recurring");
   await expect(page.getByText(/^Every month · next /)).toBeVisible();
-  await page.getByRole("button", { name: /^Rent/ }).click();
+  await page.getByRole("link", { name: /^Rent/ }).click();
+  // The entry it made opens as the ledger has it, and leads back.
+  await page.getByRole("button", { name: /−€900\.00$/ }).click();
+  await expect(dialog.getByRole("switch", { name: "For Ben" })).toBeChecked();
+  await dialog.getByRole("link", { name: "Made by a recurring entry" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Edit recurring entry" })).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "For Ben" })).toBeChecked();
   await dialog.getByLabel("Amount (EUR)").fill("1000");
@@ -76,4 +82,29 @@ test("spaces: a non-member gets none of it", async ({ page, account: _, stranger
   }
   await expect(stranger.getByText("Private")).toHaveCount(0);
   expect((await stranger.request.get(`/api/spaces/${id}/ledger`)).status()).toBe(404);
+});
+
+// A viewer of a flat can't open its entries, but goes from one to the recurring entry that made it, and reads that.
+test("spaces: a viewer reads a recurring entry's page", async ({ page, account: _, stranger, baseURL }) => {
+  const name = `Vi ${crypto.randomUUID()}`;
+  await join(stranger, baseURL, name);
+  const people: { id: string; name: string }[] = await (await page.request.get("/api/people")).json();
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ userId: people.find((p) => p.name === name)!.id, role: "viewer", weight: 1 }] },
+  });
+  expect(res.ok(), "space").toBeTruthy();
+  const { id }: { id: string } = await res.json();
+  const categories: { id: string; kind: string }[] = await (await page.request.get(`/api/spaces/${id}/categories`)).json();
+  const date = new Date().toISOString().slice(0, 10);
+  const made = await page.request.post(`/api/spaces/${id}/recurring`, {
+    data: { kind: "expense", date, amount: 90000, currency: "EUR", categoryId: categories.find((c) => c.kind === "expense")!.id, note: "Rent", every: 1, unit: "month" },
+  });
+  expect(made.ok(), "recurring").toBeTruthy();
+  expect((await page.request.post(`/api/spaces/${id}/recurring/run`)).ok(), "run").toBeTruthy();
+
+  await stranger.goto(`/spaces/${id}`);
+  await stranger.getByRole("link", { name: "Made by a recurring entry" }).click();
+  await expect(stranger.getByRole("heading", { name: "Rent", level: 1 })).toBeVisible();
+  await expect(stranger.getByText("Total so far -€900.00")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
 });

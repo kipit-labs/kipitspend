@@ -182,7 +182,7 @@ catalogs.
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
-| GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&before=`: entries, newest first, 100 a page, with the filter's totals. |
+| GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `recurring` is the id of the template that made them. |
 | POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201`. A rate is needed for another currency than the home one. |
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
