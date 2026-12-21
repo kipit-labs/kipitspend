@@ -148,8 +148,11 @@ func (s *Store) MakeRecurring(ctx context.Context, d domain.Due, e domain.Entry,
 		moved = true
 		r := newEntryRow(d.Space, e)
 		res, err = tx.NewInsert().Model(&r).On("CONFLICT (recurring_id, date) WHERE recurring_id IS NOT NULL DO NOTHING").Exec(ctx)
-		if n, _ := res.RowsAffected(); err != nil || n == 0 || len(shares) == 0 {
+		if err != nil {
 			return mapErr(err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 || len(shares) == 0 {
+			return nil
 		}
 		rows := make([]shareRow, len(shares))
 		for i, sh := range shares {
