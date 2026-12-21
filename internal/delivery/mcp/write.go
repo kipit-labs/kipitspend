@@ -41,6 +41,8 @@ func (t *tools) addWrites(srv *mcp.Server) {
 		"Sets a space's monthly limit, on one spending category or on all spending. It takes the place of the one there, answered as was.")
 	limits.Annotations.DestructiveHint = &overwrites
 	add(t, srv, limits, t.setBudget)
+	add(t, srv, adds("add_category", "Add a category",
+		"Adds a category to a space, for when none of get_space's fits: prefer one of those, as it can't be deleted here."), t.addCategory)
 }
 
 type addIn struct {
