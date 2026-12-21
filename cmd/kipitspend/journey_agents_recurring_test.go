@@ -123,6 +123,12 @@ func TestJourneyAgentSharedRecurring(t *testing.T) {
 		t.Fatalf("bo owes %+v", b)
 	}
 
+	// Changed, the expense stays shared by its rule.
+	ed := c.edit("update_shared_entry", map[string]any{"space": flat.ID, "id": r.Made[0].ID, "amount": "70"})
+	if ed.Now.RuleID != rule || len(ed.Now.Shares) != 2 || ed.Now.Shares[0].Amount != "0.00" || ed.Now.Shares[1].Amount != "70.00" {
+		t.Fatalf("by its rule %+v", ed)
+	}
+
 	unsaid := changed(power, "note", "Water")
 	delete(unsaid, "memberId")
 	c.refused("add_recurring", unsaid, "memberId")

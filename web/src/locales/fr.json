@@ -4,7 +4,7 @@
   },
   "agents": {
     "read": "Lire vos dépenses, revenus, budgets et espaces partagés",
-    "write": "Ajouter des dépenses, des revenus, des paiements et des opérations récurrentes"
+    "write": "Ajouter et modifier des dépenses, des revenus, des paiements, des opérations récurrentes, des budgets et des catégories"
   },
   "nav": {
     "main": "Principal",

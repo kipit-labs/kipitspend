@@ -4,7 +4,7 @@
   },
   "agents": {
     "read": "Read your spending, income, budgets and shared spaces",
-    "write": "Add expenses, income, payments and recurring entries"
+    "write": "Add and change expenses, income, payments, recurring entries, budgets and categories"
   },
   "nav": {
     "main": "Main",

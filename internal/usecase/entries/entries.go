@@ -56,6 +56,11 @@ type Input struct {
 	Note     string `json:"note"`
 }
 
+// Get is the entry of id in ac's space.
+func (s *Service) Get(ctx context.Context, ac domain.Access, id string) (domain.Entry, error) {
+	return s.entries.GetEntry(ctx, ac.Space.ID, id)
+}
+
 // Add adds a new entry to ac's space.
 func (s *Service) Add(ctx context.Context, ac domain.Access, in Input) (domain.Entry, error) {
 	return s.put(ctx, ac, ids.New(), in, false)
