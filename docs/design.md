@@ -230,7 +230,7 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
 
 ## Architecture
 
-Same layers and rules as kipitchat (see `CLAUDE.md`): dependencies point inward, enforced by depguard.
+Same layers and rules as kipitchat (see `AGENTS.md`): dependencies point inward, enforced by depguard.
 
 ```
 cmd/kipitspend/      main.go: config, open db, wire, the recurring job, serve
