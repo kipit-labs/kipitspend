@@ -1,9 +1,8 @@
 # kipitspend design
 
 Self-hosted money tracker. Phase 1 is personal: log an expense or an income in a few seconds, from a phone or a
-desktop, and see where the month went and what is left. Phase 2 adds groups (a couple, a shared flat, a trip) whose members are
-the people already on the same kipit-labs instance: a common pot that members put money into and spend from, which
-shows who put in how much against their part.
+desktop, and see where the month went and what is left. Phase 2 added groups, which became shared spaces (a couple, a flat, a trip):
+people of the same instance, or guests by name, keep one ledger that shows who paid and who owes whom.
 Built on the kipitchat pattern: one Go binary, one SQLite file, the React app embedded, installed as a PWA.
 
 | Topic | Decision |
@@ -131,10 +130,10 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Groups (phase 2, below), bank sync, receipts and photos, accounts and net worth, investments, automatic rates, rules,
-adding entries offline (a queue in the service worker), a kipitchat message when a group expense is added, splits
-per expense and plan lines for a trip, reports
-beyond the overview (a year view), tags.
+Bank sync, receipts and photos, accounts and net worth, investments, automatic rates, category rules, adding entries
+offline (a queue in the service worker), a kipitchat message when a shared expense is added, splits per expense and
+plan lines for a trip, reports beyond the overview (a year view), tags. Groups, once on this list, are out as shared
+spaces (below).
 
 ### Phase 2: groups, a common pot (designed 2026-12-18)
 One model for a couple, a flat or friends on a trip: a pot the members put money into and spend from. No per-expense
