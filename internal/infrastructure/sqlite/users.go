@@ -78,13 +78,15 @@ func (s *Store) GetUserByEmail(ctx context.Context, email string) (domain.User, 
 	return u.domain(), mapErr(err)
 }
 
-// ListUsers lists the accounts, not the people a provider's sync made who never signed in here.
+// ListUsers lists the accounts, and the people kipitid's sync made who never signed in here only once the app left it:
+// they need a password link then.
 func (s *Store) ListUsers(ctx context.Context) ([]domain.User, error) {
 	var rows []userRow
 	// The audit log keeps the email, not the account: audit_events_email_kind_at serves the lookup.
 	q := s.users(&rows).ColumnExpr("(SELECT max(at) FROM audit_events WHERE email = u.email AND kind IN (?)) AS last_sign_in_at",
 		bun.List(accounts.SignInKinds))
-	if err := q.Where("u.email IS NOT NULL").OrderExpr("lower(u.name), u.id").Scan(ctx); err != nil {
+	if err := q.Where("u.email IS NOT NULL OR EXISTS (SELECT 1 FROM settings WHERE key = ?)", leftSetting).
+		OrderExpr("lower(u.name), u.id").Scan(ctx); err != nil {
 		return nil, mapErr(err)
 	}
 	out := make([]domain.User, len(rows))
