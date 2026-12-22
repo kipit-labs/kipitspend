@@ -1,11 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// E2E_PORT moves the servers when 8099 is taken (another checkout running its tests); the sign-in one follows. Not
+// E2E_PORT moves the servers when 8099 is taken (another checkout running its tests); the sign-in and mail ones follow. Not
 // kipitfit's (8092), kipitrek's (8091), kipitid's (8093) nor kipitchat's and kipitshare's (8097), whose suites may run
 // at the same time.
 const port = Number(process.env.E2E_PORT ?? 8099);
 export const OIDC_PORT = port - 5400;
 export const SETUP_TOKEN = "e2e-setup-token";
+/** A second kipitspend, sending email (to e2e/mail.mjs, which keeps it in MAILBOX), for what goes by a mailed link. */
+export const MAIL_APP = `http://localhost:${OIDC_PORT + 1}`;
+const SMTP_PORT = OIDC_PORT + 2;
+export const MAILBOX = "e2e-mailbox";
 
 // UI tests drive the real app (Go binary, embedded build, SQLite) in a real browser: WebKit at phone size, as on the
 // iPhone, and Chromium at desktop size. Run them with `make e2e`, which builds bin/kipitspend first. Each run starts the
@@ -54,6 +58,26 @@ export default defineConfig({
         // Each test's browsers send an address of their own (e2e/fixtures.ts).
         KIPITSPEND_REAL_IP_HEADER: "X-Real-IP",
         KIPITSPEND_TRUSTED_PROXIES: "127.0.0.1,::1",
+      },
+    },
+    { command: `exec node e2e/mail.mjs ${SMTP_PORT} ${MAILBOX}`, port: SMTP_PORT, reuseExistingServer: false },
+    {
+      command: "rm -rf e2e-mail-data && exec ../bin/kipitspend",
+      url: `${MAIL_APP}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        KIPITSPEND_ADDR: `:${OIDC_PORT + 1}`,
+        KIPITSPEND_DATA_DIR: "e2e-mail-data",
+        KIPITSPEND_APP_URL: MAIL_APP,
+        KIPITSPEND_SETUP_TOKEN: SETUP_TOKEN,
+        KIPITSPEND_REGISTRATION_ENABLED: "true",
+        KIPITSPEND_REAL_IP_HEADER: "X-Real-IP",
+        KIPITSPEND_TRUSTED_PROXIES: "127.0.0.1,::1",
+        KIPITSPEND_SMTP_HOST: "127.0.0.1",
+        KIPITSPEND_SMTP_PORT: String(SMTP_PORT),
+        KIPITSPEND_SMTP_SECURITY: "none",
+        KIPITSPEND_SMTP_FROM: "kipitspend@e2e.test",
       },
     },
   ],

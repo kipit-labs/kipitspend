@@ -137,6 +137,18 @@ func (s *Store) UpdatePassword(ctx context.Context, id, hash string) error {
 	return affected(s.db.NewUpdate().Model((*userRow)(nil)).Set("password_hash = ?", hash).Where("id = ?", id).Exec(ctx))
 }
 
+// SetEmail changes the account's email and drops its reset links, sent to the old one; ErrConflict when it is taken.
+func (s *Store) SetEmail(ctx context.Context, id, email string, verifiedAt *time.Time) error {
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := affected(tx.NewUpdate().Model((*userRow)(nil)).Set("email = ?, email_verified_at = ?", email, tsp(verifiedAt)).
+			Where("id = ?", id).Exec(ctx)); err != nil {
+			return err
+		}
+		_, err := tx.NewDelete().Model((*resetRow)(nil)).Where("user_id = ?", id).Exec(ctx)
+		return mapErr(err)
+	})
+}
+
 // keepsAdmin holds when taking user ? out of the admins leaves one: one of kipitspend's own admins needs another own
 // one left (kipitid can take its admins away at any time), one kipitid made (by_provider) any other admin. It is the
 // condition inside the statement that takes them out, so it holds whatever runs at the same time.
