@@ -106,3 +106,62 @@ func TestRejoinBesideARacedSignIn(t *testing.T) {
 		}
 	}
 }
+
+// Whom kipitid's sync made for someone with an account here (their first link, or back at a kipitid the app left) may
+// be in shared spaces: those become the account's when it links, and when the app leaves before it did.
+func TestSharedSpacesFollowThePerson(t *testing.T) {
+	for _, how := range []string{"linking", "leaving again"} {
+		t.Run(how, func(t *testing.T) {
+			ctx := context.Background()
+			s := newStore(t)
+			p := s.People(idp)
+			ana, bo := linked(t, s, "ana@b.c", "Ana", "sub-ana"), linked(t, s, "bo@b.c", "Bo", "sub-bo")
+			for _, err := range []error{s.Leave(ctx, idp, ana.ID), s.UpdatePassword(ctx, bo.ID, "h"), s.Rejoin(ctx, idp),
+				p.UpsertUser(ctx, client.User{Subject: "sub-bo", Name: "Bo"})} {
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			beside, err := p.UserID(ctx, "sub-bo")
+			if err != nil || beside == bo.ID {
+				t.Fatalf("beside bo: %q, %v", beside, err)
+			}
+			group := func(members ...domain.Member) domain.Group {
+				t.Helper()
+				g, err := s.CreateGroup(ctx, ana.ID, domain.Group{Name: "G", Kind: "trip", Currency: "EUR",
+					Members: append([]domain.Member{{UserID: ana.ID, Role: domain.Owner, Weight: 1}}, members...)}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return g
+			}
+			one := group(domain.Member{UserID: beside, Role: domain.Viewer, Weight: 4})
+			both := group(domain.Member{UserID: beside, Role: domain.Editor, Weight: 1}, domain.Member{UserID: bo.ID, Role: domain.Viewer, Weight: 1})
+			if how == "linking" {
+				err = s.HandOver(ctx, accounts.ExternalIdentity{UserID: bo.ID, Issuer: idp, Subject: "sub-bo"})
+			} else {
+				err = s.Leave(ctx, idp, ana.ID)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := s.GetGroup(ctx, bo.ID, one.ID)
+			if err != nil {
+				t.Fatalf("bo isn't in the space: %v", err)
+			}
+			if m := g.Members[1]; m.ID != one.Members[1].ID || m.UserID != bo.ID || m.Role != domain.Viewer || m.Weight != 4 {
+				t.Errorf("bo's member = %+v", m)
+			}
+			// A member of both: one stays as a guest, whose entries the space keeps.
+			if g, err = s.GetGroup(ctx, bo.ID, both.ID); err != nil || len(g.Members) != 3 || g.Members[1].UserID != "" || g.Members[2].UserID != bo.ID {
+				t.Errorf("the space with both = %+v, %v", g.Members, err)
+			}
+			if _, err := s.GetUser(ctx, bo.ID); err != nil {
+				t.Error(err)
+			}
+			if sp, err := s.ListSpaces(ctx, bo.ID); err != nil || len(sp) != 3 {
+				t.Errorf("bo's spaces = %+v, %v", sp, err)
+			}
+		})
+	}
+}
