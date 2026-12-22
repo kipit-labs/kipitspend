@@ -286,7 +286,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 | Table | Key columns | Notes |
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, … | as kipitchat | the accounts module's tables; kipitspend's columns: `home_currency`, `time_zone`, `week_start` |
-| `settings` | key, value | instance values made on first start |
+| `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
 | `payment_methods` | id, owner_id, name, name_key, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
 | `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
 | `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |

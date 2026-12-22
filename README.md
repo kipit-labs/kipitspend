@@ -138,7 +138,42 @@ Environment variables, all optional:
 
 **Accounts** (sign-in, invites, passkeys, authenticator apps, sessions, members) are kipitid's shared accounts module,
 as in every kipit app. Connected to kipitid, a person's name, language, bans, sign-outs and deletion come from it;
-deleting an account deletes all its money data.
+deleting an account deletes all its money data. Whoever signs in at kipitid has their password, second factors and
+admin rights there: the People page gives them no password or recovery link and no admin rights, and a ban, a sign-out
+or a removal made on it is kipitspend's only.
+
+Once kipitid's sync wrote its database, kipitspend starts connected to kipitid only, until it leaves it.
+
+### Leaving kipitid
+
+One command takes kipitspend off kipitid and keeps everyone's account with their money: spaces with their members and
+roles, entries, shared balances, budgets, recurring entries and share links. It asks kipitid nothing, so it works once
+kipitid is gone.
+
+1. Stop kipitspend and back up its database (`kipitspend.db` in the data folder, and `kipitspend.db-wal` if there is
+   one).
+2. With the `KIPITSPEND_OIDC_*` settings still there, run it with the email of the person who will be admin. They must
+   have signed in to kipitspend before:
+
+   ```sh
+   docker compose run --rm kipitspend leave-kipitid ana@example.com
+   ```
+
+3. Remove `KIPITSPEND_OIDC_ISSUER`, `KIPITSPEND_OIDC_CLIENT_ID`, `KIPITSPEND_OIDC_CLIENT_SECRET` and
+   `KIPITSPEND_LOCAL_LOGIN` from the settings, and start kipitspend. Started with them, it connects to kipitid again: run
+   the command again.
+4. The admin opens the link the command printed, within 24 hours, and chooses a password. Run again, the command gives a
+   new link. The admin pages need a second factor made here: see `KIPITSPEND_SECRET_KEY`.
+5. On **People**, those marked *Pending* have no way in yet: *Password link* makes theirs. Someone who had never signed
+   in here types their email with it. Everyone in kipitid is listed: give a link only to who should get in.
+
+Everyone who signed in at kipitid is signed out and their AI agents are disconnected, as at any sign-out everywhere: they
+connect them again. kipitid's other admins become members, and its bans are kipitspend's, for an admin to lift. A command
+refused or interrupted changes nothing.
+
+To come back, set the same issuer again and restart. Whoever has no password or passkey here signs in at kipitid as
+before; the others are asked to link their account once. Profiles are kipitid's again. A ban taken over when leaving stays
+until an admin lifts it here too.
 
 ## Architecture
 
