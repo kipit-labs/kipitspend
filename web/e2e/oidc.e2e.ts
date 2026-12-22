@@ -62,11 +62,16 @@ test.describe("with kipitid the only way in", () => {
   // No service worker: it would answer the requests page.route changes.
   test.use({ serviceWorkers: "block" });
 
-  test("the home page's link goes straight there, then / is the app", async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await page.route("**/api/auth/state", async (route) => {
       const res = await route.fetch();
       await route.fulfill({ response: res, json: { ...(await res.json()), localOff: true, passkeys: false } });
     });
+  });
+  // The app may ask again just as the test ends.
+  test.afterEach(async ({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+  test("the home page's link goes straight there, then / is the app", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Sign in to fake kipitid" })).toBeVisible();
@@ -78,10 +83,6 @@ test.describe("with kipitid the only way in", () => {
   });
 
   test("goes straight there and back to the page, but not right after signing out", async ({ page }) => {
-    await page.route("**/api/auth/state", async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, json: { ...(await res.json()), localOff: true, passkeys: false } });
-    });
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Sign in to fake kipitid" })).toBeVisible();
     await page.getByLabel("Email").fill(`e2e-${crypto.randomUUID()}@e2e.test`);
