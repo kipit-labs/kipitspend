@@ -128,7 +128,7 @@ Environment variables, all optional:
 | `KIPITSPEND_SECRET_KEY` | none | Any long random string, sealing the authenticator apps' keys in the database. Keep it: changing it breaks the authenticator apps turned on. |
 | `KIPITSPEND_REAL_IP_HEADER` | none | Header a reverse proxy puts the client IP in (`CF-Connecting-IP`, `X-Forwarded-For`). Needs `KIPITSPEND_TRUSTED_PROXIES`. |
 | `KIPITSPEND_TRUSTED_PROXIES` | none | Comma-separated CIDRs or IPs allowed to set that header. |
-| `KIPITSPEND_SMTP_HOST` | none | The SMTP server: invites are emailed and "Forgot password?" mails a reset link. Unset, no email at all. |
+| `KIPITSPEND_SMTP_HOST` | none | The SMTP server: invites are emailed, "Forgot password?" mails a reset link, and a new email address is confirmed by a link sent to it. Unset, no email at all: a new address is taken at once. |
 | `KIPITSPEND_SMTP_PORT`, `KIPITSPEND_SMTP_SECURITY` | `587`, `starttls` | `starttls`, `tls` or `none` (a relay on the same network, never with a password). |
 | `KIPITSPEND_SMTP_USERNAME`, `KIPITSPEND_SMTP_PASSWORD` | none | The sign-in, if the server wants one. |
 | `KIPITSPEND_SMTP_FROM` | none | The sender, e.g. `kipitspend <spend@example.com>`; required with a host. |
@@ -181,7 +181,7 @@ catalogs.
 | Method | Path | Auth | Does |
 |---|---|---|---|
 | GET | `/api/health` | none | 204 when up. |
-| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, second factors, passkeys, sessions, invites, members, the audit log. |
+| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, changing the email, second factors, passkeys, sessions, invites, members, the audit log. |
 | PATCH | `/api/me` | session | The module's `{name?, language?}`, plus `homeCurrency` (only before the first entry: `home_currency_locked`) and `timeZone` (IANA). |
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
