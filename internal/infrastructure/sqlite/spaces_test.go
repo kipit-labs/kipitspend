@@ -11,10 +11,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/kipit-labs/kipitid/accounts"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/sqlitedialect"
-
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
 )
@@ -80,16 +76,23 @@ func migratedBefore(t *testing.T, version string) (string, *sql.DB) {
 	return path, sqldb
 }
 
+// userBefore adds an account to a database whose users don't have all of userRow's columns yet, and returns its id.
+func userBefore(t *testing.T, db *sql.DB, email, name string) string {
+	t.Helper()
+	id := ids.New()
+	if _, err := db.ExecContext(t.Context(), "INSERT INTO users (id, email, name, password_hash, language, created_at) VALUES (?, ?, ?, 'h', '', ?)",
+		id, email, name, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 // A database from before spaces: each person's money moves to their personal space, nothing lost, their home
 // currency its currency, and their templates still run by their today.
 func TestMigrateToSpaces(t *testing.T) {
 	ctx := context.Background()
 	path, sqldb := migratedBefore(t, "00012")
-	old := &Store{db: bun.NewDB(sqldb, sqlitedialect.New())}
-	a, err := old.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "a@b.c", Name: "A", PasswordHash: "h"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := userBefore(t, sqldb, "a@b.c", "A")
 	at := time.Now().UTC().Format(time.RFC3339Nano)
 	cat, method, tmpl, entry := ids.New(), ids.New(), ids.New(), ids.New()
 	for _, q := range []string{
@@ -103,7 +106,7 @@ func TestMigrateToSpaces(t *testing.T) {
 		"INSERT INTO budgets (owner_id, category_id, month_limit) VALUES (?, NULL, 50000)",
 		"INSERT INTO import_mappings (owner_id, header_key, mapping, updated_at) VALUES (?, 'date,amount', '{}', '" + at + "')",
 	} {
-		if _, err := sqldb.ExecContext(ctx, strings.ReplaceAll(q, "?", "'"+a.ID+"'")); err != nil {
+		if _, err := sqldb.ExecContext(ctx, strings.ReplaceAll(q, "?", "'"+a+"'")); err != nil {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
@@ -114,24 +117,24 @@ func TestMigrateToSpaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if sp, err := s.GetSpace(ctx, a.ID, a.ID); err != nil || sp.Kind != domain.Personal || sp.Currency != "GBP" || sp.Role != domain.Owner {
+	if sp, err := s.GetSpace(ctx, a, a); err != nil || sp.Kind != domain.Personal || sp.Currency != "GBP" || sp.Role != domain.Owner {
 		t.Fatalf("a's personal space %+v, %v", sp, err)
 	}
-	if u, err := s.GetUser(ctx, a.ID); err != nil || u.HomeCurrency != "GBP" {
+	if u, err := s.GetUser(ctx, a); err != nil || u.HomeCurrency != "GBP" {
 		t.Fatalf("a's home currency %+v, %v", u, err)
 	}
-	if es, err := s.ListEntries(ctx, a.ID, domain.EntryFilter{}, 10); err != nil || len(es) != 1 || es[0].ID != entry ||
+	if es, err := s.ListEntries(ctx, a, domain.EntryFilter{}, 10); err != nil || len(es) != 1 || es[0].ID != entry ||
 		es[0].RecurringID != tmpl || es[0].MethodID != method || es[0].CategoryID != cat || es[0].Note != "Rent" {
 		t.Fatalf("a's entries %+v, %v", es, err)
 	}
-	if bs, err := s.ListBudgets(ctx, a.ID); err != nil || len(bs) != 1 || bs[0].MonthLimit != 50000 {
+	if bs, err := s.ListBudgets(ctx, a); err != nil || len(bs) != 1 || bs[0].MonthLimit != 50000 {
 		t.Fatalf("a's budgets %+v, %v", bs, err)
 	}
-	if m, err := s.Mapping(ctx, a.ID, "date,amount"); err != nil || m != "{}" {
+	if m, err := s.Mapping(ctx, a, "date,amount"); err != nil || m != "{}" {
 		t.Fatalf("a's mapping %q, %v", m, err)
 	}
 	due, err := s.DueRecurring(ctx, "", "2026-01-01")
-	if err != nil || len(due) != 1 || due[0].Space != a.ID || due[0].CreatedBy != a.ID || due[0].TimeZone != "Europe/London" ||
+	if err != nil || len(due) != 1 || due[0].Space != a || due[0].CreatedBy != a || due[0].TimeZone != "Europe/London" ||
 		due[0].SpaceCurrency != "GBP" || due[0].MethodID != method {
 		t.Fatalf("a's due templates %+v, %v", due, err)
 	}
@@ -140,10 +143,10 @@ func TestMigrateToSpaces(t *testing.T) {
 		t.Fatalf("foreign keys broken: %d, %v", bad, err)
 	}
 	// The references to the rebuilt tables hold: deleting the account takes its money along.
-	if err := s.DeleteUser(ctx, a.ID); err != nil {
+	if err := s.DeleteUser(ctx, a); err != nil {
 		t.Fatal(err)
 	}
-	if es, _ := s.ListEntries(ctx, a.ID, domain.EntryFilter{}, 10); len(es) != 0 {
+	if es, _ := s.ListEntries(ctx, a, domain.EntryFilter{}, 10); len(es) != 0 {
 		t.Fatalf("entries left %+v", es)
 	}
 }

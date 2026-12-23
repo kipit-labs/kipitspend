@@ -333,3 +333,26 @@ test("groups: a member's long name leaves room for their share of an expense", a
       .toBe(true);
   }
 });
+
+// And on the Members tab, whose sentences name everyone.
+test("groups: a member's long name keeps the Members tab in the screen", async ({ page, account: _ }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = "Maximilianaalexandrinakonstantinopolitanskayafeatherstone";
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ name, weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const g: { id: string; members: { id: string; name: string }[] } = await res.json();
+  const put = await page.request.post(`/api/spaces/${g.id}/ledger`, {
+    data: { kind: "put_in", date: new Date().toLocaleDateString("sv"), amount: 5000, memberId: g.members.find((m) => m.name === name)!.id },
+  });
+  expect(put.ok(), "entry").toBeTruthy();
+  await page.goto(`/spaces/${g.id}`);
+  await page.getByRole("radio", { name: "Members" }).click();
+  const card = page.getByRole("region", { name: "Who put in how much" });
+  await expect(card.getByText("ahead")).toBeVisible();
+  for (const region of ["Who put in how much", "Even up", "Closing"]) {
+    const box = await page.getByRole("region", { name: region }).boundingBox();
+    expect(box!.x + box!.width, region).toBeLessThanOrEqual(390);
+  }
+});

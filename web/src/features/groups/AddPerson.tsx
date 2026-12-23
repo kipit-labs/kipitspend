@@ -5,6 +5,7 @@ import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import type { Person } from "@/lib/api";
 import { authQuery } from "@/lib/auth";
 
+import { MemberAvatar } from "./MemberAvatar";
 import { usePeople } from "./queries";
 
 /** Picks someone to add to a space, but those in taken. Connected to kipitid they are the person's friends: with none
@@ -27,7 +28,15 @@ export function AddPerson({ taken, onAdd }: { taken: (string | undefined)[]; onA
       label={t(friends ? "groups.addFriend" : "groups.addPerson")}
       value=""
       onValueChange={(id) => onAdd(left.find((p) => p.id === id)!)}
-      options={left.map((p) => ({ value: p.id, label: p.name }))}
+      options={left.map((p) => ({
+        value: p.id,
+        label: (
+          <span className="flex min-w-0 items-center gap-2">
+            <MemberAvatar member={p} />
+            <span className="min-w-0 break-words">{p.name}</span>
+          </span>
+        ),
+      }))}
     />
   );
 }

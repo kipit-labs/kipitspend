@@ -57,3 +57,20 @@ test("friends: loading until kipitid's are here, then picked by name", async ({ 
   await dialog.getByRole("button", { name: "Remove Bo" }).click();
   await expect(dialog.getByLabel("Add a friend")).toBeVisible();
 });
+
+test("friends: a member's picture shows beside their name, the generated avatar when it doesn't load", async ({ page, account: _ }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==", "base64");
+  await page.route("**/api/social/people/bo/picture?v=p1", (route) => route.fulfill({ contentType: "image/png", body: png }));
+  await page.route("**/api/social/people/cy/picture?v=p1", (route) => route.fulfill({ status: 404, json: { code: "not_found", error: "" } }));
+  await connected(page, () => ["Bo", "Cy", "Di"].map((name) => ({ id: name.toLowerCase(), name, picture: name === "Di" ? undefined : "p1" })));
+  const dialog = await newSpace(page);
+  await dialog.getByLabel("Add a friend").click();
+  await expect(page.getByRole("option", { name: "Bo", exact: true }).locator("img")).toBeVisible();
+  for (const name of ["Cy", "Di"]) {
+    const option = page.getByRole("option", { name, exact: true });
+    await expect(option.locator("svg").first()).toBeVisible();
+    await expect(option.locator("img")).toHaveCount(0);
+  }
+  await page.getByRole("option", { name: "Bo", exact: true }).click();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Bo" }).locator("img")).toBeVisible();
+});

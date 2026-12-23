@@ -28,6 +28,7 @@ func (s *Store) HandOver(ctx context.Context, i accounts.ExternalIdentity) error
 		q := tx.NewUpdate().Model((*userRow)(nil)).Set("link_owed = 1")
 		if found {
 			q = q.Set("name = ?", person.Name).Set("language = ?", person.Language).
+				Set("picture = ?", person.Picture).
 				Set("kipitid_banned = ?", person.KipitidBanned).Set("sessions_revoked_at = ?", person.SessionsRevokedAt)
 		}
 		if err := affected(q.Where("id = ?", i.UserID).Exec(ctx)); err != nil {
@@ -39,7 +40,7 @@ func (s *Store) HandOver(ctx context.Context, i accounts.ExternalIdentity) error
 }
 
 // replacePerson deletes person, whom kipitid's sync made and who never signed in here, for account, theirs too: the
-// shared spaces they were added to and their friendships become the account's. Where both are members, person stays as a
+// shared spaces they were added to, their friendships and their blocks become the account's. Where both are members, person stays as a
 // guest.
 func replacePerson(ctx context.Context, tx bun.Tx, person, account string) error {
 	if _, err := tx.NewRaw("UPDATE OR IGNORE space_members SET user_id = ? WHERE user_id = ? AND space_id != ?", account, person, person).
@@ -47,6 +48,9 @@ func replacePerson(ctx context.Context, tx bun.Tx, person, account string) error
 		return mapErr(err)
 	}
 	if err := moveFriendships(ctx, tx, person, account); err != nil {
+		return err
+	}
+	if err := moveBlocks(ctx, tx, person, account); err != nil {
 		return err
 	}
 	_, err := tx.NewDelete().Model((*userRow)(nil)).Where("id = ?", person).Exec(ctx)
@@ -64,7 +68,7 @@ func (s *Store) SettleLink(ctx context.Context, id string) error {
 }
 
 // LeaveUser deletes the user, which every table with a user column cascades, and makes them again as kipitid's
-// person, with their identity and friendships, kipitid's too: what they had on kipitspend goes. An account with no
+// person, with their identity, friendships and blocks, kipitid's too: what they had on kipitspend goes. An account with no
 // identity, or only one kept from a kipitid the app left, is only deleted. One transaction reads the identities and
 // decides, so a link at the same time can't turn a leave into a deletion. ErrConflict for the last admin
 // (keepsAdmin).
@@ -89,18 +93,31 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 		if err := tx.NewSelect().Model(&fs).Where("? IN (user_a, user_b)", id).Scan(ctx); err != nil {
 			return mapErr(err)
 		}
+		var bs []blockRow
+		if err := tx.NewSelect().Model(&bs).Where("? IN (blocker_id, blocked_id)", id).Scan(ctx); err != nil {
+			return mapErr(err)
+		}
 		if _, err := tx.NewDelete().Model((*userRow)(nil)).Where("id = ?", id).Exec(ctx); err != nil || len(is) == 0 {
 			return mapErr(err)
 		}
-		person := userRow{ID: u.ID, Name: u.Name, Language: u.Language, CreatedAt: u.CreatedAt,
+		person := userRow{ID: u.ID, Name: u.Name, Language: u.Language, CreatedAt: u.CreatedAt, Picture: u.Picture,
 			SessionsRevokedAt: u.SessionsRevokedAt, KipitidBanned: u.KipitidBanned}
 		if _, err := tx.NewInsert().Model(&person).Exec(ctx); err != nil {
 			return mapErr(err)
 		}
-		if _, err := tx.NewInsert().Model(&is).Exec(ctx); err != nil || len(fs) == 0 {
+		if _, err := tx.NewInsert().Model(&is).Exec(ctx); err != nil {
 			return mapErr(err)
 		}
-		_, err := tx.NewInsert().Model(&fs).Exec(ctx)
-		return mapErr(err)
+		if len(fs) > 0 {
+			if _, err := tx.NewInsert().Model(&fs).Exec(ctx); err != nil {
+				return mapErr(err)
+			}
+		}
+		if len(bs) > 0 {
+			if _, err := tx.NewInsert().Model(&bs).Exec(ctx); err != nil {
+				return mapErr(err)
+			}
+		}
+		return nil
 	})
 }

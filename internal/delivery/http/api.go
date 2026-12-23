@@ -13,6 +13,7 @@ import (
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
@@ -49,6 +50,8 @@ type Services struct {
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
 	Poke http.HandlerFunc
+	// Picture is a person's picture of that version, from kipitid: nil when not connected to it.
+	Picture func(ctx context.Context, id, version string) ([]byte, error)
 	// MCP serves AI agents their tools, once the accounts module let them in.
 	MCP http.Handler
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
@@ -87,6 +90,9 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountImports(mux, s.Imports)
 	a.mountMethods(mux, s.Methods)
 	a.mountGroups(mux, s.Groups)
+	mux.HandleFunc(socialhttp.PictureRoute, socialhttp.Options{Picture: s.Picture,
+		CurrentUser: func(r *http.Request) (string, bool) { id := a.me(r).ID; return id, id != "" },
+		WriteError:  func(w http.ResponseWriter, _ *http.Request, err error) { a.fail(w, err) }}.ServePicture)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})

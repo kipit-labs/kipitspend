@@ -25,6 +25,7 @@ import {
   type GroupEntry,
   type GroupEntryInput,
   type GroupEntryKind,
+  type Member,
   type Recurring,
   type RecurringInput,
   type Unit,
@@ -35,6 +36,7 @@ import { today } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
 import { digits, formatInput, formatMoney, parseAmount, split } from "@/lib/money";
 
+import { MemberAvatar } from "./MemberAvatar";
 import { refreshGroup, useGroupCategories, useGroupRules } from "./queries";
 import { ruleShares } from "./rules";
 import { RuleText } from "./Rules";
@@ -158,7 +160,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
     (kind !== "transfer" || (to && to !== member)) &&
     (!repeating || everyN);
 
-  const chip = (id: string, label: string, current: string, set: (id: string) => void) => (
+  const chip = (id: string, label: string, current: string, set: (id: string) => void, member?: Member) => (
     <button
       key={id || "pot"}
       type="button"
@@ -166,11 +168,12 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
       aria-checked={current === id}
       onClick={() => set(id)}
       className={cls(
-        "max-w-full rounded-full border px-3 py-1.5 text-sm break-words transition-colors",
+        "flex max-w-full items-center gap-1.5 text-left rounded-full border px-3 py-1.5 text-sm break-words transition-colors",
         current === id ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted",
       )}
     >
-      {label}
+      {member && <MemberAvatar member={member} className="size-5" />}
+      <span className="min-w-0">{label}</span>
     </button>
   );
   const nameOf = (id: string) => (id === mine?.id ? t("groups.you") : (g.members.find((m) => m.id === id)?.name ?? ""));
@@ -243,7 +246,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
           </p>
           <div role="radiogroup" aria-labelledby="who" className="flex flex-wrap gap-2">
             {kind !== "put_in" && !rule && chip(POT, t("groupEntry.pot"), paidBy, setMember)}
-            {g.members.map((m) => chip(m.id, nameOf(m.id), paidBy, setMember))}
+            {g.members.map((m) => chip(m.id, nameOf(m.id), paidBy, setMember, m))}
           </div>
         </div>
         {kind === "transfer" && (
@@ -252,7 +255,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
               {t("groupEntry.to")}
             </p>
             <div role="radiogroup" aria-labelledby="to" className="flex flex-wrap gap-2">
-              {g.members.filter((m) => m.id !== member).map((m) => chip(m.id, nameOf(m.id), to, setTo))}
+              {g.members.filter((m) => m.id !== member).map((m) => chip(m.id, nameOf(m.id), to, setTo, m))}
             </div>
           </div>
         )}
@@ -283,6 +286,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
                 const part = shareOf(m.id);
                 return (
                   <li key={m.id} className="flex items-center gap-3 px-3 py-2">
+                    <MemberAvatar member={m} />
                     <span className={cls("min-w-0 flex-1 text-sm break-words", !isOn && "text-muted-foreground")}>{nameOf(m.id)}</span>
                     <span className="text-sm tabular-nums">{part !== undefined ? fmt(part) : "—"}</span>
                     <Switch

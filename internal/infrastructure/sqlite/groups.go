@@ -79,16 +79,18 @@ func members(ctx context.Context, db bun.IDB, ids ...string) (map[string][]domai
 		ID      string
 		UserID  sql.NullString
 		Name    string
+		Picture string
 		Role    sql.NullString
 		Weight  int64
 	}
 	err := db.NewSelect().TableExpr("space_members AS sm").
-		ColumnExpr("sm.space_id, sm.id, sm.user_id, coalesce(u.name, sm.name) AS name, sm.role, sm.weight").
+		ColumnExpr("sm.space_id, sm.id, sm.user_id, coalesce(u.name, sm.name) AS name, coalesce(u.picture, '') AS picture, sm.role, sm.weight").
 		Join("LEFT JOIN users AS u ON u.id = sm.user_id").
 		Where("sm.space_id IN (?)", bun.List(ids)).Order("sm.space_id", "sm.position", "sm.id").Scan(ctx, &rows)
 	out := map[string][]domain.Member{}
 	for _, r := range rows {
-		out[r.SpaceID] = append(out[r.SpaceID], domain.Member{ID: r.ID, UserID: r.UserID.String, Name: r.Name, Role: domain.Role(r.Role.String), Weight: r.Weight})
+		out[r.SpaceID] = append(out[r.SpaceID], domain.Member{ID: r.ID, UserID: r.UserID.String, Name: r.Name, Picture: r.Picture,
+			Role: domain.Role(r.Role.String), Weight: r.Weight})
 	}
 	return out, err
 }
@@ -219,10 +221,10 @@ func (s *Store) GroupCategories(ctx context.Context, user, group string) ([]doma
 	return out, err
 }
 
-func (s *Store) ListPeople(ctx context.Context) ([]domain.Person, error) {
+func (s *Store) ListPeople(ctx context.Context, user string) ([]domain.Person, error) {
 	var out []domain.Person
-	err := s.db.NewSelect().Table("users").Column("id", "name").Where("banned_at IS NULL").
-		OrderExpr("name COLLATE NOCASE, id").Scan(ctx, &out)
+	err := noBlock(s.db.NewSelect().TableExpr("users AS u"), user).Column("u.id", "u.name", "u.picture").Where("u.banned_at IS NULL").
+		OrderExpr("u.name COLLATE NOCASE, u.id").Scan(ctx, &out)
 	if errors.Is(err, sql.ErrNoRows) || out == nil {
 		return []domain.Person{}, nil
 	}

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,45 @@ func befriend(t *testing.T, s *Store, a, b string, accepted bool) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func block(t *testing.T, s *Store, blocker, blocked string) {
+	t.Helper()
+	if err := s.CreateBlock(t.Context(), social.Block{BlockerID: blocker, BlockedID: blocked, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A block hides each from the other, whoever made it, from the friends and from everyone alike.
+func TestListsLeaveOutBlocked(t *testing.T) {
+	ctx := t.Context()
+	s := newStore(t)
+	ana, bo, cy := linked(t, s, "ana@b.c", "Ana", "sub-ana").ID, linked(t, s, "bo@b.c", "Bo", "sub-bo").ID, linked(t, s, "cy@b.c", "Cy", "sub-cy").ID
+	block(t, s, ana, bo)
+	befriend(t, s, ana, bo, true) // kipitid never has both: the block wins all the same
+	befriend(t, s, ana, cy, true)
+	befriend(t, s, bo, cy, true)
+	for user, want := range map[string]string{ana: "Cy", bo: "Cy", cy: "Ana Bo"} {
+		friends, err := s.ListFriends(ctx, user)
+		if got := personNames(friends, ""); err != nil || got != want {
+			t.Errorf("friends = %q, %v; want %q", got, err, want)
+		}
+		people, err := s.ListPeople(ctx, user)
+		if got := personNames(people, user); err != nil || got != want {
+			t.Errorf("people = %q, %v; want %q", got, err, want)
+		}
+	}
+}
+
+// personNames are the names of ps but the person of id but.
+func personNames(ps []domain.Person, but string) string {
+	var out []string
+	for _, p := range ps {
+		if p.ID != but {
+			out = append(out, p.Name)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // Friends are those who accepted, whoever asked, but for the banned, here or at kipitid.
@@ -65,17 +105,21 @@ func TestListFriends(t *testing.T) {
 	}
 }
 
-// A link moves the friendships of the person the sync made onto the account, whichever side asked.
+// A link moves the friendships, blocks and picture of the person the sync made onto the account, whichever side asked.
 func TestHandOverFriendships(t *testing.T) {
 	ctx := t.Context()
 	s := newStore(t)
-	if err := s.People(idp).UpsertUser(ctx, client.User{Subject: "sub-ana", Name: "Ana K"}); err != nil {
+	if err := s.People(idp).UpsertUser(ctx, client.User{Subject: "sub-ana", Name: "Ana K", Picture: "p1"}); err != nil {
 		t.Fatal(err)
 	}
 	person, _ := bySubject(s, "sub-ana")
 	bo, cy, ana := newOwner(t, s, "bo@b.c").ID, newOwner(t, s, "cy@b.c").ID, newOwner(t, s, "ana@b.c").ID
 	befriend(t, s, person.ID, bo, true)
 	befriend(t, s, cy, person.ID, false)
+	di, ed := newOwner(t, s, "di@b.c").ID, newOwner(t, s, "ed@b.c").ID
+	block(t, s, person.ID, di)
+	block(t, s, ed, person.ID)
+	block(t, s, ana, person.ID) // of oneself, once linked: none
 	if err := s.HandOver(ctx, accounts.ExternalIdentity{UserID: ana, Issuer: idp, Subject: "sub-ana"}); err != nil {
 		t.Fatal(err)
 	}
@@ -85,19 +129,42 @@ func TestHandOverFriendships(t *testing.T) {
 	if f, err := s.GetFriendship(ctx, ana, cy); err != nil || f.Accepted || f.RequesterID != cy || f.AddresseeID != ana {
 		t.Errorf("with cy = %+v, %v", f, err)
 	}
+	if mine, theirs, err := s.BlocksBetween(ctx, ana, di); err != nil || !mine || theirs {
+		t.Errorf("with di = %v, %v, %v", mine, theirs, err)
+	}
+	if mine, theirs, err := s.BlocksBetween(ctx, ana, ed); err != nil || mine || !theirs {
+		t.Errorf("with ed = %v, %v, %v", mine, theirs, err)
+	}
+	if list, err := s.ListBlocks(ctx, ana); err != nil || len(list) != 1 {
+		t.Errorf("ana blocked %+v, %v", list, err)
+	}
+	if u, err := s.GetUser(ctx, ana); err != nil || u.Picture != "p1" {
+		t.Errorf("ana's picture = %q, %v", u.Picture, err)
+	}
 }
 
-// Leaving kipitspend keeps the friendships: they are kipitid's, and the person stays in its world.
+// Leaving kipitspend keeps the friendships, blocks and picture: they are kipitid's, and the person stays in its world.
 func TestLeaveUserKeepsFriendships(t *testing.T) {
 	ctx := t.Context()
 	s := newStore(t)
 	ana, bo := linked(t, s, "ana@b.c", "Ana", "sub-ana"), linked(t, s, "bo@b.c", "Bo", "sub-bo")
 	befriend(t, s, ana.ID, bo.ID, true)
+	cy := linked(t, s, "cy@b.c", "Cy", "sub-cy")
+	block(t, s, cy.ID, ana.ID)
+	if err := s.People(idp).UpsertUser(ctx, client.User{Subject: "sub-ana", Name: "Ana", Picture: "p1"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.LeaveUser(ctx, ana.ID); err != nil {
 		t.Fatal(err)
 	}
 	if f, err := s.GetFriendship(ctx, bo.ID, ana.ID); err != nil || !f.Accepted {
 		t.Errorf("friendship = %+v, %v", f, err)
+	}
+	if blocked, _, err := s.BlocksBetween(ctx, cy.ID, ana.ID); err != nil || !blocked {
+		t.Errorf("cy's block = %v, %v", blocked, err)
+	}
+	if u, err := s.GetUser(ctx, ana.ID); err != nil || u.Picture != "p1" {
+		t.Errorf("picture = %q, %v", u.Picture, err)
 	}
 	if err := s.People(idp).DeleteUser(ctx, "sub-ana"); err != nil {
 		t.Fatal(err)
