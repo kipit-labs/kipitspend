@@ -105,6 +105,7 @@ test("categories: add, reorder, archive", async ({ page, account: _ }) => {
   await page.mouse.move(x, y0);
   await page.mouse.down();
   for (const step of [0.25, 0.5, 0.75, 1]) await page.mouse.move(x, y0 + (y1 - y0) * step);
+  await expect(heard).toHaveText("Pets moved to position 8 of 11."); // let go sooner, it drops where it last was
   const saved = page.waitForResponse((r) => r.url().endsWith("/categories/order") && r.ok());
   await page.mouse.up();
   await expect(list.getByRole("listitem").nth(7)).toHaveText("Pets");
