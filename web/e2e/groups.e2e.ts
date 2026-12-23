@@ -288,3 +288,48 @@ test("groups: a viewer reads, an editor adds", async ({ page, account: _, strang
   await stranger.getByRole("button", { name: phone ? "Add to Flat" : "Add", exact: true }).click();
   await expect(stranger.getByRole("dialog").getByLabel("Amount (EUR)")).toBeVisible();
 });
+
+// A long name is cut short, not the controls beside it pushed out of the form.
+test("groups: a member's long name leaves room for their part", async ({ page, account: _ }) => {
+  const name = "Maximiliana-Alexandrina-Konstantinopolitanskaya-Featherstone";
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ name, weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const { id }: { id: string } = await res.json();
+  await page.goto(`/spaces/${id}`);
+  await page.getByRole("button", { name: "Space settings" }).click();
+  const dialog = page.getByRole("dialog");
+  const remove = dialog.getByRole("button", { name: `Remove ${name}` });
+  await expect(remove).toBeVisible();
+  // Once the sheet is in place.
+  await expect
+    .poll(async () => {
+      const [form, button] = [await dialog.boundingBox(), await remove.boundingBox()];
+      return !!form && !!button && button.x + button.width <= form.x + form.width;
+    })
+    .toBe(true);
+});
+
+// The same in the entry form, on a phone, with a name that has nowhere to break.
+test("groups: a member's long name leaves room for their share of an expense", async ({ page, account: _ }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = "Maximilianaalexandrinakonstantinopolitanskayafeatherstone";
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ name, weight: 1 }] },
+  });
+  expect(res.ok(), "group").toBeTruthy();
+  const { id }: { id: string } = await res.json();
+  await page.goto(`/spaces/${id}`);
+  await page.getByRole("button", { name: "Add to Flat" }).click();
+  const dialog = page.getByRole("dialog");
+  for (const control of [dialog.getByRole("switch", { name: `For ${name}` }), dialog.getByRole("radio", { name })]) {
+    await expect(control).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [form, box] = [await dialog.boundingBox(), await control.boundingBox()];
+        return !!form && !!box && box.x + box.width <= form.x + form.width;
+      })
+      .toBe(true);
+  }
+});

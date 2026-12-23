@@ -32,7 +32,7 @@ export function Rules({ group: g }: { group: Group }) {
   );
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="mb-1 text-sm text-muted-foreground">{t("rules.title")}</legend>
       <p className="text-xs text-muted-foreground">{t("rules.hint")}</p>
       {rules.length > 0 && (
@@ -44,7 +44,7 @@ export function Rules({ group: g }: { group: Group }) {
               </li>
             ) : (
               <li key={r.id} className="flex items-center gap-2 px-3 py-2">
-                <span className="min-w-0 flex-1 text-sm">
+                <span className="min-w-0 flex-1 text-sm break-words">
                   <span className="font-medium">{r.name}</span>
                   {r.default && <span className="ml-2 text-xs text-muted-foreground">{t("rules.isDefault")}</span>}
                   <span className="block text-xs text-muted-foreground">
