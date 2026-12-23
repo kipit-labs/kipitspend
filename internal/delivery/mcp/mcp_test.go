@@ -69,7 +69,7 @@ func newTools(t *testing.T) (tl *tools, me domain.User, path string) {
 	}
 	tl = &tools{Services: Services{Spaces: spaces.NewService(st), Categories: categories.NewService(st), Methods: methods.NewService(st),
 		Entries: entries.NewService(st, st, st, st, domain.SystemClock{}),
-		Groups:  groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{})}, log: slog.New(slog.DiscardHandler)}
+		Groups:  groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{}, false)}, log: slog.New(slog.DiscardHandler)}
 	tl.Recurring = recurring.NewService(st, tl.Entries, tl.Groups, domain.SystemClock{})
 	return tl, me, path
 }

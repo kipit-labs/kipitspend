@@ -68,6 +68,15 @@ func (w *world) bySubject(subject string) (domain.User, error) {
 	return w.app.st.GetUser(context.Background(), id)
 }
 
+func (w *world) idOf(subject string) string {
+	w.t.Helper()
+	u, err := w.bySubject(subject)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return u.ID
+}
+
 // pull is kipitid poking the app, and the app done pulling.
 func (w *world) pull() {
 	w.t.Helper()
@@ -87,14 +96,10 @@ func me(t *testing.T, c *client) user {
 }
 
 // The profile kipitid holds is edited on its account page and comes only from the sync: kipitspend refuses it.
-// Friendships at kipitid don't stall the sync: kipitspend keeps none.
 func TestJourneyKipitidProfile(t *testing.T) {
 	w := connected(t)
 	ana := w.signIn("sub-ana", "Ana")
 	w.signIn("sub-bo", "Bo")
-	if err := w.k.Befriend("sub-ana", "sub-bo", true); err != nil {
-		t.Fatal(err)
-	}
 	var st struct{ Account string }
 	want(t, "state", ana.do("GET", "/api/auth/state", nil, &st), http.StatusOK)
 	if st.Account != w.k.URL+"/account?from=kipitspend" {

@@ -5,10 +5,11 @@ import (
 	"slices"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/social"
 )
 
-// kind is a kind of failure the accounts module knows too, each by its own error: the store's errors of it match
-// theirs (errors.Is), so its rules need no mapping.
+// kind is a kind of failure the accounts and social modules know too, each by its own error: the store's errors of it
+// match theirs (errors.Is), so their rules need no mapping.
 type kind struct {
 	msg  string
 	same []error
@@ -20,8 +21,8 @@ func newKind(msg string, same ...error) error { return &kind{msg, same} }
 
 // Kinds of failure; the API answers each with its own HTTP status.
 var (
-	ErrNotFound     = newKind("not found", accounts.ErrNotFound)
-	ErrConflict     = newKind("conflict", accounts.ErrConflict)
+	ErrNotFound     = newKind("not found", accounts.ErrNotFound, social.ErrNotFound)
+	ErrConflict     = newKind("conflict", accounts.ErrConflict, social.ErrConflict)
 	ErrUnauthorized = newKind("unauthorized", accounts.ErrUnauthorized)
 	ErrForbidden    = newKind("forbidden", accounts.ErrForbidden)
 	ErrInvalid      = newKind("invalid input", accounts.ErrInvalid)

@@ -31,6 +31,8 @@ var (
 	ErrMember      = domain.Coded(domain.ErrInvalid, "invalid_member", "a member is a person of this instance or a guest's name, with a part from 1 to 100")
 	ErrMemberTaken = domain.Coded(domain.ErrConflict, "member_taken", "this person is already a member")
 	ErrMemberUsed  = domain.Coded(domain.ErrConflict, "member_used", "the group's entries name this member")
+	// ErrFriendsLoading is a person looked for before kipitid's friendships are here. Guests need none.
+	ErrFriendsLoading = domain.Coded(domain.ErrUnavailable, "friends_loading", "your friends aren't all here yet: try again shortly")
 	// ErrPersonal is a shared space's part asked of a personal space: it has its person alone.
 	ErrPersonal = domain.Coded(domain.ErrInvalid, "personal_space", "a personal space has no members, rules or links")
 	// ErrLastOwner is the last owner leaving, going, or made something else: a space always keeps one.
@@ -44,6 +46,8 @@ type Service struct {
 	entries domain.GroupEntryRepository
 	links   domain.LinkRepository
 	clock   domain.Clock
+	// friendsOnly is whether only friends can be made members (People).
+	friendsOnly bool
 }
 
 // Repos are the repositories the groups use.
@@ -53,8 +57,10 @@ type Repos struct {
 	Links   domain.LinkRepository
 }
 
-func NewService(r Repos, clock domain.Clock) *Service {
-	return &Service{repo: r.Groups, entries: r.Entries, links: r.Links, clock: clock}
+// NewService makes the service. friendsOnly is for an app connected to kipitid, where friends come from: alone, nobody
+// could make any.
+func NewService(r Repos, clock domain.Clock, friendsOnly bool) *Service {
+	return &Service{repo: r.Groups, entries: r.Entries, links: r.Links, clock: clock, friendsOnly: friendsOnly}
 }
 
 // in is ac's person and space, once the space is a shared one and their role is role or more.
@@ -96,7 +102,19 @@ func (s *Service) Get(ctx context.Context, ac domain.Access) (domain.Group, erro
 	return s.repo.GetGroup(ctx, user, group)
 }
 
-func (s *Service) People(ctx context.Context) ([]domain.Person, error) { return s.repo.ListPeople(ctx) }
+// People are who user can make a member of a shared space: their friends, or everyone where there are none to make. It
+// is the one place that decides it, for the list and for each way in; members already there don't go by it.
+func (s *Service) People(ctx context.Context, user string) ([]domain.Person, error) {
+	if !s.friendsOnly {
+		return s.repo.ListPeople(ctx)
+	}
+	if synced, err := s.repo.FriendsSynced(ctx); err != nil {
+		return nil, err
+	} else if !synced {
+		return nil, ErrFriendsLoading
+	}
+	return s.repo.ListFriends(ctx, user)
+}
 
 // Create makes a shared space with the members of in, me first as its owner, and its categories in me's language.
 func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.Group, error) {
@@ -109,13 +127,9 @@ func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.
 	if len(in.Members) >= MaxMembers {
 		return domain.Group{}, memberErr("members")
 	}
-	people, err := s.people(ctx)
-	if err != nil {
-		return domain.Group{}, err
-	}
 	g.Members = []domain.Member{{UserID: me.ID, Name: me.Name, Role: domain.Owner, Weight: or1(in.Weight)}}
 	for _, mi := range in.Members {
-		m, err := member(mi, people)
+		m, err := s.member(ctx, me.ID, mi)
 		if err != nil {
 			return domain.Group{}, err
 		}
@@ -217,11 +231,7 @@ func (s *Service) AddMember(ctx context.Context, ac domain.Access, in MemberInpu
 	if len(g.Members) >= MaxMembers {
 		return domain.Member{}, memberErr("members")
 	}
-	people, err := s.people(ctx)
-	if err != nil {
-		return domain.Member{}, err
-	}
-	m, err := member(in, people)
+	m, err := s.member(ctx, user, in)
 	if err != nil {
 		return domain.Member{}, err
 	}
@@ -266,13 +276,9 @@ func (s *Service) UpdateMember(ctx context.Context, ac domain.Access, id string,
 		}
 	}
 	if c.UserID != nil {
-		people, err := s.people(ctx)
+		name, err := s.personName(ctx, user, *c.UserID)
 		if err != nil {
 			return domain.Member{}, err
-		}
-		name, ok := people[*c.UserID]
-		if !ok {
-			return domain.Member{}, memberErr("userId")
 		}
 		m.UserID, m.Name, m.Role = *c.UserID, name, domain.Editor
 	}
@@ -312,28 +318,29 @@ func (s *Service) owner(ac domain.Access) (user, group string, err error) {
 	return in(ac, domain.Owner)
 }
 
-// people are the names of everyone who can be made a member, by id.
-func (s *Service) people(ctx context.Context) (map[string]string, error) {
-	list, err := s.repo.ListPeople(ctx)
+// personName is the name of person id, whom user can make a member; the same error for someone they can't and for an id
+// nobody has.
+func (s *Service) personName(ctx context.Context, user, id string) (string, error) {
+	people, err := s.People(ctx, user)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	out := make(map[string]string, len(list))
-	for _, p := range list {
-		out[p.ID] = p.Name
+	i := slices.IndexFunc(people, func(p domain.Person) bool { return p.ID == id })
+	if i < 0 {
+		return "", memberErr("userId")
 	}
-	return out, nil
+	return people[i].Name, nil
 }
 
-func member(in MemberInput, people map[string]string) (domain.Member, error) {
+func (s *Service) member(ctx context.Context, user string, in MemberInput) (domain.Member, error) {
 	m := domain.Member{UserID: in.UserID, Role: in.Role, Weight: or1(in.Weight)}
 	if !validWeight(m.Weight) {
 		return domain.Member{}, memberErr("weight")
 	}
 	if m.UserID != "" {
-		name, ok := people[m.UserID]
-		if !ok {
-			return domain.Member{}, memberErr("userId")
+		name, err := s.personName(ctx, user, m.UserID)
+		if err != nil {
+			return domain.Member{}, err
 		}
 		m.Name = name
 		if m.Role == "" {

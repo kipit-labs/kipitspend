@@ -14,9 +14,9 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 )
 
-// kipitid's friendships go nowhere, without stalling the sync; linking an account pushes none and pulls kipitid's
-// profile onto it while the link is owed.
-func TestSyncAndLinkWithoutFriendships(t *testing.T) {
+// kipitid's friendships are kept, through a snapshot too; linking an account pulls kipitid's profile onto it while the
+// link is owed, and gives it the friends of the person the sync made.
+func TestSyncAndLink(t *testing.T) {
 	ctx := t.Context()
 	st, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "kipitspend.db"))
 	if err != nil {
@@ -25,7 +25,7 @@ func TestSyncAndLinkWithoutFriendships(t *testing.T) {
 	t.Cleanup(func() { _ = st.Close() })
 	k := clienttest.NewKipitid(t, "share", "secret")
 	c := client.New(client.Config{Issuer: k.URL, ClientID: "share", ClientSecret: "secret", AppURL: "http://share.test"}, nil)
-	puller := c.Puller(st.People(k.URL), NoFriendships{})
+	puller := c.Puller(st.People(k.URL), sqlite.SyncedFriendships{Store: st})
 	puller.Log = slog.New(slog.DiscardHandler)
 	for _, s := range []string{"sub-ana", "sub-bo"} {
 		k.SetUser(client.User{Subject: s, Name: s})
@@ -36,7 +36,7 @@ func TestSyncAndLinkWithoutFriendships(t *testing.T) {
 	if err := puller.Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// A snapshot after kipitid's restore: no friendship of the app's to drop.
+	// A snapshot after kipitid's restore.
 	k.NewEpoch()
 	if err := puller.Sync(ctx); err != nil {
 		t.Fatal(err)
@@ -56,6 +56,9 @@ func TestSyncAndLinkWithoutFriendships(t *testing.T) {
 	if got, _ := st.GetUser(ctx, ana.ID); got.Name != "Ana K" || got.Language != "fr" {
 		t.Errorf("ana = %+v", got)
 	}
+	if fs, err := st.ListFriends(ctx, ana.ID); err != nil || len(fs) != 1 || fs[0].Name != "sub-bo" {
+		t.Errorf("ana's friends = %+v, %v", fs, err)
+	}
 	if fs := k.Friendships(); len(fs) != 1 {
 		t.Errorf("kipitid's friendships = %+v", fs)
 	}
@@ -65,20 +68,5 @@ func TestSynced(t *testing.T) {
 	at := time.Now()
 	if revoked, banned := (Kipitid{}).Synced(domain.User{SessionsRevokedAt: &at, KipitidBanned: true}); revoked != &at || !banned {
 		t.Errorf("synced = %v, %v", revoked, banned)
-	}
-}
-
-// What the puller might ask of no friendships: there are none.
-func TestNoFriendships(t *testing.T) {
-	ctx := t.Context()
-	var f NoFriendships
-	if _, _, err := f.GetPerson(ctx, "a"); err == nil {
-		t.Error("a person")
-	}
-	if _, err := f.GetFriendship(ctx, "a", "b"); err == nil {
-		t.Error("a friendship")
-	}
-	if cs, err := f.ListConnections(ctx, "a"); err != nil || len(cs) != 0 {
-		t.Errorf("connections = %+v, %v", cs, err)
 	}
 }

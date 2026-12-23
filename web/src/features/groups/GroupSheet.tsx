@@ -25,7 +25,8 @@ import { cls } from "@/lib/cls";
 import { today } from "@/lib/dates";
 import { digits, parseAmount } from "@/lib/money";
 
-import { KINDS, kindIcon, usePeople } from "./queries";
+import { AddPerson } from "./AddPerson";
+import { KINDS, kindIcon } from "./queries";
 
 /** Makes a group: its kind, name, currency, dates and budget if any, and its members with their parts. */
 export function GroupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -43,15 +44,14 @@ export function GroupSheet({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-/** A member as typed: a person or a guest's name, and their part as typed. */
-type Row = MemberInput & { key: string; weight: number };
+/** A member as typed: a person or a guest, by their name, and their part as typed. */
+type Row = MemberInput & { key: string; name: string; weight: number };
 
 function Fields({ close }: { close: () => void }) {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const people = (usePeople().data ?? []).filter((p) => p.id !== me.id);
   const [kind, setKind] = useState<GroupKind>("couple");
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState(me.homeCurrency);
@@ -65,7 +65,6 @@ function Fields({ close }: { close: () => void }) {
   const budgetAmount = budget.trim() ? parseAmount(budget, digits(currency)) : 0;
   const total = weight + rows.reduce((n, r) => n + r.weight, 0);
   const pct = (w: number) => `${Math.round((w / total) * 100)}%`;
-  const left = people.filter((p) => !rows.some((r) => r.userId === p.id));
 
   const create = useMutation({
     mutationFn: () =>
@@ -77,7 +76,7 @@ function Fields({ close }: { close: () => void }) {
         ends: dated ? ends : undefined,
         budget: budgetAmount ?? 0,
         weight,
-        members: rows.map(({ userId, name, weight }) => ({ userId, name, weight })),
+        members: rows.map(({ userId, name, weight }) => (userId ? { userId, weight } : { name, weight })),
       }),
     onSuccess: async (g) => {
       // In the list before its page opens: a space not in it is left for the home.
@@ -160,7 +159,7 @@ function Fields({ close }: { close: () => void }) {
               <span className="size-8" />
             </li>
             {rows.map((r) => {
-              const label = r.name ?? people.find((p) => p.id === r.userId)?.name ?? "";
+              const label = r.name;
               return (
                 <li key={r.key} className="flex items-center gap-2 px-3 py-2">
                   <span className="min-w-0 flex-1 truncate text-sm">
@@ -181,14 +180,10 @@ function Fields({ close }: { close: () => void }) {
               );
             })}
           </ul>
-          {left.length > 0 && (
-            <FloatingSelect
-              label={t("groups.addPerson")}
-              value=""
-              onValueChange={(id) => setRows([...rows, { key: id, userId: id, weight: 1 }])}
-              options={left.map((p) => ({ value: p.id, label: p.name }))}
-            />
-          )}
+          <AddPerson
+            taken={[me.id, ...rows.map((r) => r.userId)]}
+            onAdd={(p) => setRows([...rows, { key: p.id, userId: p.id, name: p.name, weight: 1 }])}
+          />
           <div className="flex items-start gap-2">
             <FloatingInput
               label={t("groups.guestName")}

@@ -269,7 +269,10 @@ web/
 - Go 1.26, `net/http` ServeMux patterns, `log/slog`, `math/big` for conversions.
 - SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
 - Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
-  `kipitid/client`. Phase 2's friends: the people of the instance, as kipitchat lists them.
+  `kipitid/client`. Who can be added to a shared space
+  is decided in one place, `groups.Service.People`: friends when connected to kipitid, whose sync brings them (made in
+  the other apps), else everyone, as nobody could make friends. Anyone else is refused as an unknown id. It applies to
+  adding someone only: members stay whatever becomes of the friendship, and guests need none.
 - React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file (the overview's bars are plain CSS: no chart library), `@kipit-labs/accounts`, TanStack Query, react-router, react-i18next with
   `en.json` + `fr.json`, `lucide-react`.
 - PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else
@@ -287,6 +290,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, … | as kipitchat | the accounts module's tables; kipitspend's columns: `home_currency`, `time_zone`, `week_start` |
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
+| `friendships` | user_a, user_b, requested_by, created_at, accepted_at | one row per pair, the lower id first; written by kipitid's sync alone; NULL `accepted_at`: a request. Kept when the app leaves kipitid, unused there |
 | `payment_methods` | id, owner_id, name, name_key, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
 | `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
 | `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |

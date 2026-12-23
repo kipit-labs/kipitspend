@@ -155,6 +155,10 @@ func (l *leaving) withoutKipitid(app *testApp, out string, reads map[string]map[
 	if len(people) != 8 || !slices.Equal(pending, []string{"Bo", "Cy", "Di", "Eve", "Fay", "Oz"}) {
 		t.Fatalf("%d people, pending %v", len(people), pending)
 	}
+	// Nobody can make friends here anymore: everyone but Eve, banned, can be added to a space.
+	if got := names(listed(t, ana)); !slices.Equal(got, []string{"Admin", "Ana", "Bo", "Cy", "Di", "Fay", "Oz"}) {
+		t.Errorf("ana can add %v", got)
+	}
 	passwordLink := func(subject string) string {
 		t.Helper()
 		var made struct{ Link string }
@@ -199,7 +203,7 @@ func (l *leaving) recurringRuns() {
 	before := len(tables(t, l.path)["entries"])
 	l.exec("UPDATE recurring SET next_date = '" + day(0) + "'")
 	st, clock := l.app.st, domain.SystemClock{}
-	rs := recurring.NewService(st, entries.NewService(st, st, st, st, clock), groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, clock), clock)
+	rs := recurring.NewService(st, entries.NewService(st, st, st, st, clock), groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, clock, false), clock)
 	for _, due := range []int{7, 0} { // two each of Ana, Bo and Eve, and the flat's
 		if made, err := rs.Run(t.Context(), ""); err != nil || made != due {
 			t.Errorf("made %d, %v, want %d", made, err, due)

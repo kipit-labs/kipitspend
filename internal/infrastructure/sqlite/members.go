@@ -39,11 +39,15 @@ func (s *Store) HandOver(ctx context.Context, i accounts.ExternalIdentity) error
 }
 
 // replacePerson deletes person, whom kipitid's sync made and who never signed in here, for account, theirs too: the
-// shared spaces they were added to become the account's. Where both are members, person stays as a guest.
+// shared spaces they were added to and their friendships become the account's. Where both are members, person stays as a
+// guest.
 func replacePerson(ctx context.Context, tx bun.Tx, person, account string) error {
 	if _, err := tx.NewRaw("UPDATE OR IGNORE space_members SET user_id = ? WHERE user_id = ? AND space_id != ?", account, person, person).
 		Exec(ctx); err != nil {
 		return mapErr(err)
+	}
+	if err := moveFriendships(ctx, tx, person, account); err != nil {
+		return err
 	}
 	_, err := tx.NewDelete().Model((*userRow)(nil)).Where("id = ?", person).Exec(ctx)
 	return mapErr(err)
@@ -60,9 +64,10 @@ func (s *Store) SettleLink(ctx context.Context, id string) error {
 }
 
 // LeaveUser deletes the user, which every table with a user column cascades, and makes them again as kipitid's
-// person, with their identity: what they had on kipitspend goes. An account with no identity, or only one kept
-// from a kipitid the app left, is only deleted. One transaction reads the identities and decides, so a link at the same
-// time can't turn a leave into a deletion. ErrConflict for the last admin (keepsAdmin).
+// person, with their identity and friendships, kipitid's too: what they had on kipitspend goes. An account with no
+// identity, or only one kept from a kipitid the app left, is only deleted. One transaction reads the identities and
+// decides, so a link at the same time can't turn a leave into a deletion. ErrConflict for the last admin
+// (keepsAdmin).
 func (s *Store) LeaveUser(ctx context.Context, id string) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		var u userRow
@@ -80,6 +85,10 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 		if err := tx.NewSelect().Model(&is).Where("user_id = ? AND issuer NOT LIKE ?", id, keptIssuers).Scan(ctx); err != nil {
 			return mapErr(err)
 		}
+		var fs []friendshipRow
+		if err := tx.NewSelect().Model(&fs).Where("? IN (user_a, user_b)", id).Scan(ctx); err != nil {
+			return mapErr(err)
+		}
 		if _, err := tx.NewDelete().Model((*userRow)(nil)).Where("id = ?", id).Exec(ctx); err != nil || len(is) == 0 {
 			return mapErr(err)
 		}
@@ -88,7 +97,10 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 		if _, err := tx.NewInsert().Model(&person).Exec(ctx); err != nil {
 			return mapErr(err)
 		}
-		_, err := tx.NewInsert().Model(&is).Exec(ctx)
+		if _, err := tx.NewInsert().Model(&is).Exec(ctx); err != nil || len(fs) == 0 {
+			return mapErr(err)
+		}
+		_, err := tx.NewInsert().Model(&fs).Exec(ctx)
 		return mapErr(err)
 	})
 }

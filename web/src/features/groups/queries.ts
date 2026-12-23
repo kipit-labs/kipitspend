@@ -2,7 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { Heart, House, Plane, Users, type LucideIcon } from "lucide-react";
 
-import { api, type GroupKind, type Member, type Role } from "@/lib/api";
+import { api, ApiError, type GroupKind, type Member, type Role } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 
 export const spacesQuery = { queryKey: ["spaces"], queryFn: api.spaces, staleTime: Infinity } as const;
@@ -28,7 +28,17 @@ export const useGroupEntries = (id: string, month: string, enabled = true) =>
 export const useGroupCategories = (id: string) =>
   useQuery({ queryKey: ["groups", id, "categories"], queryFn: () => api.groupCategories(id), staleTime: Infinity });
 export const useGroupRules = (id: string) => useQuery({ queryKey: ["groups", id, "rules"], queryFn: () => api.rules(id) });
-export const usePeople = () => useQuery({ queryKey: ["people"], queryFn: api.people });
+/** Who the person can add to a space; "loading" until kipitid's friendships are all on the server, asked again meanwhile. */
+export const usePeople = () =>
+  useQuery({
+    queryKey: ["people"],
+    queryFn: () =>
+      api.people().catch((err: unknown) => {
+        if (err instanceof ApiError && err.code === "friends_loading") return "loading" as const;
+        throw err;
+      }),
+    refetchInterval: (q) => (q.state.data === "loading" ? 5000 : false),
+  });
 
 /** After a change to a group: the group, and the spaces the switcher lists. */
 export function refreshGroup(qc: QueryClient) {

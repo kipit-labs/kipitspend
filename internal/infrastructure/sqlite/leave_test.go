@@ -8,6 +8,7 @@ import (
 
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
@@ -20,15 +21,20 @@ func TestSyncAfterLeaving(t *testing.T) {
 	s := newStore(t)
 	p := s.People(idp)
 	ana := linked(t, s, "ana@b.c", "Ana", "sub-ana")
-	linked(t, s, "bo@b.c", "Bo", "sub-bo")
+	bo, cy := linked(t, s, "bo@b.c", "Bo", "sub-bo"), linked(t, s, "cy@b.c", "Cy", "sub-cy")
+	befriend(t, s, ana.ID, bo.ID, false)
+	f := SyncedFriendships{Store: s}
 	if err := s.Leave(ctx, idp, ana.ID); err != nil {
 		t.Fatal(err)
 	}
 	for what, err := range map[string]error{
-		"UpsertUser":     p.UpsertUser(ctx, client.User{Subject: "sub-cy", Name: "Cy"}),
-		"DeleteUser":     p.DeleteUser(ctx, "sub-bo"),
-		"RevokeSessions": p.RevokeSessions(ctx, "sub-bo", "", time.Now()),
-		"SetCursor":      p.SetCursor(ctx, client.Cursor{Epoch: "e", Seq: 1}),
+		"UpsertUser":       p.UpsertUser(ctx, client.User{Subject: "sub-cy", Name: "Cy"}),
+		"DeleteUser":       p.DeleteUser(ctx, "sub-bo"),
+		"RevokeSessions":   p.RevokeSessions(ctx, "sub-bo", "", time.Now()),
+		"CreateFriendship": f.CreateFriendship(ctx, social.Friendship{RequesterID: ana.ID, AddresseeID: cy.ID}),
+		"AcceptFriendship": f.AcceptFriendship(ctx, ana.ID, bo.ID, time.Now()),
+		"DeleteFriendship": f.DeleteFriendship(ctx, ana.ID, bo.ID),
+		"SetCursor":        p.SetCursor(ctx, client.Cursor{Epoch: "e", Seq: 1}),
 	} {
 		if !errors.Is(err, accounts.ErrLeftKipitid) {
 			t.Errorf("%s = %v", what, err)
