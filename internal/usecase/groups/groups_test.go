@@ -26,7 +26,7 @@ type fakeRepo struct {
 	err    error // what the next write answers
 }
 
-func (f *fakeRepo) ListPeople(context.Context) ([]domain.Person, error) { return f.people, nil }
+func (f *fakeRepo) ListPeople(context.Context, string) ([]domain.Person, error) { return f.people, nil }
 
 func (f *fakeRepo) GetGroup(_ context.Context, _, id string) (domain.Group, error) {
 	if id != f.g.ID {

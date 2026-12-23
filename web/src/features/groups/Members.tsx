@@ -8,6 +8,7 @@ import { cls } from "@/lib/cls";
 import { formatMonth, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
+import { MemberAvatar } from "./MemberAvatar";
 import { Standing } from "./Standing";
 import { refreshGroup } from "./queries";
 
@@ -46,7 +47,7 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
     p.to ? { kind: "transfer", amount: p.amount, memberId: p.from || undefined, toMemberId: p.to, date: today() } : { kind: "put_in", amount: p.amount, memberId: p.from, date: today() };
   return (
     <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-      <section aria-labelledby="who-put-in" className="space-y-3 rounded-xl border bg-card p-4">
+      <section aria-labelledby="who-put-in" className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
         <h2 id="who-put-in" className="font-heading font-semibold">
           {t("groups.whoPutIn")}
         </h2>
@@ -55,6 +56,7 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
             const b = s.balances[i];
             return (
               <li key={m.id} className="flex items-center gap-3 py-2.5">
+                <MemberAvatar member={m} className="size-8" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">
                     {name(m.id)} <span className="text-sm text-muted-foreground">· {Math.round((m.weight / total) * 100)}%</span>
@@ -74,14 +76,16 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
                     style={{ width: `${(Math.abs(b.balance) / top) * 50}%` }}
                   />
                 </span>
-                <Standing balance={b.balance} currency={g.currency} name={isMe(m.id) ? undefined : name(m.id)} />
+                <span className="max-w-1/2 min-w-0 text-right break-words">
+                  <Standing balance={b.balance} currency={g.currency} name={isMe(m.id) ? undefined : name(m.id)} />
+                </span>
               </li>
             );
           })}
         </ul>
       </section>
 
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         <section aria-labelledby="even-up" className="space-y-3 rounded-xl border bg-card p-4">
           <div>
             <h2 id="even-up" className="font-heading font-semibold">
@@ -95,7 +99,7 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
             <ul aria-labelledby="even-up" className="divide-y">
               {s.evenUp.map((p) => (
                 <li key={p.from} className="flex items-center gap-2 py-2">
-                  <span className="flex-1 text-sm">{t("groups.putsIn", { name: name(p.from), amount: fmt(p.amount) })}</span>
+                  <span className="min-w-0 flex-1 text-sm break-words">{t("groups.putsIn", { name: name(p.from), amount: fmt(p.amount) })}</span>
                   {onRecord && (
                     <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
                       {t("groups.record")}
@@ -122,7 +126,7 @@ export function Members({ group: g, summary: s, month, entries, me, onRecord }: 
             <ul aria-labelledby="closing" className="divide-y">
               {s.close.map((p) => (
                 <li key={`${p.from}-${p.to}`} className="flex items-center gap-2 py-2">
-                  <span className="flex-1 text-sm">{pays(p)}</span>
+                  <span className="min-w-0 flex-1 text-sm break-words">{pays(p)}</span>
                   {onRecord && (
                     <Button size="sm" variant="outline" onClick={() => onRecord(record(p))}>
                       {t("groups.record")}

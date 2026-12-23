@@ -33,19 +33,21 @@ type Group struct {
 }
 
 // Member is a person of this instance (UserID) with a Role, or a guest (UserID "", no role), with their part: a
-// Weight among the members'. Name is the person's current name, or the guest's.
+// Weight among the members'. Name is the person's current name, or the guest's; Picture the person's (User.Picture).
 type Member struct {
-	ID     string `json:"id"`
-	UserID string `json:"userId,omitempty"`
-	Name   string `json:"name"`
-	Role   Role   `json:"role,omitempty"`
-	Weight int64  `json:"weight"`
+	ID      string `json:"id"`
+	UserID  string `json:"userId,omitempty"`
+	Name    string `json:"name"`
+	Picture string `json:"picture,omitempty"`
+	Role    Role   `json:"role,omitempty"`
+	Weight  int64  `json:"weight"`
 }
 
 // Person is someone of this instance who can be made a member.
 type Person struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Picture string `json:"picture,omitempty"`
 }
 
 // GroupRepository keeps the shared spaces (a group is one). Every method takes the person asking, user: a space they
@@ -75,9 +77,10 @@ type GroupRepository interface {
 	PutRule(ctx context.Context, user, group string, r Rule) (Rule, error)
 	// DeleteRule deletes it; the entries shared by it keep their shares.
 	DeleteRule(ctx context.Context, user, group, id string) error
-	// ListPeople are everyone of this instance not banned, by name.
-	ListPeople(ctx context.Context) ([]Person, error)
-	// ListFriends are the user's friends not banned, by name: friendships kipitid holds, both having agreed.
+	// ListPeople are everyone of this instance not banned, by name, but those user blocked or who blocked user.
+	ListPeople(ctx context.Context, user string) ([]Person, error)
+	// ListFriends are the user's friends not banned, by name: friendships kipitid holds, both having agreed,
+	// without a block either way.
 	ListFriends(ctx context.Context, user string) ([]Person, error)
 	// FriendsSynced is whether kipitid's friendships are all here: not before its first sync is done.
 	FriendsSynced(ctx context.Context) (bool, error)

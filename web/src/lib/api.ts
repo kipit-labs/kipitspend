@@ -41,7 +41,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.replace(/^\/api/, ""), init);
 
 /** The account of the accounts module, with the currency its totals are in. */
-export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string };
+export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string; /** The version of their picture at kipitid. */ picture?: string };
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
  * kipitid. */
@@ -123,7 +123,11 @@ export type ImportRow = { date: string; kind: Kind; amount: number; note: string
 export type Checked = { duplicate: boolean; categoryId: string };
 
 /** Someone of this instance who can be made a member of a group. */
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; picture?: string };
+
+/** Where a person's picture is, kipitid's served by the API; undefined without one, for the generated avatar. */
+export const pictureOf = (p: { id: string; picture?: string }) =>
+  p.picture ? `/api/social/people/${encodeURIComponent(p.id)}/picture?v=${encodeURIComponent(p.picture)}` : undefined;
 
 export type GroupKind = "couple" | "flat" | "trip" | "other";
 
@@ -133,7 +137,7 @@ export type Role = "owner" | "editor" | "viewer";
 export const ROLES: Role[] = ["owner", "editor", "viewer"];
 
 /** A person of this instance (userId) with their role, or a guest; their part is weight among the members'. */
-export type Member = { id: string; userId?: string; name: string; role?: Role; weight: number };
+export type Member = { id: string; userId?: string; name: string; picture?: string; role?: Role; weight: number };
 
 /** A common pot its members put money into and spend from, in currency. */
 export type Group = {

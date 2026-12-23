@@ -102,11 +102,11 @@ func (s *Service) Get(ctx context.Context, ac domain.Access) (domain.Group, erro
 	return s.repo.GetGroup(ctx, user, group)
 }
 
-// People are who user can make a member of a shared space: their friends, or everyone where there are none to make. It
-// is the one place that decides it, for the list and for each way in; members already there don't go by it.
+// People are who user can make a member of a shared space: their friends, or everyone where there are none to make, but
+// nobody with a block between them, whoever made it. It is the one place that decides it, for the list and for each way in; members already there don't go by it.
 func (s *Service) People(ctx context.Context, user string) ([]domain.Person, error) {
 	if !s.friendsOnly {
-		return s.repo.ListPeople(ctx)
+		return s.repo.ListPeople(ctx, user)
 	}
 	if synced, err := s.repo.FriendsSynced(ctx); err != nil {
 		return nil, err
@@ -276,11 +276,11 @@ func (s *Service) UpdateMember(ctx context.Context, ac domain.Access, id string,
 		}
 	}
 	if c.UserID != nil {
-		name, err := s.personName(ctx, user, *c.UserID)
+		p, err := s.person(ctx, user, *c.UserID)
 		if err != nil {
 			return domain.Member{}, err
 		}
-		m.UserID, m.Name, m.Role = *c.UserID, name, domain.Editor
+		m.UserID, m.Name, m.Picture, m.Role = p.ID, p.Name, p.Picture, domain.Editor
 	}
 	if c.Role != nil {
 		if m.UserID == "" || !slices.Contains(domain.Roles, *c.Role) {
@@ -318,18 +318,18 @@ func (s *Service) owner(ac domain.Access) (user, group string, err error) {
 	return in(ac, domain.Owner)
 }
 
-// personName is the name of person id, whom user can make a member; the same error for someone they can't and for an id
+// person is the person of id, whom user can make a member; the same error for someone they can't and for an id
 // nobody has.
-func (s *Service) personName(ctx context.Context, user, id string) (string, error) {
+func (s *Service) person(ctx context.Context, user, id string) (domain.Person, error) {
 	people, err := s.People(ctx, user)
 	if err != nil {
-		return "", err
+		return domain.Person{}, err
 	}
 	i := slices.IndexFunc(people, func(p domain.Person) bool { return p.ID == id })
 	if i < 0 {
-		return "", memberErr("userId")
+		return domain.Person{}, memberErr("userId")
 	}
-	return people[i].Name, nil
+	return people[i], nil
 }
 
 func (s *Service) member(ctx context.Context, user string, in MemberInput) (domain.Member, error) {
@@ -338,11 +338,11 @@ func (s *Service) member(ctx context.Context, user string, in MemberInput) (doma
 		return domain.Member{}, memberErr("weight")
 	}
 	if m.UserID != "" {
-		name, err := s.personName(ctx, user, m.UserID)
+		p, err := s.person(ctx, user, m.UserID)
 		if err != nil {
 			return domain.Member{}, err
 		}
-		m.Name = name
+		m.Name, m.Picture = p.Name, p.Picture
 		if m.Role == "" {
 			m.Role = domain.Editor
 		}

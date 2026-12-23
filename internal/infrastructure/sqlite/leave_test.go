@@ -23,6 +23,10 @@ func TestSyncAfterLeaving(t *testing.T) {
 	ana := linked(t, s, "ana@b.c", "Ana", "sub-ana")
 	bo, cy := linked(t, s, "bo@b.c", "Bo", "sub-bo"), linked(t, s, "cy@b.c", "Cy", "sub-cy")
 	befriend(t, s, ana.ID, bo.ID, false)
+	block(t, s, ana.ID, cy.ID)
+	if err := p.UpsertUser(ctx, client.User{Subject: "sub-bo", Name: "Bo", Picture: "p1"}); err != nil {
+		t.Fatal(err)
+	}
 	f := SyncedFriendships{Store: s}
 	if err := s.Leave(ctx, idp, ana.ID); err != nil {
 		t.Fatal(err)
@@ -34,11 +38,20 @@ func TestSyncAfterLeaving(t *testing.T) {
 		"CreateFriendship": f.CreateFriendship(ctx, social.Friendship{RequesterID: ana.ID, AddresseeID: cy.ID}),
 		"AcceptFriendship": f.AcceptFriendship(ctx, ana.ID, bo.ID, time.Now()),
 		"DeleteFriendship": f.DeleteFriendship(ctx, ana.ID, bo.ID),
+		"CreateBlock":      f.CreateBlock(ctx, social.Block{BlockerID: ana.ID, BlockedID: bo.ID}),
+		"DeleteBlock":      f.DeleteBlock(ctx, ana.ID, cy.ID),
 		"SetCursor":        p.SetCursor(ctx, client.Cursor{Epoch: "e", Seq: 1}),
 	} {
 		if !errors.Is(err, accounts.ErrLeftKipitid) {
 			t.Errorf("%s = %v", what, err)
 		}
+	}
+	// Kipitid's pictures are gone with it; a block holds.
+	if u, err := s.GetUser(ctx, bo.ID); err != nil || u.Picture != "" {
+		t.Errorf("bo's picture = %q, %v", u.Picture, err)
+	}
+	if blocked, _, err := s.BlocksBetween(ctx, ana.ID, cy.ID); err != nil || !blocked {
+		t.Errorf("ana's block of cy = %v, %v", blocked, err)
 	}
 }
 

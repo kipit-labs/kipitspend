@@ -21,7 +21,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 
 import { isLanguage, setLanguage } from "@/i18n";
-import { fetcher, setSpace } from "@/lib/api";
+import { fetcher, pictureOf, setSpace } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 import { useOnline } from "@/lib/online";
 
@@ -60,6 +60,7 @@ export function App() {
       agentScopes={{ read: t("agents.read"), write: t("agents.write") }}
       onLanguage={onLanguage}
       page={AccountsLayout}
+      picture={pictureOf}
     >
       <Screen />
       <NewRecoveryCodes />

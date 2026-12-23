@@ -104,6 +104,7 @@ var ownRoutes = map[string]access{
 	"POST /api/payment-methods":                   member,
 	"PATCH /api/payment-methods/{id}":             member,
 	"GET /api/people":                             member,
+	"GET /api/social/people/{id}/picture":         member,
 	"POST /api/spaces":                            member,
 	"GET /api/spaces/{space}":                     viewer,
 	"PATCH /api/spaces/{space}":                   owner,

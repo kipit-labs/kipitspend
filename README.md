@@ -146,8 +146,10 @@ or a removal made on it is kipitspend's only. The People page leads to the audit
 actions of the last year (`KIPITSPEND_AUDIT_RETENTION_DAYS`), to filter.
 
 Connected to kipitid, you can add only your friends to a shared space; friends are made in the other kipit apps
-(kipitchat, kipitfit, kipitrek), and a guest needs no friendship. Members who aren't friends, or stop being, stay. Alone,
-kipitspend has no friends and lists everyone. The first start of a version that knows friends brings them from kipitid on
+(kipitchat, kipitfit, kipitrek), and a guest needs no friendship. Members who aren't friends, or stop being, stay. Two
+people with a block between them, made at kipitid or in another app, can't add each other; the spaces they already share
+stay as they are. People's kipitid pictures show too (kipitid 0.10.0 or later, for blocks as well). Alone, kipitspend has
+no friends, blocks nor pictures, and lists everyone. The first start of a version that knows friends brings them from kipitid on
 its own; until that is done, the form says they are loading.
 
 Once kipitid's sync wrote its database, kipitspend starts connected to kipitid only, until it leaves it.
@@ -181,7 +183,8 @@ refused or interrupted changes nothing.
 
 To come back, set the same issuer again and restart. Whoever has no password or passkey here signs in at kipitid as
 before; the others are asked to link their account once. Profiles are kipitid's again. A ban taken over when leaving stays
-until an admin lifts it here too. While kipitspend is off kipitid, everyone can be added to a shared space, friend or not.
+until an admin lifts it here too. While kipitspend is off kipitid, everyone can be added to a shared space, friend or not,
+but for two people with a block between them: it holds until kipitspend is back and it is lifted at kipitid.
 
 ## Architecture
 

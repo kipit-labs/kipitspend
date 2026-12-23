@@ -10,8 +10,8 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
 
-// The store as social.Repo: kipitid's friendships, which its sync alone writes (SyncedFriendships). They stay when the
-// app leaves kipitid, where nothing reads or changes them.
+// The store as social.Repo: kipitid's friendships and blocks, which its sync alone writes (SyncedFriendships). They stay
+// when the app leaves kipitid: nothing reads the friendships then, the blocks still hold.
 var _ social.Repo = (*Store)(nil)
 
 // friendshipRow is one per pair, the lower id first.
@@ -38,7 +38,7 @@ func (r friendshipRow) social() social.Friendship {
 // GetPerson is public for everyone: visibility is about a person's posts, and kipitspend's people have none.
 func (s *Store) GetPerson(ctx context.Context, id string) (social.Person, social.Visibility, error) {
 	u, err := s.GetUser(ctx, id)
-	return social.Person{ID: u.ID, Name: u.Name}, social.VisibilityPublic, err
+	return social.Person{ID: u.ID, Name: u.Name, Picture: u.Picture}, social.VisibilityPublic, err
 }
 
 func (s *Store) GetFriendship(ctx context.Context, a, b string) (social.Friendship, error) {
@@ -87,9 +87,9 @@ func (s *Store) FriendsSynced(ctx context.Context) (bool, error) {
 
 func (s *Store) ListFriends(ctx context.Context, userID string) ([]domain.Person, error) {
 	out := []domain.Person{}
-	err := s.db.NewSelect().TableExpr("friendships AS f").
+	err := noBlock(s.db.NewSelect().TableExpr("friendships AS f"), userID).
 		Join("JOIN users AS u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END", userID).
-		Column("u.id", "u.name").
+		Column("u.id", "u.name", "u.picture").
 		Where("? IN (f.user_a, f.user_b) AND f.accepted_at IS NOT NULL", userID).
 		Where("u.banned_at IS NULL AND u.kipitid_banned = 0").
 		OrderExpr("u.name COLLATE NOCASE, u.id").Scan(ctx, &out)
@@ -99,20 +99,23 @@ func (s *Store) ListFriends(ctx context.Context, userID string) ([]domain.Person
 func (s *Store) ListConnections(ctx context.Context, userID string) ([]social.Connection, error) {
 	var rows []struct {
 		friendshipRow
-		ID   string `bun:"id"`
-		Name string `bun:"name"`
+		ID      string `bun:"id"`
+		Name    string `bun:"name"`
+		Picture string `bun:"picture"`
 	}
 	err := s.db.NewSelect().TableExpr("friendships AS f").
 		Join("JOIN users AS u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END", userID).
-		ColumnExpr("f.*, u.id, u.name").
+		ColumnExpr("f.*, u.id, u.name, u.picture").
 		Where("? IN (f.user_a, f.user_b)", userID).
+		Where("f.accepted_at IS NOT NULL OR f.requested_by = ? OR NOT EXISTS (SELECT 1 FROM blocks AS b WHERE b.blocker_id = ? AND b.blocked_id = f.requested_by)",
+			userID, userID).
 		OrderExpr("COALESCE(f.accepted_at, f.created_at) DESC, u.id").Scan(ctx, &rows)
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	out := make([]social.Connection, len(rows))
 	for i, r := range rows {
-		c := social.Connection{Person: social.Person{ID: r.ID, Name: r.Name}, Relation: r.social().RelationFor(userID), Since: r.CreatedAt}
+		c := social.Connection{Person: social.Person{ID: r.ID, Name: r.Name, Picture: r.Picture}, Relation: r.social().RelationFor(userID), Since: r.CreatedAt}
 		if r.AcceptedAt != nil {
 			c.Since = *r.AcceptedAt
 		}

@@ -6,10 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kipit-labs/kipitid/accounts"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/sqlitedialect"
-
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
 
@@ -19,15 +15,8 @@ import (
 func TestMigrateToSharedSpaces(t *testing.T) {
 	ctx := context.Background()
 	path, sqldb := migratedBefore(t, "00013")
-	old := &Store{db: bun.NewDB(sqldb, sqlitedialect.New())}
-	a, err := old.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "a@b.c", Name: "A", PasswordHash: "h"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := old.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "b@b.c", Name: "B", PasswordHash: "h"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := userBefore(t, sqldb, "a@b.c", "A")
+	b := userBefore(t, sqldb, "b@b.c", "B")
 	at := time.Now().UTC().Format(time.RFC3339Nano)
 	for _, q := range []string{
 		"INSERT INTO categories (id, space_id, kind, name, name_key, icon, colour, position) VALUES ('shared', 'A', 'expense', 'Shared', 'shared', 'x', '#fff', 0)",
@@ -51,7 +40,7 @@ func TestMigrateToSharedSpaces(t *testing.T) {
 		"INSERT INTO entries (id, space_id, kind, date, amount, currency, home_amount, category_id, created_at, updated_at) " +
 			"VALUES ('mine', 'A', 'expense', '2027-01-02', 70, 'EUR', 70, 'food', '" + at + "', '" + at + "')",
 	} {
-		q = strings.NewReplacer("'A'", "'"+a.ID+"'", "'B'", "'"+b.ID+"'").Replace(q)
+		q = strings.NewReplacer("'A'", "'"+a+"'", "'B'", "'"+b+"'").Replace(q)
 		if _, err := sqldb.ExecContext(ctx, q); err != nil {
 			t.Fatalf("%s: %v", q, err)
 		}
@@ -63,18 +52,18 @@ func TestMigrateToSharedSpaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if sp, err := s.GetSpace(ctx, b.ID, "p"); err != nil || sp.Kind != "flat" || sp.Name != "Flat" || sp.Role != domain.Owner {
+	if sp, err := s.GetSpace(ctx, b, "p"); err != nil || sp.Kind != "flat" || sp.Name != "Flat" || sp.Role != domain.Owner {
 		t.Fatalf("b's flat %+v, %v", sp, err)
 	}
-	g, err := s.GetGroup(ctx, a.ID, "p")
+	g, err := s.GetGroup(ctx, a, "p")
 	if err != nil || len(g.Members) != 3 || g.Members[0].Role != domain.Owner || g.Members[0].Weight != 2 || g.Members[2].Role != "" || !g.Monthly {
 		t.Fatalf("the group %+v, %v", g, err)
 	}
-	cs, err := s.GroupCategories(ctx, a.ID, "p")
+	cs, err := s.GroupCategories(ctx, a, "p")
 	if err != nil || len(cs) != 2 || cs[0].ID != "pfood" || !cs[1].Other {
 		t.Fatalf("its categories %+v, %v", cs, err)
 	}
-	es, err := s.ListGroupEntries(ctx, a.ID, "p")
+	es, err := s.ListGroupEntries(ctx, a, "p")
 	if err != nil || len(es) != 4 {
 		t.Fatalf("its entries %+v, %v", es, err)
 	}
@@ -91,16 +80,16 @@ func TestMigrateToSharedSpaces(t *testing.T) {
 	if e := byID["paid"]; e.Kind != domain.Transfer || e.ToMemberID != "ma" || e.CategoryID != "" {
 		t.Fatalf("transfer %+v", e)
 	}
-	if rs, _ := s.Rules(ctx, a.ID, "p"); len(rs) != 1 || rs[0].Brackets[0].BP != 5000 {
+	if rs, _ := s.Rules(ctx, a, "p"); len(rs) != 1 || rs[0].Brackets[0].BP != 5000 {
 		t.Fatalf("its rules %+v", rs)
 	}
-	if ls, _ := s.Links(ctx, a.ID, "p", time.Now()); len(ls) != 1 {
+	if ls, _ := s.Links(ctx, a, "p", time.Now()); len(ls) != 1 {
 		t.Fatalf("its links %+v", ls)
 	}
-	if mine, _ := s.ListEntries(ctx, a.ID, domain.EntryFilter{}, 10); len(mine) != 1 || mine[0].ID != "mine" {
+	if mine, _ := s.ListEntries(ctx, a, domain.EntryFilter{}, 10); len(mine) != 1 || mine[0].ID != "mine" {
 		t.Fatalf("a's own entries %+v", mine)
 	}
-	if own, _ := s.ListCategories(ctx, a.ID); len(own) != 1 || own[0].ID != "food" {
+	if own, _ := s.ListCategories(ctx, a); len(own) != 1 || own[0].ID != "food" {
 		t.Fatalf("a's categories %+v", own)
 	}
 	var bad int
@@ -108,7 +97,7 @@ func TestMigrateToSharedSpaces(t *testing.T) {
 		t.Fatalf("foreign keys broken: %d, %v", bad, err)
 	}
 	// Both people gone, the space goes with its money.
-	for _, u := range []string{a.ID, b.ID} {
+	for _, u := range []string{a, b} {
 		if err := s.DeleteUser(ctx, u); err != nil {
 			t.Fatal(err)
 		}

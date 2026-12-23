@@ -22,6 +22,7 @@ import { useMe } from "@/lib/auth";
 import { digits, formatInput, parseAmount } from "@/lib/money";
 
 import { AddPerson } from "./AddPerson";
+import { MemberAvatar } from "./MemberAvatar";
 import { refreshGroup, useRole } from "./queries";
 import { Rules } from "./Rules";
 import { ShareLinks } from "./ShareLinks";
@@ -156,6 +157,7 @@ function Members({ group: g }: { group: Group }) {
       <ul className="divide-y rounded-lg border">
         {g.members.map((m) => (
           <li key={m.id} className="flex items-center gap-2 px-3 py-2">
+            <MemberAvatar member={m} />
             <span className="min-w-0 flex-1 truncate text-sm">
               {label(m)}
               {!m.userId && <span className="ml-2 text-xs text-muted-foreground">{t("groups.guest")}</span>}

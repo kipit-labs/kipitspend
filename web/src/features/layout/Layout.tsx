@@ -17,7 +17,7 @@ import { GroupSheet } from "@/features/groups/GroupSheet";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
-import { isAdmin } from "@/lib/api";
+import { isAdmin, pictureOf } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { useOnline } from "@/lib/online";
@@ -121,7 +121,7 @@ function UserMenu() {
   const { setOpenMobile } = useSidebar();
   const signOut = useSignOut((err) => toast.error(t("errors.generic"), { description: errorMessage(err) }));
   return (
-    <SidebarUser person={me} detail={me.email} label={t("nav.user", { name: me.name })}>
+    <SidebarUser person={me} src={pictureOf(me)} detail={me.email} label={t("nav.user", { name: me.name })}>
       <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
         <Link to="/settings">
           <UserRound aria-hidden />

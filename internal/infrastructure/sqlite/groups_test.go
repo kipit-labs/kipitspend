@@ -117,7 +117,7 @@ func TestGroups(t *testing.T) {
 		t.Fatalf("solo group kept: %d, %v", n, err)
 	}
 
-	if people, err := s.ListPeople(ctx); err != nil || len(people) != 1 || people[0].ID != ana.ID {
+	if people, err := s.ListPeople(ctx, ana.ID); err != nil || len(people) != 1 || people[0].ID != ana.ID {
 		t.Fatalf("people %+v, %v", people, err)
 	}
 
