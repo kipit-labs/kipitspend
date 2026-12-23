@@ -150,7 +150,7 @@ function Fields({ close }: { close: () => void }) {
           </div>
         )}
 
-        <fieldset className="space-y-2">
+        <fieldset className="min-w-0 space-y-2">
           <legend className="mb-2 text-sm text-muted-foreground">{t("groups.members")}</legend>
           <ul className="divide-y rounded-lg border">
             <li className="flex items-center gap-2 px-3 py-2">

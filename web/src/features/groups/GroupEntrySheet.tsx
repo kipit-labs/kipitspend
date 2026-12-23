@@ -166,7 +166,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
       aria-checked={current === id}
       onClick={() => set(id)}
       className={cls(
-        "rounded-full border px-3 py-1.5 text-sm transition-colors",
+        "max-w-full rounded-full border px-3 py-1.5 text-sm break-words transition-colors",
         current === id ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted",
       )}
     >
@@ -275,7 +275,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
         )}
 
         {kind === "spent" && (
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-2 text-sm text-muted-foreground">{t("groupEntry.for")}</legend>
             <ul className="divide-y rounded-lg border">
               {g.members.map((m) => {
@@ -283,7 +283,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
                 const part = shareOf(m.id);
                 return (
                   <li key={m.id} className="flex items-center gap-3 px-3 py-2">
-                    <span className={cls("flex-1 text-sm", !isOn && "text-muted-foreground")}>{nameOf(m.id)}</span>
+                    <span className={cls("min-w-0 flex-1 text-sm break-words", !isOn && "text-muted-foreground")}>{nameOf(m.id)}</span>
                     <span className="text-sm tabular-nums">{part !== undefined ? fmt(part) : "—"}</span>
                     <Switch
                       aria-label={t("groupEntry.forMember", { name: nameOf(m.id) })}

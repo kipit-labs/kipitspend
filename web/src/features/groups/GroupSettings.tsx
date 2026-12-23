@@ -151,7 +151,7 @@ function Members({ group: g }: { group: Group }) {
   const label = (m: Member) => (m.userId === me.id ? t("groups.you") : m.name);
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="mb-2 text-sm text-muted-foreground">{t("groups.members")}</legend>
       <ul className="divide-y rounded-lg border">
         {g.members.map((m) => (

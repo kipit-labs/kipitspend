@@ -32,14 +32,14 @@ export function ShareLinks({ group: g }: { group: Group }) {
   const by = (user?: string) => g.members.find((m) => m.userId === user)?.name;
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="mb-1 text-sm text-muted-foreground">{t("shareLinks.title")}</legend>
       <p className="text-xs text-muted-foreground">{t("shareLinks.hint")}</p>
       {links.length > 0 && (
         <ul aria-label={t("shareLinks.title")} className="divide-y rounded-lg border">
           {links.map((l) => (
             <li key={l.id} className="flex items-center gap-2 px-3 py-2">
-              <span className="min-w-0 flex-1 text-sm">
+              <span className="min-w-0 flex-1 text-sm break-words">
                 {t("shareLinks.until", { date: date(l.expiresAt) })}
                 {by(l.createdBy) && <span className="block text-xs text-muted-foreground">{t("shareLinks.by", { name: by(l.createdBy) })}</span>}
               </span>
