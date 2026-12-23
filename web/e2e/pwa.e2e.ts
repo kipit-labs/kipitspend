@@ -46,6 +46,15 @@ test("the install card stays dismissed", async ({ page, account: _, phone }) => 
   await expect(card(page)).toBeHidden();
 });
 
+// Hidden on the app's own card, from before the kit's: hidden on the kit's too.
+test("the install card stays dismissed from before the kit's", async ({ page, account: _, phone }) => {
+  await page.evaluate(() => localStorage.setItem("kipitspend.install-dismissed", "1"));
+  await page.reload();
+  await expect(home(page)).toBeVisible();
+  if (!phone) await offerInstall(page);
+  await expect(card(page)).toBeHidden();
+});
+
 /** Makes the kept shell an older release's, whose script is an empty one, with a font of its own. */
 async function keepOldRelease(page: Page) {
   await page.evaluate(async () => {

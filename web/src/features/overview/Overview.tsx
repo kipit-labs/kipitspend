@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
+import { InstallCard } from "@kipit-labs/kipitidy/install-card";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
@@ -15,7 +16,6 @@ import { useCurrentSpace } from "@/features/groups/queries";
 import { EntrySheet } from "@/features/entries/EntrySheet";
 import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
-import { InstallCard } from "@/features/pwa/InstallCard";
 import { currencyOptions } from "@/lib/currencies";
 import { api, type Entry, type Overview as Data } from "@/lib/api";
 import { authQuery, useMe } from "@/lib/auth";
@@ -35,7 +35,14 @@ export function Overview() {
     <>
       <TopBar crumbs={[{ label: t("nav.overview") }]} actions={shared ? undefined : <AddEntry />} />
       <PageBody>
-        <InstallCard />
+        <InstallCard
+          title={t("install.title")}
+          description={t("install.description")}
+          iosDescription={t("install.ios")}
+          installLabel={t("install.install")}
+          failedLabel={t("errors.generic")}
+          dismissLabel={t("install.dismiss")}
+        />
         {empty ? (
           <FirstSteps />
         ) : (

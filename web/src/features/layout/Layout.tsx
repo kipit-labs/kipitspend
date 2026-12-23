@@ -1,11 +1,13 @@
 import { useSignOut } from "@kipit-labs/accounts";
 import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { toast } from "sonner";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
+import { usePageFocus } from "@kipit-labs/kipitidy/page-focus";
+import { usePageTitle } from "@kipit-labs/kipitidy/page-title";
 import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
 import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
@@ -18,9 +20,7 @@ import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
-import { focusHeading } from "@/lib/focus";
 import { useOnline } from "@/lib/online";
-import { setTitle } from "@/lib/title";
 
 /** Each nav entry of the space whose pages start with base ("" the personal one, /spaces/:id a shared one), with the
  * paths that are its pages; a path matches itself and what is under it, unless exact. `tab: false` entries sit under
@@ -74,19 +74,9 @@ export function Layout() {
         active: under(path, paths, exact),
       })),
   }));
-  // The page names the tab; a page swapped in takes the focus to its heading, as a page load would leave it at the
-  // top, so screen readers say where they are and the keyboard starts there.
   const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths, "exact" in i && i.exact));
-  useEffect(() => setTitle(item ? t(item.label) : ""), [item, t]);
-  const main = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    focusHeading(main.current);
-  }, [path]);
+  usePageTitle(item ? t(item.label) : "");
+  usePageFocus(path);
   return (
     <AppShell
       nav={nav}
@@ -112,10 +102,7 @@ export function Layout() {
       <p role="status" className="shrink-0 bg-muted text-center text-sm">
         {!online && <span className="block px-4 py-1.5">{t("errors.offlineStale")}</span>}
       </p>
-      <div
-        ref={main}
-        className="flex-1 [&_h1]:outline-none"
-      >
+      <div className="flex-1">
         <Outlet />
       </div>
       {/* The import's steps end with their own buttons, where this one would sit; a shared space adds to itself. */}
