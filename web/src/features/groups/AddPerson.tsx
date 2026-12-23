@@ -1,20 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
+import { ResponsiveSheetClose } from "@kipit-labs/kipitidy/responsive-sheet";
 
 import type { Person } from "@/lib/api";
-import { authQuery } from "@/lib/auth";
+import { useFriendsOn } from "@/lib/auth";
 
 import { MemberAvatar } from "./MemberAvatar";
 import { usePeople } from "./queries";
 
-/** Picks someone to add to a space, but those in taken. Connected to kipitid they are the person's friends: with none
- * to pick, or none here yet, it says so. Elsewhere they are everyone, and it is hidden with nobody left. */
+/** In a sheet, picks someone to add to a space, but those in taken. Connected to kipitid they are the person's friends:
+ * with none to pick, it leads to the Friends page. Elsewhere they are everyone, and it is hidden with nobody left. */
 export function AddPerson({ taken, onAdd }: { taken: (string | undefined)[]; onAdd: (p: Person) => void }) {
   const { t } = useTranslation();
-  const friends = !!useQuery(authQuery).data?.account;
+  const friends = useFriendsOn();
   const { data } = usePeople();
-  const hint = (text: string) => (
+  const hint = (text: ReactNode) => (
     <p role="status" className="text-sm text-muted-foreground">
       {text}
     </p>
@@ -22,7 +24,19 @@ export function AddPerson({ taken, onAdd }: { taken: (string | undefined)[]; onA
   if (!data) return null;
   if (data === "loading") return hint(t("groups.friendsLoading"));
   const left = data.filter((p) => !taken.includes(p.id));
-  if (left.length === 0) return friends ? hint(t("groups.noFriends")) : null;
+  if (left.length === 0)
+    return friends
+      ? hint(
+          <>
+            {t("groups.noFriends")}{" "}
+            <ResponsiveSheetClose asChild>
+              <Link to="/friends" className="font-medium text-primary underline underline-offset-4">
+                {t("groups.findFriends")}
+              </Link>
+            </ResponsiveSheetClose>
+          </>,
+        )
+      : null;
   return (
     <FloatingSelect
       label={t(friends ? "groups.addFriend" : "groups.addPerson")}

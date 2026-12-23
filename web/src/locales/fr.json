@@ -16,6 +16,7 @@
     "budgets": "Budgets",
     "recurring": "Récurrents",
     "categories": "Catégories",
+    "friends": "Amis",
     "import": "Import et export",
     "settings": "Réglages",
     "admin": "Membres et invitations",
@@ -233,6 +234,29 @@
     "active": "{{name}} active",
     "monthly": "Par mois, environ"
   },
+  "friends": {
+    "requests_one": "{{count}} demande",
+    "requests_many": "{{count}} demandes",
+    "requests_other": "{{count}} demandes",
+    "linkTitle": "Votre lien",
+    "linkDescription": "Envoyez-le à quelqu'un pour qu'il puisse vous ajouter.",
+    "copy": "Copier votre lien",
+    "copied": "Lien copié",
+    "addTitle": "Ajouter un ami",
+    "addDescription": "Collez le lien qu'on vous a envoyé. Des amis peuvent s'ajouter à des espaces partagés. Être amis ne leur montre rien de votre argent.",
+    "linkLabel": "Son lien",
+    "notALink": "Ce n'est pas un lien d'ami.",
+    "notFound": "Personne n'a ce lien.",
+    "you": "C'est votre propre lien : envoyez-le à un ami."
+  },
+  "social": {
+    "friends": {
+      "unfriendDescription": "Vous ne pourrez plus vous ajouter à un espace partagé. Ceux que vous partagez déjà ne changent pas."
+    },
+    "blocks": {
+      "description": "Vous ne pourrez plus vous ajouter à un espace partagé, et si vous êtes amis, cela prend fin, dans toutes les applications kipit. Les espaces que vous partagez déjà ne changent pas. Cette personne n'est pas prévenue."
+    }
+  },
   "errors": {
     "generic": "Une erreur est survenue",
     "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
@@ -254,6 +278,8 @@
     "invalid_member": "Le champ {{field}} de ce membre est invalide.",
     "member_taken": "Cette personne est déjà membre.",
     "friends_loading": "Vos amis sont encore en cours de chargement : réessayez dans un instant.",
+    "friends_need_kipitid": "Seules les personnes qui se connectent avec kipitid peuvent être amies.",
+    "kipitid_failed": "kipitid n'a pas pris en compte la modification. Réessayez.",
     "member_used": "Des opérations du groupe nomment ce membre : il ne peut pas être retiré.",
     "invalid_link": "Un lien de partage dure de 1 à 365 jours, et un groupe en a 20 au plus.",
     "invalid_rule": "Une règle a besoin d'un nom et de 1 à 10 tranches croissantes, chacune de 0 à 100 %, la dernière sans plafond.",
@@ -386,7 +412,8 @@
     "removeMember": "Retirer {{name}}",
     "addPerson": "Ajouter une personne",
     "addFriend": "Ajouter un ami",
-    "noFriends": "Aucun ami à ajouter. On devient amis dans les autres applications kipit, comme kipitchat, kipitfit ou kipitrek. Vous pouvez ajouter un invité sans être amis.",
+    "noFriends": "Aucun ami à ajouter. Vous pouvez ajouter un invité sans être amis.",
+    "findFriends": "Ajouter des amis",
     "friendsLoading": "Vos amis sont encore en cours de chargement. Vous pouvez déjà ajouter des invités.",
     "guestName": "Le nom d'un invité",
     "addGuest": "Ajouter",

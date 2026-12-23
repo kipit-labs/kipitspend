@@ -145,12 +145,15 @@ admin rights there: the People page gives them no password or recovery link and 
 or a removal made on it is kipitspend's only. The People page leads to the audit log: the sign-ins, failures and admin
 actions of the last year (`KIPITSPEND_AUDIT_RETENTION_DAYS`), to filter.
 
-Connected to kipitid, you can add only your friends to a shared space; friends are made in the other kipit apps
-(kipitchat, kipitfit, kipitrek), and a guest needs no friendship. Members who aren't friends, or stop being, stay. Two
-people with a block between them, made at kipitid or in another app, can't add each other; the spaces they already share
-stay as they are. People's kipitid pictures show too (kipitid 0.10.0 or later, for blocks as well). Alone, kipitspend has
-no friends, blocks nor pictures, and lists everyone. The first start of a version that knows friends brings them from kipitid on
-its own; until that is done, the form says they are loading.
+Connected to kipitid, you can add only your friends to a shared space; a guest needs no friendship. The **Friends** page
+makes them: send someone your link, or paste theirs, and one asks and the other accepts. It also has your requests, with
+their count in the navigation, and who you blocked. Friends and blocks are kipitid's, so they hold in every kipit app,
+and those made in another one show here. Being friends shows nothing of anyone's money, and someone's link shows their
+name and picture, never their email. Only accounts linked to kipitid can be friends. Members who aren't friends, or stop
+being, stay. Two people with a block between them can't add each other; the spaces they already share stay as they are.
+People's kipitid pictures show too (kipitid 0.10.0 or later, for blocks as well). Alone, kipitspend has no friends,
+blocks nor pictures, so no Friends page, and lists everyone. The first start of a version that knows friends brings them
+from kipitid on its own; until that is done, the form says they are loading.
 
 Once kipitid's sync wrote its database, kipitspend starts connected to kipitid only, until it leaves it.
 
@@ -247,6 +250,11 @@ catalogs.
 | GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
 | PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
 | GET | `/api/people` | session | Who you can make a member of a shared space: `{id, name}`. Connected to kipitid, your friends (`friends_loading` until its first sync is done); otherwise everyone. |
+| GET | `/api/social/connections` | session | Connected to kipitid only, as the rest of `/api/social` but the pictures: `{friends, incoming, outgoing}`, each `{id, name, picture?}`. |
+| GET | `/api/social/people/{id}` | session | Someone by the id in their link: `{user: {id, name, picture?}, relation}`; `visibility` and `canView` are the shared module's and say the same of everyone. |
+| PUT DELETE | `/api/social/friends/{id}` | session | Asks, or accepts their request: `{relation}`; unfriends, cancels or declines. `kipitid_failed` when kipitid doesn't answer, `friends_need_kipitid` for an account not linked to it. |
+| GET | `/api/social/blocks` | session | Who you blocked. |
+| PUT DELETE | `/api/social/blocks/{id}` | session | Blocks; unblocks. |
 | GET PATCH DELETE | `/api/spaces/{space}` | session | A shared space (`personal_space` for a personal one): `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one with POST `/api/spaces`, you first; `monthly` is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId, role?}` (an editor unless given) or a guest's `{name}`, with a `weight` (1–100). PATCH `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}` and DELETE (for everyone, its money too) are an owner's. |
 | POST | `/api/spaces/{space}/leave` | session | Leaves it, staying a guest by name. A space nobody is left in goes; its last owner can't leave while others are in (`last_owner`). |
 | POST | `/api/spaces/{space}/members` | session | An owner adds a member: someone `/api/people` lists, or a guest. Anyone else is refused as an id nobody has (`invalid_member`). |

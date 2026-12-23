@@ -26,10 +26,10 @@ The UI as drawn: `docs/mockups/features.html` (open it in a browser). Its emoji 
 ## Screens
 
 Designed for both layouts. **Desktop (≥ 1024 px):** kipitidy's sidebar (Overview, Activity, Budgets, Recurring,
-Categories; then Groups in phase 2; Import / export and Settings at the bottom) and the page beside it, using the
-width: stat cards in a row, tables, two columns. **Phone (390×844):** a bottom tab bar (Overview, Activity, Budgets,
-Groups in phase 2, More), a floating Add button, dialogs as bottom sheets (`responsive-sheet`). More holds Recurring,
-Categories, Import / export and Settings.
+Categories; then Groups in phase 2; Friends once connected to kipitid, Import / export and Settings at the bottom)
+and the page beside it, using the width: stat cards in a row, tables, two columns. **Phone (390×844):** a bottom tab bar (Overview, Activity, Budgets,
+Friends once connected to kipitid, Groups in phase 2, More), a floating Add button, dialogs as bottom sheets
+(`responsive-sheet`). More holds Recurring, Categories, Import / export and Settings.
 
 - **Overview** (home) — a month picker; four figures: income, spent (with the change against the month before),
   left (income − spent, a bar of the share spent), budget left (of the overall limit, days left); a chart of money in
@@ -269,13 +269,16 @@ web/
 - SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
 - Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
   `kipitid/client`. Who can be added to a shared space
-  is decided in one place, `groups.Service.People`: friends when connected to kipitid, whose sync brings them (made in
-  the other apps), else everyone, as nobody could make friends. Anyone else is refused as an unknown id. It applies to
+  is decided in one place, `groups.Service.People`: friends when connected to kipitid, whose sync brings them,
+  else everyone, as nobody could make friends. Anyone else is refused as an unknown id. It applies to
   adding someone only: members stay whatever becomes of the friendship, and guests need none. Two people with a block
-  between them, whoever made it, can't add each other; the spaces they share stay as they are. Nobody blocks from
-  kipitspend: it is done at kipitid or in another app, and the sync brings it. Alone there is no blocking: everyone is
-  listed then, so someone missing from the list would know, and a space can be left. Leaving kipitid keeps the blocks
-  made there; lifting one takes connecting again.
+  between them, whoever made it, can't add each other; the spaces they share stay as they are.
+- Friends: connected, the shared `social` module's routes and `@kipit-labs/social`'s UI, on a Friends page (a tab on
+  phones, so its count of requests shows). Requests and blocks go to kipitid, and the sync brings them back; those with
+  an account kipitid doesn't know are the app's own (`kipitid.Friends`). A person is a name and a picture there, friend
+  or not: everyone's profile says it is private, so a block doesn't show. Alone there are no friends and no blocking:
+  everyone is listed then, so someone missing from the list would know, and a space can be left. Leaving kipitid keeps
+  the blocks made there; lifting one takes connecting again.
 - Pictures are kipitid's: `users.picture` is the version of a person's, and kipitspend serves it to anyone signed in
   (`socialhttp`'s `ServePicture`). Without one, or without kipitid, the avatar is the generated one, a guest's always; a
   share link carries no picture.
@@ -296,8 +299,8 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, … | as kipitchat | the accounts module's tables; kipitspend's columns: `home_currency`, `time_zone`, `week_start` |
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
-| `friendships` | user_a, user_b, requested_by, created_at, accepted_at | one row per pair, the lower id first; written by kipitid's sync alone; NULL `accepted_at`: a request. Kept when the app leaves kipitid, unused there |
-| `blocks` | blocker_id, blocked_id, created_at | one row per person blocking another; written by kipitid's sync alone; still holds once the app left kipitid |
+| `friendships` | user_a, user_b, requested_by, created_at, accepted_at | one row per pair, the lower id first; written by kipitid's sync; NULL `accepted_at`: a request. Kept when the app leaves kipitid, unused there |
+| `blocks` | blocker_id, blocked_id, created_at | one row per person blocking another; written by kipitid's sync, or here for an account not linked to it; still holds once the app left kipitid |
 | `payment_methods` | id, owner_id, name, name_key, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
 | `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
 | `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |

@@ -1,9 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMe as useAccount } from "@kipit-labs/accounts";
 
 import { api, type User } from "./api";
 
 /** The sign-in state with kipitspend's own fields; the accounts package reads the same query. */
 export const authQuery = { queryKey: ["auth"], queryFn: api.authState, staleTime: Infinity } as const;
+
+/** Whether there are friends to make: connected to kipitid, which holds them. */
+export const useFriendsOn = () => !!useQuery(authQuery).data?.account;
 
 /** Pages only for the signed out: App shows them instead of the router's. */
 export const signedOutPaths = ["/login", "/register", "/forgot-password", "/link-account"];

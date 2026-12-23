@@ -19,8 +19,8 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/config"
 )
 
-// The reads kipitspend makes of people one shares no space with: the list to pick from, and each way to add someone by
-// their id. An AI agent has none: its tools show a space's members, and add nobody.
+// The reads kipitspend makes of people one shares no space with: friends, a person found by their link, the list to pick
+// from, and each way to add someone by their id. An AI agent has none: its tools show a space's members, and add nobody.
 func TestBlockedPeople(t *testing.T) {
 	socialtest.RunBlocked(t, func(t *testing.T) socialtest.BlockedFixture {
 		w := connected(t)
@@ -52,6 +52,12 @@ func TestBlockedPeople(t *testing.T) {
 			Befriend: func(a, b string) { must(w.k.Befriend(subject[a], subject[b], true)) },
 			Block:    func(a, b string) { must(w.k.Block(subject[a], subject[b])) },
 			Reads: []socialtest.BlockedRead{
+				{Name: "their link", Names: true, Read: add(func(c *client, _ groupJSON, other string) response {
+					return c.do("GET", "/api/social/people/"+other, nil, nil)
+				})},
+				{Name: "the friends", Read: add(func(c *client, _ groupJSON, _ string) response {
+					return c.do("GET", "/api/social/connections", nil, nil)
+				})},
 				{Name: "the people to add", Read: add(func(c *client, _ groupJSON, _ string) response { return c.do("GET", "/api/people", nil, nil) })},
 				{Name: "a new space with them", Read: add(func(c *client, _ groupJSON, other string) response {
 					return c.do("POST", "/api/spaces", trip(map[string]any{"userId": other}), nil)

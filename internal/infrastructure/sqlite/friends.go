@@ -10,8 +10,9 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
 
-// The store as social.Repo: kipitid's friendships and blocks, which its sync alone writes (SyncedFriendships). They stay
-// when the app leaves kipitid: nothing reads the friendships then, the blocks still hold.
+// The store as social.Repo: kipitid's friendships and blocks, which its sync writes (SyncedFriendships); the app writes
+// only what kipitid can't know (kipitid.Friends). They stay when the app leaves kipitid: nothing reads the friendships
+// then, the blocks still hold.
 var _ social.Repo = (*Store)(nil)
 
 // friendshipRow is one per pair, the lower id first.

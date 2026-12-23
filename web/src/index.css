@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@kipit-labs/kipitidy/theme.css";
 @import "@kipit-labs/accounts/accounts.css";
+@import "@kipit-labs/social/social.css";
 
 /* Lime primary (#a3e635), kipitspend's slot among the kipit-labs dots: the K's upper arm. Light mode uses a deep lime
    so white text on buttons stays readable (7.5:1); dark mode uses it as is, with dark text (13:1). */

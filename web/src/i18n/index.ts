@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { accountsNamespace, accountsResources } from "@kipit-labs/accounts";
+import { socialNamespace, socialResources } from "@kipit-labs/social";
 
 import en from "@/locales/en.json";
 import fr from "@/locales/fr.json";
@@ -36,8 +37,8 @@ function initialLanguage(): Language {
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: en, [accountsNamespace]: accountsResources.en },
-    fr: { translation: fr, [accountsNamespace]: accountsResources.fr },
+    en: { translation: en, [accountsNamespace]: accountsResources.en, [socialNamespace]: socialResources.en },
+    fr: { translation: fr, [accountsNamespace]: accountsResources.fr, [socialNamespace]: socialResources.fr },
   },
   lng: initialLanguage(),
   fallbackLng: "en",
@@ -46,6 +47,10 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
   interpolation: { escapeValue: false },
 });
+
+// kipitspend's wording over the shared friends strings, which speak of posts.
+i18n.addResourceBundle("en", socialNamespace, en.social, true, true);
+i18n.addResourceBundle("fr", socialNamespace, fr.social, true, true);
 
 if (typeof document !== "undefined") {
   const applyLanguage = (lng: string) => (document.documentElement.lang = lng);
