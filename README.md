@@ -142,6 +142,11 @@ deleting an account deletes all its money data. Whoever signs in at kipitid has 
 admin rights there: the People page gives them no password or recovery link and no admin rights, and a ban, a sign-out
 or a removal made on it is kipitspend's only.
 
+Connected to kipitid, you can add only your friends to a shared space; friends are made in the other kipit apps
+(kipitchat, kipitfit, kipitrek), and a guest needs no friendship. Members who aren't friends, or stop being, stay. Alone,
+kipitspend has no friends and lists everyone. The first start of a version that knows friends brings them from kipitid on
+its own; until that is done, the form says they are loading.
+
 Once kipitid's sync wrote its database, kipitspend starts connected to kipitid only, until it leaves it.
 
 ### Leaving kipitid
@@ -173,7 +178,7 @@ refused or interrupted changes nothing.
 
 To come back, set the same issuer again and restart. Whoever has no password or passkey here signs in at kipitid as
 before; the others are asked to link their account once. Profiles are kipitid's again. A ban taken over when leaving stays
-until an admin lifts it here too.
+until an admin lifts it here too. While kipitspend is off kipitid, everyone can be added to a shared space, friend or not.
 
 ## Architecture
 
@@ -238,10 +243,10 @@ catalogs.
 | GET | `/api/spaces/{space}/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
 | GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
 | PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
-| GET | `/api/people` | session | Who can be made a member of a shared space: `{id, name}`. |
+| GET | `/api/people` | session | Who you can make a member of a shared space: `{id, name}`. Connected to kipitid, your friends (`friends_loading` until its first sync is done); otherwise everyone. |
 | GET PATCH DELETE | `/api/spaces/{space}` | session | A shared space (`personal_space` for a personal one): `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one with POST `/api/spaces`, you first; `monthly` is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId, role?}` (an editor unless given) or a guest's `{name}`, with a `weight` (1–100). PATCH `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}` and DELETE (for everyone, its money too) are an owner's. |
 | POST | `/api/spaces/{space}/leave` | session | Leaves it, staying a guest by name. A space nobody is left in goes; its last owner can't leave while others are in (`last_owner`). |
-| POST | `/api/spaces/{space}/members` | session | An owner adds a member. |
+| POST | `/api/spaces/{space}/members` | session | An owner adds a member: someone `/api/people` lists, or a guest. Anyone else is refused as an id nobody has (`invalid_member`). |
 | PATCH DELETE | `/api/spaces/{space}/members/{member}` | session | An owner's: `{weight?, role?, name?, userId?}` (a guest's name, or the person a guest is, then an editor); removes one no entry names (`member_used`). The last owner stays one (`last_owner`). |
 | GET POST | `/api/spaces/{space}/ledger` | session | The entries with who paid and their shares, and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; an editor's `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. Until every page works in any space, a shared space's `…/entries` writes are refused (`shared_space_entry`). |
 | PUT DELETE | `/api/spaces/{space}/ledger/{entry}` | session | An editor replaces; deletes. |

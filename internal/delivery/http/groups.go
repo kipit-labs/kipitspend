@@ -11,7 +11,7 @@ import (
 // their shares, by month), rules and share links.
 func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 	mux.HandleFunc("GET /api/people", func(w http.ResponseWriter, r *http.Request) {
-		list, err := gs.People(r.Context())
+		list, err := gs.People(r.Context(), a.me(r).ID)
 		a.reply(w, http.StatusOK, list, err)
 	})
 	mux.HandleFunc("POST /api/spaces", func(w http.ResponseWriter, r *http.Request) {

@@ -77,6 +77,10 @@ type GroupRepository interface {
 	DeleteRule(ctx context.Context, user, group, id string) error
 	// ListPeople are everyone of this instance not banned, by name.
 	ListPeople(ctx context.Context) ([]Person, error)
+	// ListFriends are the user's friends not banned, by name: friendships kipitid holds, both having agreed.
+	ListFriends(ctx context.Context, user string) ([]Person, error)
+	// FriendsSynced is whether kipitid's friendships are all here: not before its first sync is done.
+	FriendsSynced(ctx context.Context) (bool, error)
 }
 
 // Rule says what the members a spent entry is for owe, instead of their weights: Brackets of the amount, applied as

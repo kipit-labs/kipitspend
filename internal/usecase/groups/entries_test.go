@@ -59,7 +59,7 @@ func newWorld() (*Service, *world) {
 	w := &world{g: domain.Group{ID: "g", Name: "Home", Currency: "EUR", Members: []domain.Member{
 		{ID: "m-ana", UserID: "ana", Role: domain.Owner, Weight: 3}, {ID: "m-bo", UserID: "bo", Role: domain.Editor, Weight: 2},
 		{ID: "m-sam", Name: "Sam", Weight: 1}}}}
-	return NewService(Repos{Groups: w, Entries: w, Links: w}, clock{time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)}), w
+	return NewService(Repos{Groups: w, Entries: w, Links: w}, clock{time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)}, false), w
 }
 
 // An entry names members of the group and the kind's fields only; a spent one is for some members or all.

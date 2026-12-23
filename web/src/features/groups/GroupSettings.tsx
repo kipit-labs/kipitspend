@@ -7,7 +7,6 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
-import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import {
   ResponsiveSheet,
   ResponsiveSheetContent,
@@ -22,7 +21,8 @@ import { api, ROLES, type Group, type Member, type MemberInput, type Role } from
 import { useMe } from "@/lib/auth";
 import { digits, formatInput, parseAmount } from "@/lib/money";
 
-import { refreshGroup, usePeople, useRole } from "./queries";
+import { AddPerson } from "./AddPerson";
+import { refreshGroup, useRole } from "./queries";
 import { Rules } from "./Rules";
 import { ShareLinks } from "./ShareLinks";
 
@@ -143,7 +143,6 @@ function Members({ group: g }: { group: Group }) {
   const { t } = useTranslation();
   const me = useMe();
   const qc = useQueryClient();
-  const people = (usePeople().data ?? []).filter((p) => !g.members.some((m) => m.userId === p.id));
   const [guest, setGuest] = useState("");
   const done = () => refreshGroup(qc);
   const add = useMutation({ mutationFn: (m: MemberInput) => api.addMember(g.id, m), onSuccess: done });
@@ -199,14 +198,7 @@ function Members({ group: g }: { group: Group }) {
           </li>
         ))}
       </ul>
-      {people.length > 0 && (
-        <FloatingSelect
-          label={t("groups.addPerson")}
-          value=""
-          onValueChange={(userId) => add.mutate({ userId })}
-          options={people.map((p) => ({ value: p.id, label: p.name }))}
-        />
-      )}
+      <AddPerson taken={g.members.map((m) => m.userId)} onAdd={(p) => add.mutate({ userId: p.id })} />
       <div className="flex items-start gap-2">
         <FloatingInput label={t("groups.guestName")} maxLength={60} autoComplete="off" value={guest} onChange={(e) => setGuest(e.target.value)} className="flex-1" />
         <Button

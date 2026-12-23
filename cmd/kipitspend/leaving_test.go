@@ -72,6 +72,11 @@ func newLeaving(t *testing.T) *leaving {
 	for subject, name := range people {
 		k.SetUser(kipitid.User{Subject: subject, Name: name})
 	}
+	for _, friend := range []string{"sub-bo", "sub-cy", "sub-eve"} { // Ana shares the flat with them
+		if err := k.Befriend("sub-ana", friend, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	l.pull()
 	for subject := range people {
 		u, err := l.bySubject(subject)
@@ -98,15 +103,6 @@ func newLeaving(t *testing.T) *leaving {
 	k.SignOutEverywhere("sub-bo")
 	l.pull()
 	return l
-}
-
-func (l *leaving) idOf(subject string) string {
-	l.t.Helper()
-	u, err := l.bySubject(subject)
-	if err != nil {
-		l.t.Fatal(err)
-	}
-	return u.ID
 }
 
 func day(days int) string { return time.Now().UTC().AddDate(0, 0, days).Format(time.DateOnly) }

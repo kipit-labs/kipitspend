@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/social"
 	"github.com/uptrace/bun"
 )
 
@@ -23,7 +24,7 @@ func (s *Store) Left(ctx context.Context) (bool, error) {
 }
 
 // Leave takes the app off kipitid, as accounts.Kipitid says. The AI agents of those it signed in are disconnected, as
-// when an account is signed out everywhere (DeleteUserSessions).
+// when an account is signed out everywhere (DeleteUserSessions). Friendships stay as they are.
 func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		// Written first: the transaction holds the database's write lock from here, so a server still running can't write
@@ -117,4 +118,21 @@ func (s *Store) synced(ctx context.Context, write func(ctx context.Context, tx b
 		}
 		return write(ctx, tx)
 	})
+}
+
+// SyncedFriendships is the store as the social.Repo of kipitid's sync.
+type SyncedFriendships struct{ *Store }
+
+func (s SyncedFriendships) CreateFriendship(ctx context.Context, f social.Friendship) error {
+	return s.synced(ctx, func(ctx context.Context, tx bun.Tx) error { return createFriendship(ctx, tx, f) })
+}
+
+func (s SyncedFriendships) AcceptFriendship(ctx context.Context, requesterID, addresseeID string, at time.Time) error {
+	return s.synced(ctx, func(ctx context.Context, tx bun.Tx) error {
+		return acceptFriendship(ctx, tx, requesterID, addresseeID, at)
+	})
+}
+
+func (s SyncedFriendships) DeleteFriendship(ctx context.Context, a, b string) error {
+	return s.synced(ctx, func(ctx context.Context, tx bun.Tx) error { return deleteFriendship(ctx, tx, a, b) })
 }

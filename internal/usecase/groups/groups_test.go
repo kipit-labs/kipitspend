@@ -72,7 +72,7 @@ func access(id string, role domain.Role) domain.Access {
 
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{people: []domain.Person{{ID: "ana", Name: "Ana"}, {ID: "bo", Name: "Bo"}}}
-	return NewService(Repos{Groups: f, Entries: fakeEntries{}}, clock{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC)}), f
+	return NewService(Repos{Groups: f, Entries: fakeEntries{}}, clock{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC)}, false), f
 }
 
 func field(t *testing.T, err error, code, want string) {
@@ -243,7 +243,7 @@ func TestLastOwner(t *testing.T) {
 
 // Every call of a shared space refuses a personal space, and those above a viewer refuse one, before any store.
 func TestRefusals(t *testing.T) {
-	s := NewService(Repos{}, clock{})
+	s := NewService(Repos{}, clock{}, false)
 	two := func(_ any, err error) error { return err }
 	calls := map[string]func(ac domain.Access) error{
 		"get":           func(ac domain.Access) error { return two(s.Get(ctx, ac)) },

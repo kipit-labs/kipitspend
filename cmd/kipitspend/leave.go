@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	kipitidclient "github.com/kipit-labs/kipitid/client"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
@@ -78,7 +79,7 @@ func leaveKipitid(ctx context.Context, cfg config.Config, st *sqlite.Store, emai
 		// People of a provider that isn't kipitid would be left with no way in.
 		if cur, err := st.People(issuer).Cursor(ctx); err != nil {
 			return err
-		} else if cur.Epoch == "" {
+		} else if cur == (kipitidclient.Cursor{}) {
 			return errors.New("this database never connected to kipitid: nothing to leave")
 		}
 	}
