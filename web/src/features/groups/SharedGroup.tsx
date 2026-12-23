@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link2Off } from "lucide-react";
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { Loading } from "@kipit-labs/kipitidy/loading";
+import { usePageTitle } from "@kipit-labs/kipitidy/page-title";
 import { PageBody, TopBar } from "@kipit-labs/kipitidy/top-bar";
 
 import { MonthPicker, Segmented } from "@/features/entries/parts";
 import { api, ApiError } from "@/lib/api";
 import { thisMonth } from "@/lib/dates";
-import { setTitle } from "@/lib/title";
 
 import { Activity } from "./Group";
 import { Members } from "./Members";
@@ -30,9 +30,7 @@ export function SharedGroup() {
   const name = shared.data?.group.name;
   // Adjusted while rendering: the answer for this month says the group isn't month by month.
   if (monthly && shared.data?.group.monthly === false) setMonthly(false);
-  useEffect(() => {
-    if (name) setTitle(name);
-  }, [name]);
+  usePageTitle(name);
 
   if (shared.isPending) return <Loading className="min-h-svh items-center" />;
   if (!shared.data)

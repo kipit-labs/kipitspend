@@ -68,4 +68,8 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Aperçu", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Aperçu · kipitspend");
+  await page.getByRole("navigation", { name: "Principal", exact: true }).getByRole("link", { name: "Activité", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Activité", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Activité · kipitspend");
 });
