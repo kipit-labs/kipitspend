@@ -9,24 +9,19 @@ import { EntrySheet } from "./EntrySheet";
 export function AddEntry({ floating = false }: { floating?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  return (
-    <>
-      {floating ? (
-        <Button
-          size="icon"
-          aria-label={t("entry.add")}
-          onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
-        >
-          <Plus className="size-6" />
-        </Button>
-      ) : (
-        <Button onClick={() => setOpen(true)} className="max-md:hidden">
-          <Plus />
-          {t("entry.add")}
-        </Button>
-      )}
-      <EntrySheet open={open} onOpenChange={setOpen} />
-    </>
+  const button = floating ? (
+    <Button
+      size="icon"
+      aria-label={t("entry.add")}
+      className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
+    >
+      <Plus className="size-6" />
+    </Button>
+  ) : (
+    <Button className="max-md:hidden">
+      <Plus />
+      {t("entry.add")}
+    </Button>
   );
+  return <EntrySheet trigger={button} open={open} onOpenChange={setOpen} />;
 }

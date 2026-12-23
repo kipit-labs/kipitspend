@@ -17,7 +17,7 @@ import { EntrySheet } from "@/features/entries/EntrySheet";
 import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
 import { currencyOptions } from "@/lib/currencies";
-import { api, type Entry, type Overview as Data } from "@/lib/api";
+import { api, keepInSpace, type Entry, type Overview as Data } from "@/lib/api";
 import { authQuery, useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { daysLeft, formatDate, formatMonth, thisMonth } from "@/lib/dates";
@@ -27,10 +27,10 @@ import { formatMoney } from "@/lib/money";
 export function Overview() {
   const { t } = useTranslation();
   const [month, setMonth] = useState(thisMonth);
-  const o = useQuery({ queryKey: ["overview", month], queryFn: () => api.overview(month) });
+  const o = useQuery({ queryKey: ["overview", month], queryFn: () => api.overview(month), placeholderData: keepInSpace });
   // A shared space's entries are added in its ledger, in its own currency.
   const { shared } = useCurrentSpace();
-  const empty = !shared && o.data && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
+  const empty = !shared && o.data && !o.isPlaceholderData && month === thisMonth() && o.data.latest.length === 0 && o.data.months.every((m) => !m.income && !m.expense);
   return (
     <>
       <TopBar crumbs={[{ label: t("nav.overview") }]} actions={shared ? undefined : <AddEntry />} />

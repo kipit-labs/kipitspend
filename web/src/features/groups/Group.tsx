@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Plus, Settings, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Settings, Wallet } from "lucide-react";
 import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
@@ -16,6 +16,7 @@ import { formatDate, thisMonth } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
+import { AddGroupEntry } from "./AddGroupEntry";
 import { GroupSettings } from "./GroupSettings";
 import { GroupEntrySheet } from "./GroupEntrySheet";
 import { Standing } from "./Standing";
@@ -40,7 +41,6 @@ export function Group() {
   const [settings, setSettings] = useState(false);
   const { canWrite } = useRole(g?.members);
   if (!g || !data) return <TopBar crumbs={[{ label: "" }]} />;
-  const add = () => setSheet({});
   return (
     <>
       <TopBar
@@ -60,12 +60,7 @@ export function Group() {
             <Button variant="outline" size="icon" aria-label={t("groups.settings")} onClick={() => setSettings(true)}>
               <Settings />
             </Button>
-            {canWrite && (
-              <Button onClick={add} className="max-md:hidden">
-                <Plus />
-                {t("groupEntry.addShort")}
-              </Button>
-            )}
+            {canWrite && <AddGroupEntry group={g} />}
           </>
         }
       />
@@ -85,16 +80,7 @@ export function Group() {
         ) : (
           <Members group={g} summary={data.summary} month={g.monthly ? month : undefined} entries={data.entries.length} me={me} onRecord={canWrite ? (start) => setSheet({ start }) : undefined} />
         )}
-        {canWrite && (
-          <Button
-            size="icon"
-            aria-label={t("groupEntry.add", { group: g.name })}
-            onClick={add}
-            className="fixed right-4 bottom-[calc(var(--tab-bar-height)+1rem)] z-30 size-14 rounded-full shadow-lg md:hidden"
-          >
-            <Plus className="size-6" />
-          </Button>
-        )}
+        {canWrite && <AddGroupEntry group={g} floating />}
         <GroupSettings group={g} open={settings} onOpenChange={setSettings} />
         <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
       </PageBody>

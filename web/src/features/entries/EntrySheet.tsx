@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { enGB, fr } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import {
   ResponsiveSheetFooter,
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
+  ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
 import { currencyOptions } from "@/lib/currencies";
@@ -38,17 +39,20 @@ type SheetProps = {
   template?: Recurring;
   /** A new template: Repeat on, and no switch for it. */
   repeat?: boolean;
+  /** The button that opens it, which gets the focus back once closed. */
+  trigger?: ReactNode;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 };
 
 /** Adds an entry or a recurring one, or edits `entry` or `template`: a bottom sheet on phones, a dialog from md. Enter
  * saves, Shift+Enter saves and keeps the form open for another. */
-export function EntrySheet({ entry, template, repeat, open, onOpenChange }: SheetProps) {
+export function EntrySheet({ entry, template, repeat, trigger, open, onOpenChange }: SheetProps) {
   const { t } = useTranslation();
   const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "entry.edit" : "entry.add";
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
+      {trigger && <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>}
       <ResponsiveSheetContent>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t(title)}</ResponsiveSheetTitle>
@@ -77,7 +81,7 @@ type Form = {
   unit: Unit;
 };
 
-function Fields({ entry, template, repeat, close }: Omit<SheetProps, "open" | "onOpenChange"> & { close: () => void }) {
+function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" | "open" | "onOpenChange"> & { close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const home = useMe().homeCurrency;
