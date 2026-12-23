@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { api, ROLES, type Group, type Member, type MemberInput, type Role } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useFocusBack } from "@/lib/focusBack";
 import { digits, formatInput, parseAmount } from "@/lib/money";
 
 import { AddPerson } from "./AddPerson";
@@ -31,9 +32,10 @@ import { ShareLinks } from "./ShareLinks";
  * rules and links; deleting it. Anyone may leave it. Members change at once, the rest on Save. */
 export function GroupSettings({ group: g, open, onOpenChange }: { group: Group; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
+  const focusBack = useFocusBack(open);
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
-      <ResponsiveSheetContent>
+      <ResponsiveSheetContent onCloseAutoFocus={focusBack}>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t("groups.settings")}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription>{g.name}</ResponsiveSheetDescription>

@@ -33,6 +33,7 @@ import {
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { today } from "@/lib/dates";
+import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
 import { digits, formatInput, formatMoney, parseAmount, split } from "@/lib/money";
 
@@ -60,10 +61,11 @@ type Props = {
 export function GroupEntrySheet({ group, entry, start, template, repeat, trigger, open, onOpenChange }: Props) {
   const { t } = useTranslation();
   const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "groupEntry.edit" : "groupEntry.add";
+  const focusBack = useFocusBack(open);
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       {trigger && <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>}
-      <ResponsiveSheetContent>
+      <ResponsiveSheetContent onCloseAutoFocus={trigger ? undefined : focusBack}>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t(title, { group: group.name })}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("groupEntry.description")}</ResponsiveSheetDescription>

@@ -15,6 +15,7 @@ import {
 import { categoriesQuery } from "@/features/entries/queries";
 import { api, type Category, type CategoryEdit, type Kind } from "@/lib/api";
 import { cls } from "@/lib/cls";
+import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcons, PALETTE } from "@/lib/icons";
 
 /** Adds a category of kind, or edits `category`: name, icon, colour, archived. */
@@ -30,9 +31,10 @@ export function CategorySheet({
   onOpenChange: (o: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const focusBack = useFocusBack(open);
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
-      <ResponsiveSheetContent>
+      <ResponsiveSheetContent onCloseAutoFocus={focusBack}>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{category ? category.name : t(`categories.newOf.${kind}`)}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("categories.description")}</ResponsiveSheetDescription>
