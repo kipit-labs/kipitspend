@@ -249,7 +249,6 @@ internal/
     users/           kipitspend's own profile rules (home currency, time zone, week start)
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
-    security/        bcrypt and TOTP sealing for accounts, as kipitchat
   delivery/http/     handlers, api.go (apiCodes), the embedded web app, security headers
 web/
   src/features/      overview, entries, budgets, recurring, categories, imports, settings

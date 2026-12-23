@@ -4,6 +4,9 @@ import (
 	"net/netip"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 func TestPrefixes(t *testing.T) {
@@ -77,5 +80,30 @@ func TestOIDC(t *testing.T) {
 	t.Setenv("KIPITSPEND_OIDC_CLIENT_SECRET", "secret")
 	if c, err := Load(); err != nil || c.OIDCIssuer != "https://id.example.com" || !c.LocalLoginOff {
 		t.Errorf("connected: %+v %v", c, err)
+	}
+}
+
+// Admins need a second factor unless the setting says exactly false: a typo keeps it on.
+func TestAdminMFA(t *testing.T) {
+	for v, optional := range map[string]bool{"": false, "true": false, "no": false, "False": false, "false": true} {
+		t.Setenv("KIPITSPEND_ADMIN_MFA", v)
+		if c, err := Load(); err != nil || c.AdminMFAOptional != optional {
+			t.Errorf("%q: optional %v, %v", v, c.AdminMFAOptional, err)
+		}
+	}
+}
+
+func TestAuditRetention(t *testing.T) {
+	for v, keep := range map[string]time.Duration{"": accounts.DefaultAuditRetention, "30": 30 * 24 * time.Hour, "0": accounts.KeepAudit} {
+		t.Setenv("KIPITSPEND_AUDIT_RETENTION_DAYS", v)
+		if c, err := Load(); err != nil || c.AuditRetention != keep {
+			t.Errorf("%q: %v, %v", v, c.AuditRetention, err)
+		}
+	}
+	for _, v := range []string{"-1", "a year", "1y", "99999999"} {
+		t.Setenv("KIPITSPEND_AUDIT_RETENTION_DAYS", v)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q was taken", v)
+		}
 	}
 }

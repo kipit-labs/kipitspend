@@ -18,12 +18,12 @@ import (
 
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountstest"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/passkeys"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
@@ -58,7 +58,7 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	cfg := config.Config{SetupToken: "setup", AppURL: "http://example.com"}
 	set(&cfg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	pk, err := passkeys.New(cfg.AppURL)
+	pk, err := passkeys.New(cfg.AppURL, "kipitspend")
 	if err != nil {
 		t.Fatal(err)
 	}

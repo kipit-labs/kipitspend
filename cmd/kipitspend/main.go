@@ -18,6 +18,9 @@ import (
 
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
+	"github.com/kipit-labs/kipitid/accounts/smtp"
 	kipitidclient "github.com/kipit-labs/kipitid/client"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
@@ -26,9 +29,6 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/kipitid"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/passkeys"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/security"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
@@ -185,7 +185,8 @@ func deviceKey(ctx context.Context, st domain.SettingRepository) ([]byte, error)
 // accountOptions are the accounts module's options any use of it here needs, the leave command's too.
 func accountOptions(cfg config.Config, log *slog.Logger) accounts.Options[domain.User] {
 	return accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
-		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitspend", AppURL: cfg.AppURL}
+		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitspend", AppURL: cfg.AppURL,
+		AuditRetention: cfg.AuditRetention}
 }
 
 func homeProvider(issuer string) *accounts.Provider {
@@ -198,8 +199,9 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	opts := accountOptions(cfg, log)
 	opts.SetupToken, opts.SetupTokenName, opts.Registration = cfg.SetupToken, "KIPITSPEND_SETUP_TOKEN", cfg.RegistrationEnabled
 	opts.LocalOff, opts.KeyName = cfg.LocalLoginOff, "KIPITSPEND_SECRET_KEY"
+	opts.AdminMFAOptional = cfg.AdminMFAOptional
 	opts.Agents, opts.AgentScopes, opts.AgentDocument = st, mcp.Scopes, accountshttp.AgentDocument(cfg.AppURL)
-	if v, err := passkeys.New(cfg.AppURL); err != nil {
+	if v, err := passkeys.New(cfg.AppURL, "kipitspend"); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
 		opts.Passkeys = v
@@ -299,9 +301,9 @@ func runRecurring(ctx context.Context, rs *recurring.Service, log *slog.Logger) 
 
 // noSecondFactor logs, as an error, a server where admins can't open the admin pages: they need a second factor, and
 // none can be set up here. kipitspend starts all the same, as kipitid does: members aren't held back. With local login
-// off, admins are the provider's, and its second factor counts.
+// off, admins are the provider's, and its second factor counts; with KIPITSPEND_ADMIN_MFA=false they need none.
 func noSecondFactor(opts accounts.Options[domain.User], log *slog.Logger) {
-	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff {
+	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff && !opts.AdminMFAOptional {
 		log.Error("admins can't open the admin pages: they need a second factor and none can be set up. Set KIPITSPEND_SECRET_KEY " +
 			"(authenticator apps), or KIPITSPEND_APP_URL at a host name over HTTPS (passkeys)")
 	}
