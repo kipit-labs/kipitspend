@@ -2,7 +2,7 @@ import { useSignOut } from "@kipit-labs/accounts";
 import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { toast } from "sonner";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
@@ -105,6 +105,8 @@ export function Layout() {
       <div className="flex-1">
         <Outlet />
       </div>
+      {/* A link opens its page at the top; back and forward, where it was left. */}
+      <ScrollRestoration />
       {/* The import's steps end with their own buttons, where this one would sit; a shared space adds to itself. */}
       {!under(path, ["/import"]) && !path.startsWith("/spaces/") && <AddEntry floating />}
       <GroupSheet open={adding} onOpenChange={setAdding} />

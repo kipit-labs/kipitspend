@@ -11,7 +11,7 @@ import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
 import { TopBar } from "@/features/layout/TopBar";
-import { api, type Category, type Entry, type Kind, type PaymentMethod, type Totals } from "@/lib/api";
+import { api, keepInSpace, type Category, type Entry, type Kind, type PaymentMethod, type Totals } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, thisMonth } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -40,6 +40,7 @@ export function Activity() {
     queryFn: ({ pageParam }) => api.entries(filter, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (p) => p.next,
+    placeholderData: keepInSpace,
   });
   const entries = pages.data?.pages.flatMap((p) => p.entries) ?? [];
   const totals = pages.data?.pages[0].totals;

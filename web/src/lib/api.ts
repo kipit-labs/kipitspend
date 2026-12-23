@@ -1,5 +1,5 @@
 import type { Account, AuthState as AccountsState } from "@kipit-labs/accounts";
-import { hashKey, type QueryKey } from "@tanstack/react-query";
+import { hashKey, onlineManager, type QueryKey } from "@tanstack/react-query";
 
 import type { Bracket } from "./money";
 
@@ -229,6 +229,10 @@ const sp = (path: string) => `/spaces/${space}${path}`;
 /** The queries of sp's requests: one cache each per space, invalidated together by their key. */
 const perSpace = new Set(["overview", "entries", "recurring", "categories", "import-check"]);
 export const queryKeyHash = (key: QueryKey) => hashKey(perSpace.has(String(key[0])) ? [space, ...key] : key);
+/** placeholderData of such a query: its last answer stays while another month's or filter's loads, so the page doesn't
+ * shrink and scroll up. Never another space's; nor offline, where the wrong month's would stay. */
+export const keepInSpace = <T>(last: T | undefined, from?: { queryHash: string }) =>
+  onlineManager.isOnline() && from?.queryHash.startsWith(`[${JSON.stringify(space)},`) ? last : undefined;
 
 const query = (params: Record<string, string | undefined>) => {
   const q = new URLSearchParams(Object.entries(params).filter((p): p is [string, string] => !!p[1])).toString();

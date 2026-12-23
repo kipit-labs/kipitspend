@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { enGB, fr } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
@@ -14,6 +14,7 @@ import {
   ResponsiveSheetFooter,
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
+  ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
@@ -46,17 +47,20 @@ type Props = {
   /** The template edited, or a new one (repeat): a spent entry made every so often. */
   template?: Recurring;
   repeat?: boolean;
+  /** The button that opens it, which gets the focus back once closed. */
+  trigger?: ReactNode;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 };
 
 /** Adds an entry to a group, or edits one: spent (from the pot or paid by a member, for some or all), put in, or a
  * payment from one member to another. A spent one may repeat: then it is a template, edited here too. */
-export function GroupEntrySheet({ group, entry, start, template, repeat, open, onOpenChange }: Props) {
+export function GroupEntrySheet({ group, entry, start, template, repeat, trigger, open, onOpenChange }: Props) {
   const { t } = useTranslation();
   const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "groupEntry.edit" : "groupEntry.add";
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
+      {trigger && <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>}
       <ResponsiveSheetContent>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t(title, { group: group.name })}</ResponsiveSheetTitle>
@@ -71,7 +75,7 @@ export function GroupEntrySheet({ group, entry, start, template, repeat, open, o
 /** "" is the pot. */
 const POT = "";
 
-function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props, "trigger" | "open" | "onOpenChange"> & { close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const me = useMe();
