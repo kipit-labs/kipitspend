@@ -19,6 +19,7 @@ import { AdminAudit, AdminInvites, AdminLayout, AdminMembers } from "./features/
 import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
+import { Friends } from "./features/friends/Friends";
 import { Group } from "./features/groups/Group";
 import { SharedGroup } from "./features/groups/SharedGroup";
 import { Import } from "./features/imports/Import";
@@ -74,6 +75,7 @@ const router = createBrowserRouter([
       { path: "recurring", element: <Recurring /> },
       { path: "recurring/:id", element: <Schedule /> },
       { path: "categories", element: <Categories /> },
+      { path: "friends/:person?", element: <Friends /> },
       { path: "import", element: <Import /> },
       { path: "settings", element: <Me /> },
       {

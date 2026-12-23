@@ -3,6 +3,7 @@ package http
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
@@ -30,6 +34,31 @@ func TestFailCanceled(t *testing.T) {
 	a.fail(httptest.NewRecorder(), errors.New("disk full"))
 	if !strings.Contains(buf.String(), "level=ERROR") {
 		t.Error("a real failure isn't logged")
+	}
+}
+
+// kipitid down, or refusing a change, is no error of kipitspend's; the social rules' own errors keep their code.
+func TestFailKipitid(t *testing.T) {
+	var buf bytes.Buffer
+	a := &API{log: slog.New(slog.NewTextHandler(&buf, nil))}
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: refused", client.ErrUnavailable), "503 kipitid_failed"},
+		{&client.APIError{Status: http.StatusForbidden}, "503 kipitid_failed"},
+		{social.ErrUnblockFirst, "400 unblock_first"},
+	} {
+		w := httptest.NewRecorder()
+		a.fail(w, c.err)
+		var body struct{ Code string }
+		_ = json.NewDecoder(w.Body).Decode(&body)
+		if got := fmt.Sprint(w.Code, " ", body.Code); got != c.want {
+			t.Errorf("%v: %s, want %s", c.err, got, c.want)
+		}
+	}
+	if strings.Contains(buf.String(), "level=ERROR") {
+		t.Errorf("logged as an error: %s", buf.String())
 	}
 }
 

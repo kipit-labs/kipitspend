@@ -1,5 +1,5 @@
 import { useSignOut } from "@kipit-labs/accounts";
-import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound } from "lucide-react";
+import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
@@ -13,19 +13,22 @@ import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { AddEntry } from "@/features/entries/AddEntry";
+import { useRequests } from "@/features/friends/requests";
+import { SocialProvider } from "@/features/friends/SocialProvider";
 import { GroupSheet } from "@/features/groups/GroupSheet";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin, pictureOf } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { useFriendsOn, useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { useOnline } from "@/lib/online";
 
 /** Each nav entry of the space whose pages start with base ("" the personal one, /spaces/:id a shared one), with the
  * paths that are its pages; a path matches itself and what is under it, unless exact. `tab: false` entries sit under
- * More on phones. A shared space's activity is its ledger; importing is the personal space's alone, for now. */
-const navOf = (base: string) => [
+ * More on phones. A shared space's activity is its ledger; importing is the personal space's alone, for now. Friends,
+ * when connected to kipitid, is a tab too: its count of requests would not show under More. */
+const navOf = (base: string, friends: boolean) => [
   {
     items: [
       base
@@ -41,6 +44,7 @@ const navOf = (base: string) => [
   },
   {
     items: [
+      ...(friends ? [{ href: "/friends", icon: Users, label: "nav.friends", paths: ["/friends"] }] : []),
       ...(base ? [] : [{ href: "/import", icon: FolderInput, label: "nav.import", paths: ["/import"], tab: false }]),
       { href: "/settings", icon: Settings, label: "nav.settings", paths: ["/settings"], tab: false },
       { href: "/admin", icon: ShieldCheck, label: "nav.admin", paths: ["/admin"], tab: false },
@@ -53,7 +57,7 @@ const under = (path: string, paths: string[], exact?: boolean) =>
 
 /**
  * The signed-in app: an icon rail from md, a full sidebar from lg, a bottom tab bar on phones (Overview, Activity,
- * Budgets, the rest under More, the space switcher at its top).
+ * Budgets, Friends, the rest under More, the space switcher at its top).
  */
 export function Layout() {
   const { t } = useTranslation();
@@ -63,7 +67,8 @@ export function Layout() {
   useStartup();
   const [adding, setAdding] = useState(false);
   const { base } = useCurrentSpace();
-  const groups = navOf(base);
+  const groups = navOf(base, useFriendsOn());
+  const requests = useRequests();
   const nav: AppShellGroup[] = groups.map((g) => ({
     items: g.items
       .filter((i) => i.href !== "/admin" || isAdmin(me))
@@ -72,6 +77,7 @@ export function Layout() {
         label: t(label),
         current: path === i.href,
         active: under(path, paths, exact),
+        ...(i.href === "/friends" && requests > 0 && { badge: requests, badgeLabel: t("friends.requests", { count: requests }) }),
       })),
   }));
   const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths, "exact" in i && i.exact));
@@ -103,12 +109,15 @@ export function Layout() {
         {!online && <span className="block px-4 py-1.5">{t("errors.offlineStale")}</span>}
       </p>
       <div className="flex-1">
-        <Outlet />
+        <SocialProvider>
+          <Outlet />
+        </SocialProvider>
       </div>
       {/* A link opens its page at the top; back and forward, where it was left. */}
       <ScrollRestoration />
-      {/* The import's steps end with their own buttons, where this one would sit; a shared space adds to itself. */}
-      {!under(path, ["/import"]) && !path.startsWith("/spaces/") && <AddEntry floating />}
+      {/* The import's steps and one's link on Friends end with their own buttons, where this one would sit; a shared
+          space adds to itself. */}
+      {!under(path, ["/import", "/friends"]) && !path.startsWith("/spaces/") && <AddEntry floating />}
       <GroupSheet open={adding} onOpenChange={setAdding} />
     </AppShell>
   );

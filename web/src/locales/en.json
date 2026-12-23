@@ -16,6 +16,7 @@
     "budgets": "Budgets",
     "recurring": "Recurring",
     "categories": "Categories",
+    "friends": "Friends",
     "import": "Import and export",
     "settings": "Settings",
     "admin": "Members and invites",
@@ -223,6 +224,28 @@
     "active": "{{name}} active",
     "monthly": "A month, about"
   },
+  "friends": {
+    "requests_one": "{{count}} request",
+    "requests_other": "{{count}} requests",
+    "linkTitle": "Your link",
+    "linkDescription": "Send it to someone so they can add you.",
+    "copy": "Copy your link",
+    "copied": "Link copied",
+    "addTitle": "Add a friend",
+    "addDescription": "Paste the link they sent you. Friends can add each other to shared spaces. Being friends shows them nothing of your money.",
+    "linkLabel": "Their link",
+    "notALink": "This isn't a friend link.",
+    "notFound": "Nobody has this link.",
+    "you": "This is your own link: send it to a friend."
+  },
+  "social": {
+    "friends": {
+      "unfriendDescription": "You can't add each other to a shared space anymore. The ones you already share don't change."
+    },
+    "blocks": {
+      "description": "You can't add each other to a shared space anymore, and if you are friends, that ends, in all the kipit apps. The spaces you already share don't change. They aren't told."
+    }
+  },
   "errors": {
     "generic": "Something went wrong",
     "network": "Can't reach the server. Check your connection.",
@@ -244,6 +267,8 @@
     "invalid_member": "This member has an invalid {{field}}.",
     "member_taken": "This person is already a member.",
     "friends_loading": "Your friends are still loading: try again in a moment.",
+    "friends_need_kipitid": "Only people who sign in with kipitid can be friends.",
+    "kipitid_failed": "kipitid didn't take the change. Try again.",
     "member_used": "The group's entries name this member: they can't be removed.",
     "invalid_link": "A share link lasts 1 to 365 days, and a group has 20 at most.",
     "invalid_rule": "A rule needs a name and 1 to 10 brackets going up, each from 0 to 100 %, the last one with no limit.",
@@ -370,7 +395,8 @@
     "removeMember": "Remove {{name}}",
     "addPerson": "Add a person",
     "addFriend": "Add a friend",
-    "noFriends": "No friend to add. Friends are made in the other kipit apps, such as kipitchat, kipitfit or kipitrek. You can add a guest without being friends.",
+    "noFriends": "No friend to add. You can add a guest without being friends.",
+    "findFriends": "Add friends",
     "friendsLoading": "Your friends are still loading. You can add guests meanwhile.",
     "guestName": "A guest's name",
     "addGuest": "Add",

@@ -10,6 +10,7 @@ import (
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/accounts/smtp/smtptest"
 	"github.com/kipit-labs/kipitid/client/clienttest"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
@@ -105,6 +106,13 @@ var ownRoutes = map[string]access{
 	"PATCH /api/payment-methods/{id}":             member,
 	"GET /api/people":                             member,
 	"GET /api/social/people/{id}/picture":         member,
+	"GET /api/social/people/{id}":                 member,
+	"GET /api/social/connections":                 member,
+	"PUT /api/social/friends/{id}":                member,
+	"DELETE /api/social/friends/{id}":             member,
+	"GET /api/social/blocks":                      member,
+	"PUT /api/social/blocks/{id}":                 member,
+	"DELETE /api/social/blocks/{id}":              member,
 	"POST /api/spaces":                            member,
 	"GET /api/spaces/{space}":                     viewer,
 	"PATCH /api/spaces/{space}":                   owner,
@@ -126,6 +134,15 @@ var ownRoutes = map[string]access{
 	"POST /api/spaces/{space}/links":              owner,
 	"DELETE /api/spaces/{space}/links/{link}":     owner,
 	"GET /api/shared/{token}":                     public,
+}
+
+// The social module's routes are all listed, so one it adds can't go unchecked.
+func TestSocialRoutesListed(t *testing.T) {
+	for _, route := range socialhttp.Routes {
+		if _, ok := ownRoutes[route]; !ok {
+			t.Errorf("ownRoutes lacks %s", route)
+		}
+	}
 }
 
 // split is a route's method and path; MCP's has none, being any.
