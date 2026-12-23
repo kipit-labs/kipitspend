@@ -19,6 +19,7 @@ import { useCategories } from "@/features/entries/queries";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { api } from "@/lib/api";
 import { daysLeft, formatMonth, thisMonth } from "@/lib/dates";
+import { useFocusBack } from "@/lib/focusBack";
 import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 
 import { Meter } from "./Meter";
@@ -118,9 +119,10 @@ export function Budgets() {
 /** Sets or removes one monthly limit. */
 function LimitSheet({ editing, onClose }: { editing?: Editing; onClose: () => void }) {
   const { t } = useTranslation();
+  const focusBack = useFocusBack(!!editing);
   return (
     <ResponsiveSheet open={!!editing} onOpenChange={(o) => !o && onClose()}>
-      <ResponsiveSheetContent>
+      <ResponsiveSheetContent onCloseAutoFocus={focusBack}>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t("budgets.title", { name: editing?.name })}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("budgets.description")}</ResponsiveSheetDescription>

@@ -23,6 +23,7 @@ import { api, type Entry, type EntryInput, type Kind, type Recurring, type Unit 
 import { useMe } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
+import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
 import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
@@ -50,10 +51,11 @@ type SheetProps = {
 export function EntrySheet({ entry, template, repeat, trigger, open, onOpenChange }: SheetProps) {
   const { t } = useTranslation();
   const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "entry.edit" : "entry.add";
+  const focusBack = useFocusBack(open);
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       {trigger && <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>}
-      <ResponsiveSheetContent>
+      <ResponsiveSheetContent onCloseAutoFocus={trigger ? undefined : focusBack}>
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t(title)}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription className="sr-only">{t("entry.description")}</ResponsiveSheetDescription>
