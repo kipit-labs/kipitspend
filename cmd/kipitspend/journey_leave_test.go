@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -13,12 +14,12 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/smtp/smtptest"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/client/clienttest"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/smtp/smtptest"
 	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
@@ -316,6 +317,27 @@ func TestJourneyKipitidMembersActions(t *testing.T) {
 	want(t, "make admin", ana.do("PUT", path+"/groups/admin", nil, nil), http.StatusForbidden, "at_provider")
 	want(t, "ban", ana.do("PUT", path+"/ban", map[string]string{"reason": "spam"}, nil), http.StatusNoContent)
 	want(t, "bo, banned here", bo.do("GET", "/api/me", nil, nil), http.StatusUnauthorized)
+}
+
+// The leave writes to the audit log, which deletes the events older than the server is set to keep: no others.
+func TestLeaveKeepsTheAuditLog(t *testing.T) {
+	for keep, kept := range map[time.Duration]bool{accounts.KeepAudit: true, accounts.DefaultAuditRetention: false} {
+		w := connected(t)
+		w.signIn("sub-ana", "Ana")
+		w.pull()
+		old := accounts.AuditEvent{At: time.Now().AddDate(-2, 0, 0), Kind: accounts.AuditSignIn, Email: "old@kipitspend.test"}
+		if err := w.app.st.Record(t.Context(), old); err != nil {
+			t.Fatal(err)
+		}
+		cfg := config.Config{AppURL: appURL, OIDCIssuer: w.k.URL, AuditRetention: keep}
+		if err := leaveKipitid(t.Context(), cfg, w.app.st, "sub-ana@kipitspend.test", io.Discard, quiet); err != nil {
+			t.Fatal(err)
+		}
+		got, err := w.app.st.ListAudit(t.Context(), accounts.AuditFilter{Email: old.Email}, "", 10)
+		if err != nil || (len(got) == 1) != kept {
+			t.Errorf("keeping %v: %+v, %v", keep, got, err)
+		}
+	}
 }
 
 // The command says how it's used, and makes no database where there is none.

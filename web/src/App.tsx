@@ -32,7 +32,7 @@ import { AccountsLayout } from "./features/layout/TopBar";
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
 /** Signed out, "/" is the server's home page: signing in has its own address, which a reload keeps. */
-const paths = { signIn: "/login" };
+const paths = { signIn: "/login", audit: (email?: string) => `/admin/audit?${new URLSearchParams(email ? { email } : {})}` };
 
 /** The accounts package's pages on kipitspend's router and requests; with a provider, it is the home one. */
 export function App() {

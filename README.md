@@ -126,6 +126,8 @@ Environment variables, all optional:
 | `KIPITSPEND_REGISTRATION_ENABLED` | `false` | `true` lets anyone create an account once the admin exists; invites work either way. |
 | `KIPITSPEND_SETUP_TOKEN` | random | Token required to create the first admin, instead of the one printed in the logs. |
 | `KIPITSPEND_SECRET_KEY` | none | Any long random string, sealing the authenticator apps' keys in the database. Keep it: changing it breaks the authenticator apps turned on. |
+| `KIPITSPEND_ADMIN_MFA` | `true` | `false` lets admins without a second factor use the admin pages; admins with one still pass it. Logged at start. Weaker: the password of an admin without one is then all an attacker needs. Signing in with kipitid, `KIPITID_ADMIN_MFA` there says whether an admin without one is an admin here at all, so the stricter of the two holds. |
+| `KIPITSPEND_AUDIT_RETENTION_DAYS` | `365` | How many days the audit log is kept. Older events are deleted for good, once a day, but each account's last sign-in. `0` keeps it for ever. `leave-kipitid` follows it too: run it with the same setting. |
 | `KIPITSPEND_REAL_IP_HEADER` | none | Header a reverse proxy puts the client IP in (`CF-Connecting-IP`, `X-Forwarded-For`). Needs `KIPITSPEND_TRUSTED_PROXIES`. |
 | `KIPITSPEND_TRUSTED_PROXIES` | none | Comma-separated CIDRs or IPs allowed to set that header. |
 | `KIPITSPEND_SMTP_HOST` | none | The SMTP server: invites are emailed, "Forgot password?" mails a reset link, and a new email address is confirmed by a link sent to it. Unset, no email at all: a new address is taken at once. |
@@ -140,7 +142,8 @@ Environment variables, all optional:
 as in every kipit app. Connected to kipitid, a person's name, language, bans, sign-outs and deletion come from it;
 deleting an account deletes all its money data. Whoever signs in at kipitid has their password, second factors and
 admin rights there: the People page gives them no password or recovery link and no admin rights, and a ban, a sign-out
-or a removal made on it is kipitspend's only.
+or a removal made on it is kipitspend's only. The People page leads to the audit log: the sign-ins, failures and admin
+actions of the last year (`KIPITSPEND_AUDIT_RETENTION_DAYS`), to filter.
 
 Connected to kipitid, you can add only your friends to a shared space; friends are made in the other kipit apps
 (kipitchat, kipitfit, kipitrek), and a guest needs no friendship. Members who aren't friends, or stop being, stay. Alone,
@@ -199,9 +202,6 @@ internal/
   usecase/methods/         payment methods
   infrastructure/
     sqlite/                bun models, repositories, goose migrations
-    security/              bcrypt password hashing, the sealing of authenticator apps' keys
-    passkeys/              WebAuthn
-    smtp/                  the mailer
     kipitid/               kipitid's people sync for the accounts module
   delivery/mcp/            the tools AI agents call, over the use cases
   delivery/http/           handlers, the accounts module's routes (accountshttp), kipitid sign-in, security headers

@@ -15,7 +15,7 @@ import i18n from "./i18n";
 import { App } from "./App";
 import { ApiError, queryKeyHash } from "./lib/api";
 import { errorMessage } from "./lib/errors";
-import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
+import { AdminAudit, AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
 import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
@@ -82,6 +82,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <AdminMembers /> },
           { path: "invites", element: <AdminInvites /> },
+          { path: "audit", element: <AdminAudit /> },
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },

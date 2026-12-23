@@ -3,6 +3,10 @@ package main
 import (
 	"net/http"
 	"testing"
+
+	"github.com/kipit-labs/kipitid/client/clienttest"
+
+	"github.com/kipit-labs/kipitspend/internal/config"
 )
 
 // The admin makes Bo admin: he then sees the members and invites people himself.
@@ -31,6 +35,42 @@ func TestJourneyMakeAdmin(t *testing.T) {
 	want(t, "Bo sees three", bo.do("GET", "/api/admin/users", nil, &members), http.StatusOK)
 	if len(members) != 3 {
 		t.Errorf("members = %+v", members)
+	}
+}
+
+// With KIPITSPEND_ADMIN_MFA=false an admin goes on without a second factor; once they add one it is asked for.
+func TestJourneyAdminMFAOptional(t *testing.T) {
+	app := newTestAppWith(t, func(c *config.Config) { c.AdminMFAOptional = true })
+	admin := app.client(t)
+	want(t, "setup", admin.do("POST", "/api/auth/setup",
+		map[string]string{"setupToken": setupToken, "email": "admin@kipitspend.test", "name": "Admin", "password": password}, nil), http.StatusCreated)
+	want(t, "no second factor", admin.do("GET", "/api/admin/users", nil, nil), http.StatusOK)
+	bo := app.join(t, admin, "bo@kipitspend.test", "Bo")
+	want(t, "a member", bo.do("GET", "/api/admin/audit", nil, nil), http.StatusForbidden, "admin_only")
+	recovery := secondFactor(t, admin)
+	want(t, "just passed it", admin.do("GET", "/api/admin/audit", nil, nil), http.StatusOK)
+
+	again := app.client(t)
+	want(t, "password alone", again.do("POST", "/api/auth/login", map[string]string{"email": "admin@kipitspend.test", "password": password}, nil), http.StatusAccepted)
+	want(t, "not signed in yet", again.do("GET", "/api/admin/users", nil, nil), http.StatusUnauthorized)
+	want(t, "the second factor", again.do("POST", "/api/auth/mfa", map[string]string{"code": recovery}, nil), http.StatusOK)
+	want(t, "then admin", again.do("GET", "/api/admin/users", nil, nil), http.StatusOK)
+}
+
+// An admin of kipitid's whose sign-in there passed no second factor is one here with KIPITSPEND_ADMIN_MFA=false only;
+// a member stays one either way.
+func TestJourneyKipitidAdminMFA(t *testing.T) {
+	for _, optional := range []bool{false, true} {
+		k := clienttest.NewKipitid(t, "kipitspend", oidcSecret)
+		oidc := withOIDC(k.Provider, true)
+		w := connectTo(t, k, newTestAppWith(t, func(c *config.Config) { oidc(c); c.AdminMFAOptional = optional }))
+		ana := w.signInFrom(&clienttest.User{Subject: "sub-ana", Groups: []string{"kipitspend:admin"}, AMR: []string{"pwd"}})
+		if r := ana.do("GET", "/api/admin/users", nil, nil); optional {
+			want(t, "optional", r, http.StatusOK)
+		} else {
+			want(t, "required", r, http.StatusForbidden, "provider_mfa_required")
+		}
+		want(t, "a member", w.signIn("sub-bo", "Bo").do("GET", "/api/admin/users", nil, nil), http.StatusForbidden, "admin_only")
 	}
 }
 

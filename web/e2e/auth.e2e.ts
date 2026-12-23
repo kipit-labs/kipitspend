@@ -43,3 +43,41 @@ test("the admin pages are the admin's", async ({ page, account: _, admin }) => {
   await navTo(admin, "Members and invites");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
 });
+
+// What happened to an account, from the People page: the log, filtered by a click, in both languages.
+test("an admin reads the audit log", async ({ account, admin }) => {
+  await admin.goto("/");
+  await navTo(admin, "Members and invites");
+  await admin.getByRole("link", { name: "Audit log" }).click();
+  await expect(admin.getByRole("heading", { name: "Audit log", level: 1 })).toBeFocused();
+  // A table where it has the room, else a list: one shows.
+  const log = admin.getByRole("table", { name: "Audit log" }).or(admin.getByRole("region", { name: "Audit log" }));
+  await log.getByRole("button", { name: account.email }).first().click();
+  await expect(admin).toHaveURL(`/admin/audit?email=${encodeURIComponent(account.email)}`);
+  await expect(log.getByRole("button", { name: "Invited", exact: true })).toBeVisible();
+  for (const email of await log.getByRole("button", { name: /^e2e-/ }).allInnerTexts()) expect(email).toBe(account.email);
+});
+
+test.describe("with kipitid holding the profile", () => {
+  // The provider here isn't a kipitid: the state says it is. No service worker, which would answer what page.route changes.
+  test.use({ serviceWorkers: "block" });
+  test.afterEach(async ({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+  test("name and language are read there, and kipitspend's own settings stay", async ({ page, account }) => {
+    await page.route("**/api/auth/state", async (route) => {
+      const res = await route.fetch();
+      const state = await res.json();
+      await route.fulfill({
+        response: res,
+        json: { ...state, atProvider: true, atKipitid: true, account: "https://id.example.com/account?from=kipitspend" },
+      });
+    });
+    await page.reload();
+    await openSettings(page);
+    await expect(page.getByRole("group", { name: "Name" })).toContainText(account.name);
+    await expect(page.getByLabel("Name").and(page.getByRole("textbox"))).toHaveCount(0);
+    await expect(page.locator('a[href="https://id.example.com/account?from=kipitspend"]').first()).toBeVisible();
+    await expect(page.getByLabel("Home currency")).toBeEnabled();
+    await expect(page.getByLabel("Time zone")).toBeEnabled();
+  });
+});

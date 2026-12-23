@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kipit-labs/kipitid/accounts/smtp/smtptest"
+
 	"github.com/kipit-labs/kipitspend/internal/config"
-	"github.com/kipit-labs/kipitspend/internal/infrastructure/smtp/smtptest"
 )
 
 // text is the decoded body of a message the SMTP server received.
