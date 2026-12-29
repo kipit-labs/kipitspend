@@ -56,16 +56,36 @@ func (s *Store) GetEntry(ctx context.Context, space, id string) (domain.Entry, e
 
 func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (domain.Entry, error) {
 	r := newEntryRow(space, e)
-	// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry; one put
-	// back gets it again, when the space still has it.
-	err := s.db.NewInsert().Model(&r).
-		Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).On("CONFLICT (id) DO UPDATE").
-		Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
-		Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
-		Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
-		Set("updated_at = excluded.updated_at").
-		Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id").Scan(ctx)
+	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := useKey(ctx, tx, space, e.Key, e.ID); err != nil {
+			return err
+		}
+		// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry; one put
+		// back gets it again, when the space still has it.
+		return tx.NewInsert().Model(&r).
+			Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).On("CONFLICT (id) DO UPDATE").
+			Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
+			Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
+			Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
+			Set("updated_at = excluded.updated_at").
+			Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id").Scan(ctx)
+	})
 	return r.domain(), mapErr(err)
+}
+
+// useKey keeps that the entry of id was sent with key, in the transaction that adds it; nothing for "".
+func useKey(ctx context.Context, tx bun.Tx, space, key, id string) error {
+	if key == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, "INSERT INTO entry_keys (space_id, key, entry_id) VALUES (?, ?, ?)", space, key, id)
+	return err
+}
+
+func (s *Store) EntryOfKey(ctx context.Context, space, key string) (string, error) {
+	var id string
+	err := s.db.NewSelect().Table("entry_keys").Column("entry_id").Where("space_id = ? AND key = ?", space, key).Scan(ctx, &id)
+	return id, mapErr(err)
 }
 
 func (s *Store) DeleteEntry(ctx context.Context, space, id string) error {

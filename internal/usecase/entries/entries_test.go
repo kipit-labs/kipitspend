@@ -31,6 +31,8 @@ type fakeRepo struct {
 	list    []domain.Entry // what ListEntries answers
 	months  []domain.MonthTotals
 	filters []domain.EntryFilter
+	keys    map[string]string
+	late    bool // a key is found only once it was refused: the same entry sent twice at once
 }
 
 func (f *fakeRepo) GetCategory(_ context.Context, _, id string) (domain.Category, error) {
@@ -55,7 +57,21 @@ func (f *fakeRepo) GetEntry(_ context.Context, _, id string) (domain.Entry, erro
 	return domain.Entry{}, domain.ErrNotFound
 }
 
+func (f *fakeRepo) EntryOfKey(_ context.Context, _, key string) (string, error) {
+	if id, ok := f.keys[key]; ok && !f.late {
+		return id, nil
+	}
+	return "", domain.ErrNotFound
+}
+
 func (f *fakeRepo) PutEntry(_ context.Context, _ string, e domain.Entry) (domain.Entry, error) {
+	if _, used := f.keys[e.Key]; used {
+		f.late = false
+		return e, domain.ErrConflict
+	}
+	if e.Key != "" {
+		f.keys[e.Key] = e.ID
+	}
 	f.es[e.ID] = e
 	return e, nil
 }
@@ -109,7 +125,7 @@ var (
 
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{cs: map[string]domain.Category{"food": food, "salary": salary, "old": old},
-		es: map[string]domain.Entry{}, rates: map[string]string{}}
+		es: map[string]domain.Entry{}, rates: map[string]string{}, keys: map[string]string{}}
 	return NewService(f, f, f, f, clock{now}), f
 }
 

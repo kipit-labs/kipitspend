@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/usecase/entries"
 )
 
 var errDisk = errors.New("disk full")
@@ -53,6 +55,14 @@ func (w *world) PutGroupEntry(_ context.Context, _, _ string, e domain.GroupEntr
 	}
 	w.es = append(slices.DeleteFunc(w.es, func(o domain.GroupEntry) bool { return o.ID == e.ID }), e)
 	return e, nil
+}
+
+// EntryOfKey is the entry whose key it is: world keeps no deleted one's.
+func (w *world) EntryOfKey(_ context.Context, _, key string) (string, error) {
+	if i := slices.IndexFunc(w.es, func(e domain.GroupEntry) bool { return e.Key == key }); i >= 0 {
+		return w.es[i].ID, nil
+	}
+	return "", domain.ErrNotFound
 }
 
 func newWorld() (*Service, *world) {
@@ -146,5 +156,22 @@ func TestCheckTemplate(t *testing.T) {
 	w.fail = "GetGroup"
 	if _, err := s.CheckTemplate(ctx, anaIn, in); err == nil {
 		t.Error("store failed")
+	}
+}
+
+// An entry sent again with its key is the one added the first time; one another account typed is refused.
+func TestAddEntryOnce(t *testing.T) {
+	s, w := newWorld()
+	in := EntryInput{Kind: domain.PutIn, Date: "2027-01-15", Amount: 5, MemberID: "m-ana", Sent: entries.Sent{Key: ids.New(), By: "ana"}}
+	first, err := s.AddEntry(ctx, anaIn, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := s.AddEntry(ctx, anaIn, in); err != nil || again.ID != first.ID || len(w.es) != 1 {
+		t.Fatalf("again %+v, %v, %d stored", again, err, len(w.es))
+	}
+	in.Sent = entries.Sent{Key: ids.New(), By: "bo"}
+	if _, err := s.AddEntry(ctx, anaIn, in); !errors.Is(err, entries.ErrOtherAccount) || len(w.es) != 1 {
+		t.Fatalf("bo's, sent by ana: %v", err)
 	}
 }

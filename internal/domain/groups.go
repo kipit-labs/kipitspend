@@ -133,6 +133,8 @@ type GroupEntry struct {
 	CreatedBy   string    `json:"createdBy,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	// Key is what a new entry was sent with, "" for none: see EntryKeys.
+	Key string `json:"-"`
 }
 
 // Share is a member's part of a spent entry.
@@ -144,11 +146,12 @@ type Share struct {
 // GroupEntryRepository keeps the shared spaces' entries with who paid and their shares. Every method takes the person
 // asking: a space they aren't a member of is ErrNotFound.
 type GroupEntryRepository interface {
+	EntryKeys
 	// ListGroupEntries are all the group's entries, newest first.
 	ListGroupEntries(ctx context.Context, user, group string) ([]GroupEntry, error)
 	GetGroupEntry(ctx context.Context, user, group, id string) (GroupEntry, error)
 	// PutGroupEntry adds e or replaces the group's entry of its id, with its shares, at once; ErrNotFound when the id
-	// is another space's.
+	// is another space's, ErrConflict when its key is used.
 	PutGroupEntry(ctx context.Context, user, group string, e GroupEntry) (GroupEntry, error)
 	// DeleteGroupEntry deletes it with its shares.
 	DeleteGroupEntry(ctx context.Context, user, group, id string) error
