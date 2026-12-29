@@ -52,9 +52,14 @@ type Config struct {
 	AuditRetention time.Duration
 	// RatesURL is the Frankfurter API the daily exchange rates come from (KIPITSPEND_RATES_URL); "" for none ("off").
 	RatesURL string
+	// S3 is the bucket the photos of receipts go to; nil keeps them in ReceiptsPath.
+	S3 *S3
 	// Version is the running build (set by main, not the environment).
 	Version string
 }
+
+// S3 is an S3-compatible bucket (KIPITSPEND_S3_*).
+type S3 struct{ Endpoint, Bucket, AccessKeyID, SecretAccessKey, Region string }
 
 func Load() (Config, error) {
 	addr := env("KIPITSPEND_ADDR", ":8080")
@@ -89,6 +94,13 @@ func Load() (Config, error) {
 	} else if u, err := url.Parse(c.RatesURL); err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
 		return c, errors.New("KIPITSPEND_RATES_URL must be the http(s) URL of a Frankfurter API, or off")
 	}
+	if endpoint := strings.TrimRight(env("KIPITSPEND_S3_ENDPOINT", ""), "/"); endpoint != "" {
+		c.S3 = &S3{Endpoint: endpoint, Bucket: env("KIPITSPEND_S3_BUCKET", "kipitspend"), AccessKeyID: env("KIPITSPEND_S3_ACCESS_KEY_ID", ""),
+			SecretAccessKey: env("KIPITSPEND_S3_SECRET_ACCESS_KEY", ""), Region: env("KIPITSPEND_S3_REGION", "us-east-1")}
+		if c.S3.AccessKeyID == "" || c.S3.SecretAccessKey == "" {
+			return c, errors.New("KIPITSPEND_S3_ENDPOINT needs KIPITSPEND_S3_ACCESS_KEY_ID and KIPITSPEND_S3_SECRET_ACCESS_KEY")
+		}
+	}
 	var err error
 	if c.SMTPPort, err = strconv.Atoi(env("KIPITSPEND_SMTP_PORT", "587")); err != nil {
 		return c, errors.New("KIPITSPEND_SMTP_PORT must be a number")
@@ -114,6 +126,11 @@ func Load() (Config, error) {
 
 func (c Config) DBPath() string {
 	return filepath.Join(c.DataDir, "kipitspend.db")
+}
+
+// ReceiptsPath is the directory of the photos of receipts; with S3, of those kept before it.
+func (c Config) ReceiptsPath() string {
+	return filepath.Join(c.DataDir, "receipts")
 }
 
 // prefixes parses a comma-separated list of CIDRs or addresses, skipping

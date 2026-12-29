@@ -62,6 +62,8 @@
     "title_other": "{{count}} entries not sent yet",
     "hint": "Kept on this device and sent when the connection is back. Not in your totals until then.",
     "waiting": "Waiting",
+    "photo": "Saved. Its photo waits for the connection.",
+    "photoRemoved": "Photo removed",
     "rateLater": "Waiting. The date's rate will apply, or else the last one you used.",
     "refused": "Not sent: {{reason}}",
     "kept": "Kept on this device: it's sent when the connection is back.",
@@ -81,6 +83,16 @@
     "cancel": "Cancel",
     "offlineHint": "You can add entries meanwhile.",
     "space": "Space"
+  },
+  "receipt": {
+    "label": "Receipt",
+    "choose": "Add a photo",
+    "photo": "Photo of the receipt",
+    "see": "See the receipt",
+    "remove": "Remove the photo",
+    "has": "Has a receipt",
+    "unavailable": "This photo can't be shown.",
+    "notAdded": "The entry is saved, but not its photo"
   },
   "activity": {
     "kind": "Show",
@@ -321,6 +333,10 @@
     "invalid_language": "Pick English or French.",
     "profile_at_provider": "Your name and language are kept at your sign-in provider: change them there.",
     "invalid_entry": "This entry has an invalid {{field}}.",
+    "invalid_picture": "Pick a JPEG, PNG, WebP or GIF photo.",
+    "picture_too_big": "A photo is 10 MB at most.",
+    "picture_too_large": "A photo is 50 megapixels and 12,000 pixels a side at most.",
+    "too_many_photos": "Too many photos in a short time: try again in a few minutes.",
     "invalid_amount": "Enter an amount above zero, with no more decimals than the currency has.",
     "unknown_currency": "This currency isn't supported.",
     "invalid_rate": "Enter a rate above zero, with 6 decimals at most.",

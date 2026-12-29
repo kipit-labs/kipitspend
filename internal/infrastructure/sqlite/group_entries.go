@@ -30,7 +30,7 @@ func groupEntry(r entryRow, shares []domain.Share) domain.GroupEntry {
 	}
 	return domain.GroupEntry{ID: r.ID, Kind: kind, Date: r.Date, Amount: r.Amount, CategoryID: r.CategoryID, Note: r.Note,
 		MemberID: r.MemberID, ToMemberID: r.ToMemberID, Shares: shares, RuleID: r.RuleID, RecurringID: r.RecurringID,
-		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		CreatedBy: r.CreatedBy, Receipt: r.Receipt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // shares are the shares of the entries of space, or of entry id when not "", by entry, in the members' order.
@@ -101,7 +101,7 @@ func (s *Store) PutGroupEntry(ctx context.Context, user, group string, e domain.
 			Set("category_id = excluded.category_id, note = excluded.note, note_key = excluded.note_key").
 			Set("member_id = excluded.member_id, to_member_id = excluded.to_member_id, rule_id = excluded.rule_id").
 			Set("updated_at = excluded.updated_at").
-			Where("e.space_id = excluded.space_id").Returning("created_by, created_at, recurring_id").Scan(ctx)
+			Where("e.space_id = excluded.space_id").Returning("created_by, created_at, recurring_id, receipt").Scan(ctx)
 		if err != nil {
 			return err
 		}

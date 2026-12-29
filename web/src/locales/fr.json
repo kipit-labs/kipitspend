@@ -63,6 +63,8 @@
     "title_other": "{{count}} opérations pas encore envoyées",
     "hint": "Gardées sur cet appareil et envoyées au retour de la connexion. Pas comptées dans vos totaux d'ici là.",
     "waiting": "En attente",
+    "photo": "Enregistrée. Sa photo attend la connexion.",
+    "photoRemoved": "Photo retirée",
     "rateLater": "En attente. Le taux de sa date s'appliquera, ou à défaut le dernier utilisé.",
     "refused": "Pas envoyée : {{reason}}",
     "kept": "Gardée sur cet appareil : elle part au retour de la connexion.",
@@ -84,6 +86,16 @@
     "cancel": "Annuler",
     "offlineHint": "Vous pouvez ajouter des opérations en attendant.",
     "space": "Espace"
+  },
+  "receipt": {
+    "label": "Ticket",
+    "choose": "Ajouter une photo",
+    "photo": "Photo du ticket",
+    "see": "Voir le ticket",
+    "remove": "Retirer la photo",
+    "has": "Avec un ticket",
+    "unavailable": "Cette photo ne peut pas être affichée.",
+    "notAdded": "L'opération est enregistrée, mais pas sa photo"
   },
   "activity": {
     "kind": "Afficher",
@@ -337,6 +349,10 @@
     "invalid_language": "Choisissez l'anglais ou le français.",
     "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas.",
     "invalid_entry": "Le champ {{field}} de cette opération est invalide.",
+    "invalid_picture": "Choisissez une photo JPEG, PNG, WebP ou GIF.",
+    "picture_too_big": "Une photo fait 10 Mo au plus.",
+    "picture_too_large": "Une photo fait 50 mégapixels et 12 000 pixels de côté au plus.",
+    "too_many_photos": "Trop de photos en peu de temps : réessayez dans quelques minutes.",
     "invalid_amount": "Saisissez un montant supérieur à zéro, sans plus de décimales que la devise n'en a.",
     "unknown_currency": "Cette devise n'est pas prise en charge.",
     "invalid_rate": "Saisissez un taux supérieur à zéro, avec 6 décimales au plus.",

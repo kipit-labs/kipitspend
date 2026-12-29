@@ -47,6 +47,8 @@ type Entry struct {
 	// A shared space's expense: who paid ("" the pot) and the rule it was shared by ("" the weights).
 	MemberID string `json:"memberId,omitempty"`
 	RuleID   string `json:"ruleId,omitempty"`
+	// Receipt is the photo of its receipt, nil for none.
+	Receipt *Receipt `json:"receipt,omitempty"`
 	// Key is what a new entry was sent with, "" for none: see EntryKeys.
 	Key       string    `json:"-"`
 	CreatedAt time.Time `json:"createdAt"`
