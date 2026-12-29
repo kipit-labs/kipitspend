@@ -130,7 +130,7 @@ func (s *Service) Pause(ctx context.Context, ac domain.Access, id string, paused
 	}
 	r.Paused = paused
 	if !paused {
-		today := s.today(ac.User.TimeZone)
+		today := domain.Today(s.clock, ac.User.TimeZone)
 		for r.NextDate <= today {
 			r.NextDate = Next(r.NextDate, r.Every, r.Unit, r.AnchorDay)
 		}
@@ -186,7 +186,7 @@ func (s *Service) RunOne(ctx context.Context, ac domain.Access, r domain.Recurri
 
 // make makes d's entries due by its today, and moves its next date.
 func (s *Service) make(ctx context.Context, d *domain.Due) ([]domain.Entry, error) {
-	today := s.today(d.TimeZone)
+	today := domain.Today(s.clock, d.TimeZone)
 	convert, err := s.converter(ctx, *d, today)
 	if err != nil {
 		return nil, err
@@ -259,15 +259,6 @@ func share(d domain.Due, amount int64) ([]domain.Share, error) {
 		return nil, errors.New("recurring " + d.ID + ": nobody left to share it")
 	}
 	return shares, nil
-}
-
-// today is the date now in zone, UTC for "" or a zone the system doesn't know.
-func (s *Service) today(zone string) string {
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
-	return s.clock.Now().In(loc).Format(time.DateOnly)
 }
 
 // Next is the date after date of a template every every units; a monthly one falls on anchor, or on the month's last

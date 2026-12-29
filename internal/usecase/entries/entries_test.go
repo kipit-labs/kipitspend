@@ -33,6 +33,7 @@ type fakeRepo struct {
 	list    []domain.Entry            // what ListEntries answers
 	months  []domain.MonthTotals
 	filters []domain.EntryFilter
+	cats    map[string][]domain.CategoryMonth // by from..to
 	keys    map[string]string
 	late    bool // a key is found only once it was refused: the same entry sent twice at once
 }
@@ -92,6 +93,10 @@ func (f *fakeRepo) EntryTotals(context.Context, string, domain.EntryFilter) (dom
 func (f *fakeRepo) MonthTotals(_ context.Context, _, from, to string) ([]domain.MonthTotals, error) {
 	f.filters = append(f.filters, domain.EntryFilter{Month: from + ".." + to})
 	return f.months, nil
+}
+
+func (f *fakeRepo) CategoryMonths(_ context.Context, _, from, to string) ([]domain.CategoryMonth, error) {
+	return f.cats[from+".."+to], nil
 }
 
 func (f *fakeRepo) CategoryTotals(context.Context, string, string, domain.Kind) ([]domain.CategoryTotal, error) {

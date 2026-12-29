@@ -175,15 +175,17 @@ func TestServerMemory(t *testing.T) {
 	for first := 5000; first < 100_000; first += 5000 {
 		add(first)
 	}
-	want(t, "warm", ana.do("GET", ana.mine("/overview"), nil, nil), http.StatusOK)
-	start := time.Now()
-	for range 10 {
-		ana.do("GET", ana.mine("/overview"), nil, nil)
-	}
-	took := time.Since(start) / 10
-	t.Logf("overview of 100 000 entries: %v", took)
-	if took > bigOverview {
-		t.Errorf("overview took %v, budget %v", took, bigOverview)
+	for _, page := range []string{"/overview", "/year"} {
+		want(t, "warm", ana.do("GET", ana.mine(page), nil, nil), http.StatusOK)
+		start := time.Now()
+		for range 10 {
+			ana.do("GET", ana.mine(page), nil, nil)
+		}
+		took := time.Since(start) / 10
+		t.Logf("%s of 100 000 entries: %v", page, took)
+		if took > bigOverview {
+			t.Errorf("%s took %v, budget %v", page, took, bigOverview)
+		}
 	}
 	if r := measure("100 000 entries"); r > bigRSS {
 		t.Errorf("%.1f MiB RSS, budget %.1f", mib(r), mib(bigRSS))

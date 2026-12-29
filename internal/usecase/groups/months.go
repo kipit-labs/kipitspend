@@ -49,7 +49,7 @@ func (s *Service) Settle(ctx context.Context, ac domain.Access, month string) (E
 	}
 	last, _ := time.Parse("2006-01", month)
 	date := last.AddDate(0, 1, -1).Format(time.DateOnly)
-	if today := s.today(ac.User.TimeZone); today < date {
+	if today := domain.Today(s.clock, ac.User.TimeZone); today < date {
 		date = today
 	}
 	for _, p := range m.Summary.Close {
@@ -62,15 +62,6 @@ func (s *Service) Settle(ctx context.Context, ac domain.Access, month string) (E
 		}
 	}
 	return s.Entries(ctx, ac, month)
-}
-
-// today is the date now in zone, UTC for "" or a zone the system doesn't know.
-func (s *Service) today(zone string) string {
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
-	return s.clock.Now().In(loc).Format(time.DateOnly)
 }
 
 func isMonth(s string) bool {

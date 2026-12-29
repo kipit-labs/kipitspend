@@ -262,6 +262,18 @@ func TestJourneyAgent(t *testing.T) {
 		t.Fatalf("month %+v", month)
 	}
 
+	var year struct {
+		ComparedTo string
+		Total      struct{ Expense, BeforeExpense string }
+		Months     []struct{ Month, Expense string }
+		ByCategory []struct{ Category, Kind, Amount, Before string }
+	}
+	c.call("year_overview", map[string]any{"year": "2026"}, &year)
+	if len(year.Months) != 12 || year.Months[10].Expense != "21.30" || year.Total.Expense != "21.30" || year.Total.BeforeExpense != "0.00" ||
+		fmt.Sprint(year.ByCategory) != "[{Food expense 21.30 0.00}]" {
+		t.Fatalf("year %+v", year)
+	}
+
 	for part, change := range map[string]map[string]any{
 		"at most 2 decimals for EUR": {"amount": "12.305"},
 		"invalid amount \"0\"":       {"amount": "0"},
@@ -281,10 +293,10 @@ func TestJourneyAgent(t *testing.T) {
 	}
 
 	bos := app.agent(t, connectAgent(t, bo.at(app), agent, "read").Access)
-	if got := bos.tools(); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "add") }) || len(got) != 6 {
+	if got := bos.tools(); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "add") }) || len(got) != 7 {
 		t.Errorf("granted to read, tools = %v", got)
 	}
-	for _, tool := range []string{"get_space", "month_overview", "search_entries", "get_balances"} {
+	for _, tool := range []string{"get_space", "month_overview", "year_overview", "search_entries", "get_balances"} {
 		bos.refused(tool, map[string]any{"space": mine.ID}, "no such space")
 	}
 

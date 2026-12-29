@@ -104,6 +104,7 @@ func TestToolsStorageDown(t *testing.T) {
 			return err
 		},
 		"month_overview": func(tl *tools, me domain.User, _ string) error { _, err := tl.overview(ctx, me, monthIn{}); return err },
+		"year_overview":  func(tl *tools, me domain.User, _ string) error { _, err := tl.year(ctx, me, yearIn{}); return err },
 		"search_entries": func(tl *tools, me domain.User, _ string) error { _, err := tl.search(ctx, me, searchIn{}); return err },
 		"get_balances": func(tl *tools, me domain.User, shared string) error {
 			_, err := tl.balances(ctx, me, balancesIn{Space: shared})
@@ -115,12 +116,12 @@ func TestToolsStorageDown(t *testing.T) {
 		},
 	}
 	for table, names := range map[string][]string{
-		"spaces":          {"list_spaces", "get_space", "month_overview", "search_entries", "get_balances", "list_recurring"},
-		"categories":      {"get_space", "month_overview", "search_entries", "list_recurring"},
+		"spaces":          {"list_spaces", "get_space", "month_overview", "year_overview", "search_entries", "get_balances", "list_recurring"},
+		"categories":      {"get_space", "month_overview", "year_overview", "search_entries", "list_recurring"},
 		"recurring":       {"list_recurring"},
 		"payment_methods": {"get_space"},
 		"space_rules":     {"get_space"},
-		"entries":         {"month_overview", "search_entries", "get_balances"},
+		"entries":         {"month_overview", "year_overview", "search_entries", "get_balances"},
 	} {
 		t.Run(table, func(t *testing.T) {
 			tl, me, path := newTools(t)
