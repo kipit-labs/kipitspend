@@ -22,6 +22,7 @@ Part of [kipit-labs](https://github.com/kipit-labs).
 - **Category rules**: a note containing "market" goes to Groceries, as you type and on import; past entries move only when
   you pick them.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
+- **The year**: the same by month and by category, against the year before.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
   read-only links for people without an account.
 - **Offline**: add an entry with no signal; it waits on the phone and is sent when the connection is back.
@@ -103,6 +104,7 @@ does.
 | `list_spaces` | read | Your spaces. |
 | `get_space` | read | A space's categories, your payment methods, and a shared one's members and rules, with their ids. |
 | `month_overview` | read | A month's income and spending, by category, with the budgets and the five months before. |
+| `year_overview` | read | A year's income and spending, by month and by category, against the year before. |
 | `search_entries` | read | Entries by month, kind, category or note, with their totals. |
 | `get_balances` | read | A shared space's balances and what would settle it. |
 | `list_recurring` | read | A space's recurring entries: how often, the next date, paused or not. |
@@ -217,7 +219,7 @@ internal/
   domain/                  entities, repository ports, coded errors, the clock
   money/                   amounts in minor units: parse, format, convert (test vectors shared with the web app)
   usecase/users/           kipitspend's own profile rules (home currency, time zone)
-  usecase/entries/         entries, the overview, the exchange rates suggested
+  usecase/entries/         entries, the overview, the year, the exchange rates suggested
   usecase/categories/      categories, seeded in the person's language, their order; the rules that pick one from a note
   usecase/budgets/         monthly limits, overall and per category
   usecase/recurring/       templates and the entries they make, in the person's time zone
@@ -250,6 +252,7 @@ catalogs.
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
+| GET | `/api/spaces/{space}/year` | session | `?year=YYYY`: the year's income and spending, by month and by category, each with `before`, the year before's; `comparedTo` is the last day counted of that one, today's while the year runs. |
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `recurring` is the id of the template that made them. |
 | POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. In another currency than the home one, `rate` left out is the one `/api/rates` suggests, `invalid_rate` for none. |
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo; without `rate`, its own stays); deletes. |

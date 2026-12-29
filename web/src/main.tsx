@@ -28,6 +28,7 @@ import { Recurring } from "./features/recurring/Recurring";
 import { Schedule } from "./features/recurring/Schedule";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
+import { Year } from "./features/overview/Year";
 
 // A 401 anywhere means the session (or the sign-in waiting for its second step) is gone: re-check auth to show the
 // sign-in; so does an entry another account typed. An admin action asking for a fresh second factor turns the admin pages to asking for one.
@@ -67,10 +68,12 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Overview /> },
       { path: "activity", element: <Activity /> },
+      { path: "year", element: <Year /> },
       { path: "budgets", element: <Budgets /> },
       // A shared space: its ledger is its activity; its other pages are the personal ones'.
       { path: "spaces/:space", element: <Group /> },
       { path: "spaces/:space/overview", element: <Overview /> },
+      { path: "spaces/:space/year", element: <Year /> },
       { path: "spaces/:space/budgets", element: <Budgets /> },
       { path: "spaces/:space/recurring", element: <Recurring /> },
       { path: "spaces/:space/recurring/:id", element: <Schedule /> },

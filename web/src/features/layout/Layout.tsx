@@ -36,8 +36,8 @@ const navOf = (base: string, friends: boolean) => [
   {
     items: [
       base
-        ? { href: `${base}/overview`, icon: ChartPie, label: "nav.overview", paths: [`${base}/overview`] }
-        : { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/"] },
+        ? { href: `${base}/overview`, icon: ChartPie, label: "nav.overview", paths: [`${base}/overview`, `${base}/year`] }
+        : { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/", "/year"] },
       base
         ? { href: base, icon: List, label: "nav.activity", paths: [base], exact: true }
         : { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },

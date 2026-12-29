@@ -128,6 +128,18 @@ export type Overview = {
   latest: Entry[];
 };
 
+/** A year against the year before, which counts up to comparedTo: the same day while the year runs. */
+export type Year = {
+  year: string;
+  currency: string;
+  comparedTo: string;
+  total: Totals;
+  before: Totals;
+  months: (Totals & { month: string; before: Totals })[];
+  /** The categories used in either year, the largest first. */
+  byCategory: { categoryId: string; kind: Kind; amount: number; before: number }[];
+};
+
 /** A row of a file to import; currency for another than the home one, rate when the file has it. */
 export type ImportRow = { date: string; kind: Kind; amount: number; currency?: string; rate?: string; note: string; categoryId?: string };
 /** rate is the one of a row in another currency, none when none is known. */
@@ -274,6 +286,7 @@ export const api = {
   exportUrl: () => `/api${sp("/export.csv")}`,
 
   overview: (month: string) => request<Overview>(sp(`/overview${query({ month })}`)),
+  year: (year: number) => request<Year>(sp(`/year?year=${year}`)),
   entries: (f: EntryFilter, before?: string) => request<EntryPage>(sp(`/entries${query({ ...f, before })}`)),
   /** Adds an entry to a personal space (entries) or a shared one (ledger): once for its key, and only as the account by.
    * No answer in time is one lost: a bad connection may hold a request for minutes. */
