@@ -78,7 +78,8 @@ export function PastEntries({ space, onClose }: { space: string; onClose: () => 
           )}
         </>
       )}
-      <div className="flex justify-end gap-2">
+      {/* On phones, clear of the floating Add button. */}
+      <div className="flex gap-2 sm:justify-end">
         <Button variant="outline" onClick={onClose}>
           {t("categoryRules.close")}
         </Button>

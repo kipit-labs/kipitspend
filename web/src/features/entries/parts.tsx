@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 
 import { useCurrentSpace } from "@/features/groups/queries";
-import type { Category, CategoryRule, Entry } from "@/lib/api";
+import type { Category, Entry } from "@/lib/api";
 import { cls } from "@/lib/cls";
 import { addMonths, formatMonth, thisMonth } from "@/lib/dates";
 import { categoryIcon } from "@/lib/icons";
@@ -33,16 +33,6 @@ export function CategoryIcon({ category, className }: { category?: Category; cla
     >
       {createElement(categoryIcon(category?.icon ?? ""), { className: "size-4", style: { color: category?.colour } })}
     </span>
-  );
-}
-
-/** Says which rule chose the category from the note, read out as it does. */
-export function RuleHint({ rule }: { rule?: CategoryRule }) {
-  const { t } = useTranslation();
-  return (
-    <p role="status" className="text-xs text-muted-foreground empty:hidden">
-      {rule && t("categoryRules.picked", { note: rule.note })}
-    </p>
   );
 }
 

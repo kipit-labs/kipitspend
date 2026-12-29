@@ -21,7 +21,7 @@ import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { add } from "@/features/entries/outbox";
 import { ruleFor } from "@/features/categories/ruleFor";
-import { MadeBy, RuleHint, Segmented } from "@/features/entries/parts";
+import { MadeBy, Segmented } from "@/features/entries/parts";
 import { useCategoryRules } from "@/features/entries/queries";
 import {
   api,
@@ -258,11 +258,17 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
             ))}
           </div>
         )}
-        {kind === "spent" && <RuleHint rule={categoryRule} />}
 
         <div className="grid grid-cols-2 gap-3">
           <DateField label={t(repeating ? (template ? "recurring.next" : "recurring.from") : "entry.date")} value={date} locale={i18n.language === "fr" ? fr : enGB} onChange={setDate} />
-          <FloatingInput label={t("entry.note")} maxLength={200} autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
+          <FloatingInput
+            label={t("entry.note")}
+            maxLength={200}
+            autoComplete="off"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            description={kind === "spent" && categoryRule && <span role="status">{t("categoryRules.picked", { note: categoryRule.note })}</span>}
+          />
         </div>
 
         <div className="space-y-2">
