@@ -23,7 +23,7 @@ import { api, type Entry, type EntryInput, type Kind, type Recurring, type Unit 
 import { useMe } from "@/lib/auth";
 import { useOnline } from "@/lib/online";
 import { ulid } from "@/lib/ulid";
-import { today } from "@/lib/dates";
+import { formatDate, today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
@@ -33,7 +33,7 @@ import { useSpaces } from "@/features/groups/queries";
 
 import { MadeBy, Segmented } from "./parts";
 import { add, type Waiting } from "./outbox";
-import { refreshEntries, useCategories, useMethods } from "./queries";
+import { rateQuery, refreshEntries, useCategories, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
 
@@ -73,7 +73,7 @@ export function EntrySheet({ entry, template, draft, repeat, trigger, open, onOp
   );
 }
 
-/** rate is null until typed: the last rate used for the pair shows meanwhile. */
+/** rate is null until typed: the date's rate shows meanwhile. */
 type Form = {
   kind: Kind;
   amount: string;
@@ -98,9 +98,9 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
   const personal = useSpaces().data?.[0];
   const categories = useCategories().data ?? [];
   const methods = useMethods().data ?? [];
+  const from = entry ?? draft?.body ?? (template && { ...template, date: template.nextDate });
   const [v, setV] = useState<Form>(() => {
     const blank = { repeat: !!repeat, every: "1", unit: "month" as Unit };
-    const from = entry ?? draft?.body ?? (template && { ...template, date: template.nextDate });
     return from
       ? { ...blank, ...from, amount: formatInput(from.amount, digits(from.currency), i18n.language), rate: from.rate ?? null, repeat: !!template,
           every: String(template?.every ?? 1), methodId: from.methodId ?? "" }
@@ -126,10 +126,13 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
     queryFn: () => api.lastRate(v.currency, home),
     enabled: foreign && !editing,
   });
-  const rate = v.rate ?? lastRate.data ?? "";
-
-  // Not known offline, the rate may wait until the entry is sent.
-  const rateLater = adding && foreign && !rate && lastRate.data === undefined && (!online || lastRate.isError);
+  const dayRate = useQuery({ ...rateQuery(v.currency, home, v.date), enabled: foreign && !v.rate && !!v.date });
+  const noAnswer = dayRate.data === undefined && (!online || dayRate.isError);
+  const rate = v.rate ?? (dayRate.data?.rate || (noAnswer && lastRate.data) || "");
+  // Recurring, each entry takes its date's rate unless one is typed.
+  const daily = v.repeat && !v.rate && !!dayRate.data?.date;
+  // Not typed and not known yet, the server finds it: offline, when the entry is sent.
+  const rateLater = foreign && v.rate === null && dayRate.data === undefined;
 
   const amount = parseAmount(v.amount, digits(v.currency));
   const homeAmount = !foreign ? amount : amount && convert(amount, digits(v.currency), digits(home), rate);
@@ -138,11 +141,24 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
     date: v.date,
     amount: amount!,
     currency: v.currency,
-    rate: (foreign && rate) || undefined,
+    rate: (foreign && !daily && !rateLater && rate) || undefined,
     categoryId,
     methodId: v.methodId || undefined,
     note: v.note,
   });
+
+  const rateText = () => {
+    if (homeAmount) {
+      const amount = formatMoney(homeAmount, home, i18n.language);
+      if (rateLater) return t("waiting.rateAbout", { amount });
+      if (daily) return t("recurring.dailyRateNow", { amount });
+      const day = v.rate === null && dayRate.data?.date;
+      return day ? t("entry.homeAmountOn", { amount, date: formatDate(day, i18n.language) }) : t("entry.homeAmount", { amount });
+    }
+    if (daily) return t("recurring.dailyRate");
+    if (rateLater) return noAnswer && !rate ? t("waiting.rateHint") : undefined;
+    return tried ? t("errors.invalid_rate") : undefined;
+  };
 
   const save = useMutation({
     networkMode: adding ? "always" : undefined, // offline, the entry waits on the device rather than in the form
@@ -196,7 +212,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
   });
   const submit = (another: boolean) => {
     setTried(true);
-    if (amount && (homeAmount || rateLater) && categoryId && v.date && (!v.repeat || every)) save.mutate({ e: input(), another });
+    if (amount && (homeAmount || rateLater || daily) && categoryId && v.date && (!v.repeat || every)) save.mutate({ e: input(), another });
   };
 
   return (
@@ -239,7 +255,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
         <FloatingSelect
           label={t("entry.currency")}
           value={v.currency}
-          onValueChange={(currency) => setV({ ...v, currency, rate: null })}
+          onValueChange={(currency) => setV({ ...v, currency, rate: (currency === from?.currency && from.rate) || null })}
           options={currencyOptions(i18n.language)}
         />
       </div>
@@ -249,19 +265,11 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           label={t("entry.rate", { from: v.currency, to: home })}
           inputMode="decimal"
           autoComplete="off"
-          required={!rateLater}
+          required={!rateLater && !daily}
           value={rate}
           onChange={(e) => setV({ ...v, rate: e.target.value })}
-          aria-invalid={tried && !homeAmount && !rateLater}
-          description={
-            homeAmount
-              ? t("entry.homeAmount", { amount: formatMoney(homeAmount, home, i18n.language) })
-              : rateLater
-                ? t("waiting.rateHint")
-                : tried
-                  ? t("errors.invalid_rate")
-                  : undefined
-          }
+          aria-invalid={tried && !homeAmount && !rateLater && !daily}
+          description={rateText()}
         />
       )}
 

@@ -44,6 +44,7 @@
     "currency": "Devise",
     "rate": "1 {{from}} en {{to}}",
     "homeAmount": "Soit {{amount}}",
+    "homeAmountOn": "Soit {{amount}}, au taux du {{date}}",
     "category": "Catégorie",
     "date": "Date",
     "note": "Note",
@@ -62,7 +63,7 @@
     "title_other": "{{count}} opérations pas encore envoyées",
     "hint": "Gardées sur cet appareil et envoyées au retour de la connexion. Pas comptées dans vos totaux d'ici là.",
     "waiting": "En attente",
-    "rateLater": "En attente. Le dernier taux utilisé s'appliquera.",
+    "rateLater": "En attente. Le taux de sa date s'appliquera, ou à défaut le dernier utilisé.",
     "refused": "Pas envoyée : {{reason}}",
     "kept": "Gardée sur cet appareil : elle part au retour de la connexion.",
     "sent_one": "{{count}} opération en attente envoyée",
@@ -74,7 +75,8 @@
     "retryShort": "Réessayer",
     "remove": "Retirer {{title}}",
     "removed": "Opération retirée",
-    "rateHint": "Laissez vide si vous ne le connaissez pas : le dernier taux utilisé s'applique à l'envoi.",
+    "rateHint": "Laissez vide si vous ne le connaissez pas : le taux de la date, ou à défaut le dernier utilisé, s'applique à l'envoi.",
+    "rateAbout": "Environ {{amount}} : sans taux saisi, celui de la date s'applique à l'enregistrement.",
     "signOutTitle_one": "Se déconnecter avec {{count}} opération pas envoyée ?",
     "signOutTitle_many": "Se déconnecter avec {{count}} opérations pas envoyées ?",
     "signOutTitle_other": "Se déconnecter avec {{count}} opérations pas envoyées ?",
@@ -259,7 +261,9 @@
     "paused": "En pause",
     "nextOn": "prochaine le {{date}}",
     "active": "{{name}} active",
-    "monthly": "Par mois, environ"
+    "monthly": "Par mois, environ",
+    "dailyRateNow": "Soit {{amount}} aujourd'hui. Chaque opération prend le taux de sa date, sauf si vous en saisissez un pour toutes.",
+    "dailyRate": "Chaque opération prend le taux de sa date, sauf si vous en saisissez un pour toutes."
   },
   "friends": {
     "requests_one": "{{count}} demande",
@@ -331,7 +335,7 @@
   "import": {
     "export": "Exporter en CSV",
     "drop": "Déposez un fichier CSV ici",
-    "hint": "L'export de votre banque, 5 000 lignes au plus. Les montants sont lus en {{currency}}.",
+    "hint": "L'export de votre banque, 5 000 lignes au plus. Les montants sont lus en {{currency}}, sauf si une colonne indique leur devise.",
     "choose": "Choisir un fichier",
     "emptyFile": "Ce fichier n'a aucune ligne sous son en-tête.",
     "columns": "Colonnes",
@@ -360,6 +364,8 @@
       "out": "Montant débit",
       "in": "Montant crédit",
       "kind": "Type",
+      "currency": "Devise",
+      "rate": "Taux",
       "ignore": "Ignorer"
     },
     "noDate": "Choisissez la colonne des dates.",
@@ -376,6 +382,7 @@
     "duplicates_other": "{{count}} déjà présentes",
     "duplicate": "Déjà présente, ignorée",
     "categoryOf": "Catégorie, ligne {{line}}",
+    "rateOf": "1 {{from}} en {{to}}, ligne {{line}}",
     "more_one": "Afficher {{count}} de plus",
     "more_many": "Afficher {{count}} de plus",
     "more_other": "Afficher {{count}} de plus",

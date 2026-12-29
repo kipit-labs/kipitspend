@@ -24,10 +24,11 @@ func (s *source) Rates(_ context.Context, from, to, start, end string) ([]domain
 		return nil, domain.ErrUnavailable
 	}
 	var before, in []domain.DayRate
+	if from != "GBP" {
+		return nil, nil
+	}
 	for _, d := range s.days {
-		if from != "GBP" {
-			break
-		} else if d.Of <= start {
+		if d.Of <= start {
 			before = []domain.DayRate{d}
 		} else if d.Of <= end {
 			in = append(in, d)

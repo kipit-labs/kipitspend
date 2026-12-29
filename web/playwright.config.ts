@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// E2E_PORT moves the servers when 8099 is taken (another checkout running its tests); the sign-in and mail ones follow. Not
+// E2E_PORT moves the servers when 8099 is taken (another checkout running its tests); the sign-in, mail and exchange rates ones follow. Not
 // kipitfit's (8092), kipitrek's (8091), kipitid's (8093) nor kipitchat's and kipitshare's (8097), whose suites may run
 // at the same time.
 const port = Number(process.env.E2E_PORT ?? 8099);
@@ -9,6 +9,7 @@ export const SETUP_TOKEN = "e2e-setup-token";
 /** A second kipitspend, sending email (to e2e/mail.mjs, which keeps it in MAILBOX), for what goes by a mailed link. */
 export const MAIL_APP = `http://localhost:${OIDC_PORT + 1}`;
 const SMTP_PORT = OIDC_PORT + 2;
+const RATES_PORT = OIDC_PORT + 3;
 export const MAILBOX = "e2e-mailbox";
 
 // UI tests drive the real app (Go binary, embedded build, SQLite) in a real browser: WebKit at phone size, as on the
@@ -38,6 +39,8 @@ export default defineConfig({
     },
   ],
   webServer: [
+    // A fake exchange rates source (e2e/rates.mjs): nothing leaves this machine.
+    { command: `exec node e2e/rates.mjs ${RATES_PORT}`, port: RATES_PORT, reuseExistingServer: false },
     // A fake kipitid (e2e/oidc.mjs) to sign in at, next to passwords.
     { command: `exec node e2e/oidc.mjs ${OIDC_PORT} http://localhost:${port}`, port: OIDC_PORT, reuseExistingServer: false },
     {
@@ -48,6 +51,7 @@ export default defineConfig({
       env: {
         KIPITSPEND_ADDR: `:${port}`,
         KIPITSPEND_DATA_DIR: "e2e-data",
+        KIPITSPEND_RATES_URL: `http://localhost:${RATES_PORT}/v2`,
         KIPITSPEND_APP_URL: `http://localhost:${port}`,
         KIPITSPEND_SETUP_TOKEN: SETUP_TOKEN,
         KIPITSPEND_OIDC_ISSUER: `http://localhost:${OIDC_PORT}`,
@@ -69,6 +73,7 @@ export default defineConfig({
       env: {
         KIPITSPEND_ADDR: `:${OIDC_PORT + 1}`,
         KIPITSPEND_DATA_DIR: "e2e-mail-data",
+        KIPITSPEND_RATES_URL: "off",
         KIPITSPEND_APP_URL: MAIL_APP,
         KIPITSPEND_SETUP_TOKEN: SETUP_TOKEN,
         KIPITSPEND_REGISTRATION_ENABLED: "true",

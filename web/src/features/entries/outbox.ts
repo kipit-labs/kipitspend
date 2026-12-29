@@ -88,11 +88,11 @@ export const refused = (w: ToSend, err: unknown): err is ApiError =>
   err.code !== "other_account" &&
   !(w.to === "entries" && err.status === 404);
 
-/** A rate not known offline is the last one used for the pair by now; with none, the server refuses the entry. */
+/** A rate not known offline is its date's by now, or the last one used for the pair; with none, the server refuses the entry. */
 async function send(w: ToSend, home: string) {
   let body = w.body;
   if (w.to === "entries" && w.body.currency !== home && !w.body.rate)
-    body = { ...w.body, rate: (await api.lastRate(w.body.currency, home)) ?? undefined };
+    body = { ...w.body, rate: (await api.rate(w.body.currency, home, w.body.date))?.rate };
   await api.add(w.space.id, w.to, { ...body, key: w.id, by: w.by });
 }
 
