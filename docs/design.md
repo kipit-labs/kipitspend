@@ -36,6 +36,10 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   and out over the last 6 months; spending by category (donut and bars against their budgets); coming up (the next
   recurring entries); the latest entries. Phone: the spent figure large, a stacked category bar, budget left, the
   latest entries by day.
+- **Year (#112)** — `/year`, one tap from Overview (Month / Year), in a shared space too: income, spent and left,
+  each with the year before's; twelve months of bars, and under them the same figures as a table, month by month, the
+  year before's under each; every category used in either year, spending then income, with its change. The bars are
+  never the only place a figure is.
 - **Add / edit** — an Expense / Income switch (expense by default; income turns the amount lime and offers income
   categories), the amount first with the numeric keypad open (`inputmode="decimal"`), the currency (home by default),
   the category as chips (the person's order, the one a rule gives the note, else the last used, preselected), the date (today), a note, a payment method,
@@ -162,7 +166,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 ### Later, not in v1
 Bank sync, receipts and photos, accounts and net worth, investments, editing,
 deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
-plan lines for a trip, reports beyond the overview (a year view), tags. Groups, once on this list, are out as shared
+plan lines for a trip, reports beyond a month and a year, tags. Groups, once on this list, are out as shared
 spaces (below).
 
 ### Phase 2: groups, a common pot (designed 2026-12-18)
@@ -404,6 +408,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/overview?month=YYYY-MM` | the month's income, spent, left, by category with budgets, the 6 months before, coming up |
+| GET | `/api/year?year=YYYY` | the year by month and by category, against the year before |
 | GET | `/api/entries?month=&category=&kind=&q=&recurring=&before=` | entries, newest first, 100 a page, with the filter's totals |
 | POST | `/api/entries` | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201` the entry |
 | PUT | `/api/entries/{id}` | creates or replaces (Undo puts a deleted entry back with its id) |
@@ -424,7 +429,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 | GET | `/healthz` | `200` once the database is open |
 
-**Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`,
+**Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`, `…/year`,
 `/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
@@ -450,7 +455,7 @@ of. Amounts there are decimal strings, parsed and formatted by `internal/money`:
 read and add; `add_recurring` (#65) makes the entries due by today at once, as the app does when it opens, and answers
 them. `pause_recurring` (#66) stops a template added by mistake. `set_budget` (#67) answers the limit it replaced, to
 put back; `add_category` (#68) takes only the icons the app draws. `update_entry` and `update_shared_entry` (#69)
-change only the fields given and answer the entry as it was. Nothing deletes.
+change only the fields given and answer the entry as it was. `year_overview` (#112) is the Year page's figures. Nothing deletes.
 
 ## Rules of the domain
 
@@ -461,6 +466,10 @@ change only the fields given and answer the entry as it was. Nothing deletes.
   saved (up to 6 decimals, more than 0). The same entry in the home currency has rate NULL and `home_amount = amount`.
 - **Totals** add `home_amount`; income counts plus, spending minus. A month is the calendar month in the person's
   time zone; entries are dated, so a time zone change moves nothing.
+- **A year** adds up as its months do. While it runs, the year before counts up to the same day (today in the person's
+  time zone), everywhere on the page: ten months against twelve would always look like a drop. Entries dated ahead count, as
+  in a month. One query a year, grouped in SQL on the `(space_id, date)` index: only the two years are read, 7 ms with
+  100 000 entries over 19 years (`make bench-memory`).
 - **Ownership:** every repository method takes the owner's id; an entry, category, budget, template or mapping of
   someone else is `404 not_found`, admins included. There is no admin route that lists or reads money.
   The one read without its owner is a group's share link: that group only, read-only, while the token lives.

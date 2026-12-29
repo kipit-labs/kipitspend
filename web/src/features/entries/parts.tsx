@@ -36,27 +36,46 @@ export function CategoryIcon({ category, className }: { category?: Category; cla
   );
 }
 
-/** The month shown, with the months before and after; no month after this one. */
-export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
-  const { t, i18n } = useTranslation();
+/** What is shown, with the ones before and after; none after the current one. */
+function Picker({ label, previous, next, last, onMove }: { label: string; previous: string; next: string; last: boolean; onMove: (by: 1 | -1) => void }) {
   return (
     <div className="flex items-center gap-1">
-      <Button variant="ghost" size="icon-sm" aria-label={t("month.previous")} onClick={() => onChange(addMonths(month, -1))}>
+      <Button variant="ghost" size="icon-sm" aria-label={previous} onClick={() => onMove(-1)}>
         <ChevronLeft />
       </Button>
       <span aria-live="polite" className="min-w-36 text-center font-medium capitalize">
-        {formatMonth(month, i18n.language)}
+        {label}
       </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("month.next")}
-        disabled={month >= thisMonth()}
-        onClick={() => onChange(addMonths(month, 1))}
-      >
+      <Button variant="ghost" size="icon-sm" aria-label={next} disabled={last} onClick={() => onMove(1)}>
         <ChevronRight />
       </Button>
     </div>
+  );
+}
+
+export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Picker
+      label={formatMonth(month, i18n.language)}
+      previous={t("month.previous")}
+      next={t("month.next")}
+      last={month >= thisMonth()}
+      onMove={(by) => onChange(addMonths(month, by))}
+    />
+  );
+}
+
+export function YearPicker({ year, onChange }: { year: number; onChange: (y: number) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Picker
+      label={String(year)}
+      previous={t("year.previous")}
+      next={t("year.next")}
+      last={year >= Number(thisMonth().slice(0, 4))}
+      onMove={(by) => onChange(year + by)}
+    />
   );
 }
 

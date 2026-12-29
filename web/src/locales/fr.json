@@ -127,6 +127,24 @@
     "comingUp": "À venir",
     "allRecurring": "Toutes les récurrentes"
   },
+  "year": {
+    "periods": {
+      "month": "Mois",
+      "year": "Année"
+    },
+    "period": "Période",
+    "previous": "Année précédente",
+    "next": "Année suivante",
+    "in": "{{amount}} en {{year}}",
+    "inChange": "{{amount}} en {{year}} ({{change}} %)",
+    "until": "{{year}} compte jusqu'au {{date}} seulement, pour comparer les mêmes jours.",
+    "months": "Mois par mois",
+    "month": "Mois",
+    "category": "Catégorie",
+    "spending": "Dépenses par catégorie",
+    "income": "Revenus par catégorie",
+    "empty": "Rien en {{year}} ni en {{before}}."
+  },
   "categories": {
     "new": "Nouvelle catégorie",
     "newOf": {

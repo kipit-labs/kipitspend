@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, ChartPie, Target, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { InstallCard } from "@kipit-labs/kipitidy/install-card";
@@ -14,14 +14,31 @@ import { TopBar } from "@/features/layout/TopBar";
 import { AddEntry } from "@/features/entries/AddEntry";
 import { useCurrentSpace } from "@/features/groups/queries";
 import { EntrySheet } from "@/features/entries/EntrySheet";
-import { Amount, CategoryIcon, MonthPicker } from "@/features/entries/parts";
+import { Amount, CategoryIcon, MonthPicker, Segmented } from "@/features/entries/parts";
 import { byId, useCategories } from "@/features/entries/queries";
 import { currencyOptions } from "@/lib/currencies";
 import { api, keepInSpace, type Entry, type Overview as Data } from "@/lib/api";
 import { authQuery, useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
-import { daysLeft, formatDate, formatMonth, thisMonth } from "@/lib/dates";
+import { daysLeft, formatDate, thisMonth } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+
+import { Bars } from "./Bars";
+
+/** Switches the overview between a month and a year, each a page of its own. */
+export function Period({ value }: { value: "month" | "year" }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { base } = useCurrentSpace();
+  return (
+    <Segmented
+      label={t("year.period")}
+      value={value}
+      options={(["month", "year"] as const).map((p) => ({ value: p, label: t(`year.periods.${p}`) }))}
+      onChange={(p) => void navigate(p === "year" ? `${base}/year` : base ? `${base}/overview` : "/")}
+    />
+  );
+}
 
 /** Home: a month's income, spending and what is left, the six months to it, spending by category, its latest entries. */
 export function Overview() {
@@ -47,7 +64,10 @@ export function Overview() {
           <FirstSteps />
         ) : (
           <>
-            <MonthPicker month={month} onChange={setMonth} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <MonthPicker month={month} onChange={setMonth} />
+              <Period value="month" />
+            </div>
             {o.data && <Month data={o.data} />}
           </>
         )}
@@ -97,7 +117,6 @@ function Month({ data }: { data: Data }) {
   const spent = data.byCategory.reduce((s, c) => s + c.amount, 0);
   const limit = (id: string) => data.budgets.find((b) => b.categoryId === id)?.monthLimit;
   const overall = limit("");
-  const top = Math.max(1, ...data.months.flatMap((m) => [m.income, m.expense]));
   return (
     <>
       <div className={cls("grid gap-3", overall ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3")}>
@@ -127,40 +146,7 @@ function Month({ data }: { data: Data }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="font-heading font-semibold">{t("overview.months")}</h2>
-          {/* As tall as the card beside it, 10rem at least. */}
-          <ul className="flex min-h-40 flex-1 items-end gap-3">
-            {data.months.map((m, i) => (
-              // Hover or focus shows the month's figures at once; screen readers read them from the sr-only line.
-              <li key={m.month} tabIndex={0} className="group relative flex h-full flex-1 flex-col items-center gap-1 outline-none">
-                <span className="sr-only">
-                  {t("overview.monthLine", { month: formatMonth(m.month, i18n.language), income: fmt(m.income), spent: fmt(m.expense) })}
-                </span>
-                <span
-                  aria-hidden
-                  className="flex w-full flex-1 items-end justify-center gap-1 rounded-md group-hover:bg-muted/60 group-focus-visible:bg-muted/60"
-                >
-                  <span className="w-3 rounded-t bg-primary" style={{ height: `${(m.income * 100) / top}%` }} />
-                  <span className="w-3 rounded-t bg-muted-foreground/40" style={{ height: `${(m.expense * 100) / top}%` }} />
-                </span>
-                <span aria-hidden className="text-xs text-muted-foreground capitalize">
-                  {formatMonth(m.month, i18n.language, true)}
-                </span>
-                <div
-                  aria-hidden
-                  className={cls(
-                    "pointer-events-none absolute top-0 z-10 hidden w-max space-y-1 rounded-lg border bg-popover p-3 text-sm shadow-md group-hover:block group-focus-visible:block",
-                    // The edge months open inward, so the card stays in the chart.
-                    i < 2 ? "left-0" : i > data.months.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2",
-                  )}
-                >
-                  <p className="font-medium capitalize">{formatMonth(m.month, i18n.language)}</p>
-                  <Figure colour="bg-primary" label={t("totals.income")} value={fmt(m.income)} />
-                  <Figure colour="bg-muted-foreground/40" label={t("totals.spent")} value={fmt(m.expense)} />
-                  <Figure label={t("overview.left")} value={fmt(m.income - m.expense)} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Bars months={data.months} currency={data.currency} />
         </section>
 
         <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -235,17 +221,6 @@ function Month({ data }: { data: Data }) {
       </section>
       <EntrySheet entry={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(undefined)} />
     </>
-  );
-}
-
-/** A line of the month card: a colour mark, a label, the amount. */
-function Figure({ colour, label, value }: { colour?: string; label: string; value: string }) {
-  return (
-    <p className="flex items-center gap-2">
-      <span className={cls("size-2.5 rounded-sm", colour ?? "invisible")} />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="ml-auto pl-4 font-medium tabular-nums">{value}</span>
-    </p>
   );
 }
 

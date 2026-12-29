@@ -123,6 +123,24 @@
     "comingUp": "Coming up",
     "allRecurring": "All recurring"
   },
+  "year": {
+    "periods": {
+      "month": "Month",
+      "year": "Year"
+    },
+    "period": "Period",
+    "previous": "Previous year",
+    "next": "Next year",
+    "in": "{{amount}} in {{year}}",
+    "inChange": "{{amount}} in {{year}} ({{change}} %)",
+    "until": "{{year}} counts up to {{date}} only, to compare the same days.",
+    "months": "Month by month",
+    "month": "Month",
+    "category": "Category",
+    "spending": "Spending by category",
+    "income": "Income by category",
+    "empty": "Nothing in {{year}} nor in {{before}}."
+  },
   "categories": {
     "new": "New category",
     "newOf": {
