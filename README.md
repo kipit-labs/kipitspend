@@ -17,8 +17,8 @@ One Go binary with SQLite and the React app embedded, installed as a PWA on phon
 is theirs alone: no admin page lists or reads it. Invite-only unless you open registration, English and French.
 Part of [kipit-labs](https://github.com/kipit-labs).
 
-- **Entries**: expenses and income in any currency, converted to your home one at a rate that is kept. Categories,
-  payment methods, and recurring entries made on their dates.
+- **Entries**: expenses and income in any currency, converted to your home one at the [day's rate](#exchange-rates) or
+  yours, which is kept. Categories, payment methods, and recurring entries made on their dates.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
   read-only links for people without an account.
@@ -137,7 +137,21 @@ Environment variables, all optional:
 | `KIPITSPEND_SMTP_FROM` | none | The sender, e.g. `kipitspend <spend@example.com>`; required with a host. |
 | `KIPITSPEND_OIDC_ISSUER` | none | An OpenID Connect provider to sign in at, e.g. kipitid's `https://id.example.com`. |
 | `KIPITSPEND_OIDC_CLIENT_ID`, `KIPITSPEND_OIDC_CLIENT_SECRET` | none | kipitspend's client at the provider. Register `<APP_URL>/api/auth/oidc/callback` as its redirect URI, `<APP_URL>/` as its post-logout one and, at kipitid, `<APP_URL>/api/kipitid/poke` as its poke URL. |
+| `KIPITSPEND_RATES_URL` | `https://api.frankfurter.dev/v2` | Where the [daily exchange rates](#exchange-rates) come from: the URL of a Frankfurter API, or `off` for none. |
 | `KIPITSPEND_LOCAL_LOGIN` | `true` | `false` makes the provider the only way in. Needs an issuer. |
+
+### Exchange rates
+
+For an entry in another currency than yours, kipitspend fills in the rate of its date. You can type another, and the one
+saved with the entry never changes after. A weekend takes the last working day's, a day to come today's. An entry added
+offline takes its date's when it is sent; a recurring one gives each entry its date's, unless you type one for all; a
+CSV with a currency column gets each line's.
+
+The rates are the central banks' published ones, from [Frankfurter](https://frankfurter.dev): free, open source, no key.
+Your server asks it, never your browser, and sends two currency codes and dates, nothing about you, your amounts or your
+accounts. Each rate is asked once and kept. When it doesn't answer, the latest rate kept is used, else the last one you
+used, else you type it: an entry is never held up. `KIPITSPEND_RATES_URL=off` turns it off; to ask no one, run
+[your own Frankfurter](https://frankfurter.dev/deploy/) and give its URL. They are reference rates: your bank's differs.
 
 **Accounts** (sign-in, invites, passkeys, authenticator apps, sessions, members) are kipitid's shared accounts module,
 as in every kipit app. Connected to kipitid, a person's name, language, bans, sign-outs and deletion come from it;
@@ -201,7 +215,7 @@ internal/
   domain/                  entities, repository ports, coded errors, the clock
   money/                   amounts in minor units: parse, format, convert (test vectors shared with the web app)
   usecase/users/           kipitspend's own profile rules (home currency, time zone)
-  usecase/entries/         entries, the overview, the rates last used
+  usecase/entries/         entries, the overview, the exchange rates suggested
   usecase/categories/      categories, seeded in the person's language, their order
   usecase/budgets/         monthly limits, overall and per category
   usecase/recurring/       templates and the entries they make, in the person's time zone
@@ -210,6 +224,7 @@ internal/
   infrastructure/
     sqlite/                bun models, repositories, goose migrations
     kipitid/               kipitid's people sync for the accounts module
+    frankfurter/           the daily exchange rates
   delivery/mcp/            the tools AI agents call, over the use cases
   delivery/http/           handlers, the accounts module's routes (accountshttp), kipitid sign-in, security headers
   config/                  KIPITSPEND_* settings
@@ -234,17 +249,18 @@ catalogs.
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `recurring` is the id of the template that made them. |
-| POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. A rate is needed for another currency than the home one. |
-| PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
+| POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. In another currency than the home one, `rate` left out is the one `/api/rates` suggests, `invalid_rate` for none. |
+| PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo; without `rate`, its own stays); deletes. |
+| GET | `/api/rates` | session | `?from=&to=&date=`: the rate to suggest, `{rate, date?}`: the published one, of the day `date`, or without `date` the last one you used; `404` for none. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
 | PATCH | `/api/spaces/{space}/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
 | PUT | `/api/spaces/{space}/categories/order` | session | `{kind, ids}`: every category of the kind once. |
 | GET PUT | `/api/spaces/{space}/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
-| GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`); in a shared space an expense in its currency, with `memberId` (who pays, none for the pot), `for` and `ruleId` as its ledger's. |
+| GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`); in another currency without `rate`, each entry takes its date's (`invalid_rate` with the daily rates off); in a shared space an expense in its currency, with `memberId` (who pays, none for the pot), `for` and `ruleId` as its ledger's. |
 | PUT PATCH DELETE | `/api/spaces/{space}/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |
 | POST | `/api/spaces/{space}/recurring/run` | session | Makes your entries due by today now: `{made}`. The server also runs it every hour. |
-| POST | `/api/spaces/{space}/imports/check` | session | `{rows}` (at most 5 000): each row's duplicate flag and guessed category, nothing stored. |
+| POST | `/api/spaces/{space}/imports/check` | session | `{rows}` (at most 5 000), each `{date, kind, amount, note, currency?, rate?}`: its duplicate flag, guessed category and, in another currency, its rate; nothing stored. |
 | POST | `/api/spaces/{space}/imports` | session | `{rows, headerKey?, mapping?}`: stores the rows that aren't duplicates, all or none (a bad row: its code with `params.row`), keeps the mapping. `{imported, skipped}`. |
 | GET | `/api/imports/mappings/{key}` | session | The mapping kept for a header line. |
 | GET | `/api/spaces/{space}/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |

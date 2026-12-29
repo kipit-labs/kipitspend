@@ -9,7 +9,7 @@ Built on the kipitchat pattern: one Go binary, one SQLite file, the React app em
 |---|---|
 | Backend | kipitchat pattern: Go, SQLite, bun, goose; one process, one replica |
 | Money | integers in minor units (cents) + an ISO 4217 code, end to end; never a float in Go, SQL, JSON or TypeScript |
-| Currencies | one home currency per person; an entry in another currency keeps its amount, its currency, the rate typed and the home amount; no rate service |
+| Currencies | one home currency per person; an entry in another currency keeps its amount, its currency, the rate and the home amount; the date's rate is suggested, from Frankfurter |
 | Dates | calendar dates (`YYYY-MM-DD`) in the person's time zone, not timestamps |
 | Client | PWA, React 19 + `@kipit-labs/kipitidy`, desktop and phone layouts from day one |
 | Icons | lucide (`lucide-react`, as kipitidy); categories pick from a short list of lucide icons; no emoji |
@@ -40,7 +40,7 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   categories), the amount first with the numeric keypad open (`inputmode="decimal"`), the currency (home by default),
   the category as chips (the person's order, the last used preselected), the date (today), a note, a payment method,
   and "Repeat" which makes it a recurring entry. In another currency, a rate line: `1 GBP = [1.175] EUR`, prefilled
-  with the last rate used for that pair, and the home amount it gives. "Save" closes, "Add another" keeps the form
+  with the rate of the date (the last one used for that pair when there is none), and the home amount it gives. "Save" closes, "Add another" keeps the form
   open with the same category and date. Phone: a bottom sheet; desktop: a dialog, Enter saves, Shift+Enter adds
   another. Editing opens the same form with Delete.
 - **Activity** — every entry: search in notes, month, category, Out / In / All. Desktop: a table (date, note,
@@ -57,9 +57,9 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   colour (the kipit palette), monthly budget (spending only), Archive. Desktop: the edit panel beside the table;
   phone: a sheet.
 - **Import / export** — Export: one button, a CSV of every entry. Import: three steps. File (a kipitidy
-  `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Kind (as the export writes it), Ignore),
+  `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Kind, Currency and Rate (as the export writes them), Ignore),
   separator and decimal mark detected and changeable, the date format asked when it is ambiguous; Check: each row
-  with its kind and guessed category (changeable), duplicates crossed out, a count, Import.
+  with its kind, guessed category and rate (changeable), duplicates crossed out, a count, Import.
 - **Settings** — home currency, payment methods (a list), week start, language, theme, time zone; Account and
   security (the `@kipit-labs/accounts` pages); a line saying that entries are visible to their owner only.
 
@@ -80,7 +80,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 ### Entries
 - An entry is an expense or an income: kind, date, amount, currency, category, note (up to 200 characters), payment
   method (optional, from the person's list). The amount is positive; the kind gives the sign.
-- **Another currency:** the person types the rate (prefilled with the last one used for that pair); the entry keeps
+- **Another currency:** the person takes the rate suggested for the date or types another (see Exchange rates); the entry keeps
   `amount` and `currency` as typed, the `rate` as typed (a decimal string, up to 6 decimals), and `home_amount` =
   `amount × rate` rounded half away from zero to the home currency's minor unit (`math/big.Rat`). Totals only ever
   add home amounts.
@@ -88,6 +88,24 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   the person has no entry (`home_currency_locked`). Converting a whole history waits (see Open questions).
 - **Delete** is real (no trash); Undo is the client putting the same entry back with its id within 5 s
   (`PUT /api/entries/{id}`, idempotent).
+
+### Exchange rates (#111)
+- **Source:** [Frankfurter](https://frankfurter.dev), `api.frankfurter.dev/v2`: free, no key nor quota, MIT, the central
+  banks' published rates ([terms](https://frankfurter.dev/license/)), all our currencies but the lev (gone in 2026), any
+  date. The ECB alone publishes about 30. A hoster turns it off or points at their own copy (`KIPITSPEND_RATES_URL`).
+- **What leaves the server:** two currency codes and dates, checked first against our own table; never from the browser.
+- **A suggestion:** `GET /api/rates` gives the date's rate, the last published before it for a weekend, today's for a
+  date to come. The rate saved with an entry never changes on its own: an edit without one keeps it.
+- **Kept** in `day_rates`, the instance's, by pair and date. A day with no rate of its own yet is asked again after an
+  hour, for three days. The source not answering: the latest kept, else the last one the person used, else they type it.
+  It isn't asked again for a minute.
+- **Offline**, the form shows the last rate used as an estimate; an entry whose rate wasn't typed goes without it and
+  takes its date's when it is sent.
+- **Recurring:** a template without a rate gives each entry its date's; with one, every entry takes it. Templates made
+  before keep theirs until it is cleared.
+- **Import:** a currency and a rate column; a row without its rate gets its date's, changeable in Check.
+- An entry in a shared space is still in the space's currency.
+- Rates have 6 decimals at most, so a currency worth very little is up to 1.4 % off (1 VND = 0.000036 EUR).
 
 ### Categories
 - Each belongs to spending or to income, with a name (unique per person and kind, case-insensitive), a lucide icon
@@ -118,7 +136,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   `DD.MM.YYYY`; when every date fits both day-first and month-first, the person picks.
 - **The mapping** is remembered per header line (its columns' names joined), so the next file from the same bank
   skips the Columns step.
-- **Duplicates:** a row is the same as an entry when date, amount, kind and normalized note (lower case, digits and
+- **Duplicates:** a row is the same as an entry when date, amount and currency, kind and normalized note (lower case, digits and
   spaces runs collapsed) match. Counted, not just matched: a file with two identical coffees adds two the first time
   and none the second.
 - **Category guess:** the category of the person's latest entry with the same normalized note, else Other. Not a
@@ -130,7 +148,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Bank sync, receipts and photos, accounts and net worth, investments, automatic rates, category rules, editing,
+Bank sync, receipts and photos, accounts and net worth, investments, category rules, editing,
 deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
 plan lines for a trip, reports beyond the overview (a year view), tags. Groups, once on this list, are out as shared
 spaces (below).
@@ -249,6 +267,7 @@ internal/
     users/           kipitspend's own profile rules (home currency, time zone, week start)
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
+    frankfurter/     the daily exchange rates
   delivery/http/     handlers, api.go (apiCodes), the embedded web app, security headers
 web/
   src/features/      overview, entries, budgets, recurring, categories, imports, settings
@@ -262,7 +281,8 @@ web/
 - **The overview** is a handful of `SUM … GROUP BY` queries over `(owner_id, date)`; nothing is precomputed.
 - **The recurring job** is a goroutine: at start-up, every hour, and on `POST /api/recurring/run` (sent by the app
   when it opens, a no-op when nothing is due).
-- **One process, one replica.** The only in-memory state is the accounts module's limiter.
+- **One process, one replica.** The only in-memory state is the accounts module's limiter and the exchange rates' minute
+  of rest.
 
 ### Stack
 - Go 1.26, `net/http` ServeMux patterns, `log/slog`, `math/big` for conversions.
@@ -294,8 +314,8 @@ web/
   (`web/src/features/entries/outbox.ts`), listed on every page, and can be removed. It is sent when the app opens,
   comes back to the front or online, and every 30 s while open: iPhones have no Background Sync. One the server refuses
   stays with the reason, to correct, try again or remove. Each carries its account: signing out warns and leaves them,
-  and only that account sees and sends them. A rate not known offline may be left empty: the last one used for the pair
-  when it is sent, else the entry is refused and asks for it.
+  and only that account sees and sends them. A rate not typed offline is its date's when it is sent, else the last one
+  used for the pair, else the entry is refused and asks for it.
 - Signed out, `/` is a prerendered home page (`web/src/home`, no React shipped); the server picks it, its language and
   whether it links to sign up (`internal/delivery/http/home.go`). The service worker keeps the app only, never it.
 - Image `ghcr.io/kipit-labs/kipitspend`, distroless static, non-root, amd64 and arm64.
@@ -317,6 +337,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 | `recurring` | id, owner_id, kind, amount, currency, rate, category_id, note, method_id, every, unit (day\|week\|month), anchor_day, next_date, paused | `anchor_day` keeps the 31st across short months |
 | `import_mappings` | id, owner_id, header_key, mapping (JSON), updated_at | unique (owner_id, header_key) |
 | `rates_used` | owner_id, from_currency, to_currency, rate, used_at | the last rate per pair, to prefill |
+| `day_rates` | from_currency, to_currency, date, of_date, rate, fetched_at | the rates fetched, nobody's: `of_date` is the day the rate is of, `date` itself or the last before that had one |
 
 Phase 2 adds `pots` (the groups: id, name, kind, currency, starts, ends, budget, closed_at, created_at; `groups` is
 an SQL keyword), `pot_members` (id, pot_id, user_id or NULL for a guest, name, weight, the person's own category_id
@@ -379,6 +400,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET PUT | `/api/budgets` | every limit; replace one `{categoryId \| null, monthLimit \| null}` |
 | GET POST PUT PATCH DELETE | `/api/recurring[/{id}]` | templates: POST and PUT take an entry (its `date` the next one) with `every` and `unit`; PATCH `{paused}` |
 | POST | `/api/recurring/run` | makes the due entries now; `{made}` |
+| GET | `/api/rates?from=&to=&date=` | the rate to suggest on the date, with the day it is of; the last one used without; `404` for none |
 | GET | `/api/rates/last?from=&to=` | the last rate used for that pair, or `404` |
 | GET PUT | `/api/imports/mappings/{headerKey}` | a remembered mapping |
 | POST | `/api/imports/check` | `{rows}` → each row's duplicate flag and guessed category, without storing |
@@ -423,7 +445,7 @@ change only the fields given and answer the entry as it was. Nothing deletes.
   number in JavaScript). A string amount is parsed by `money.Parse`: as many decimals as the currency's minor unit at
   most (`12.305` EUR is `invalid_amount`, `12.3` is 1230; JPY takes none). Never a float on the way.
 - **Conversion:** `home_amount = round_half_away(amount × rate)` in the home currency's minor unit, with the rate as
-  typed (up to 6 decimals, more than 0). The same entry in the home currency has rate NULL and `home_amount = amount`.
+  saved (up to 6 decimals, more than 0). The same entry in the home currency has rate NULL and `home_amount = amount`.
 - **Totals** add `home_amount`; income counts plus, spending minus. A month is the calendar month in the person's
   time zone; entries are dated, so a time zone change moves nothing.
 - **Ownership:** every repository method takes the owner's id; an entry, category, budget, template or mapping of

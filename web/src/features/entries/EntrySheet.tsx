@@ -239,7 +239,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
         className="w-full grid-cols-2"
       />
 
-      <div className="grid grid-cols-[1fr_7rem] gap-3">
+      <div className="grid grid-cols-[1fr_8.5rem] gap-3">
         <FloatingInput
           label={t("entry.amount")}
           inputMode="decimal"
