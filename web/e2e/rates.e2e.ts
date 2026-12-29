@@ -71,6 +71,7 @@ test("rates: a recurring entry takes each date's rate, or the one typed", async 
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const rate = dialog(page).getByLabel("1 PLN in EUR");
+  await expect(rate).toHaveValue("0.25"); // the date's, there before she types over it
   await rate.fill("0.3");
   await dialog(page).getByRole("button", { name: "Save" }).click();
   await expect(dialog(page)).toBeHidden();
