@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/errors";
 import { formatMoney } from "@/lib/money";
 
 import { EntrySheet } from "./EntrySheet";
+import { keepPhoto, keptPhoto } from "./photos";
 import { drop, put, retry, sendingKey, useWaiting, type Waiting as Entry } from "./outbox";
 
 const signs = { income: "+", put_in: "+", expense: "−", spent: "−", transfer: "" };
@@ -25,19 +26,26 @@ export function Waiting({ space }: { space?: string }) {
   const qc = useQueryClient();
   const list = useWaiting(useMe().id);
   const sending = useIsFetching({ queryKey: sendingKey }) > 0;
-  const [fixing, setFixing] = useState<Entry & { to: "entries" }>();
+  const [fixing, setFixing] = useState<Entry & { to: "entries"; picked?: Blob }>();
   const status = (w: Entry) => {
     if (w.error) {
       const { status, message, code, params } = w.error;
       return t("waiting.refused", { reason: errorMessage(new ApiError(status, message, code, params)) });
     }
+    if (w.added) return t("waiting.photo");
     const noRate = w.to === "entries" && w.body.currency !== w.space.currency && !w.body.rate;
     return t(noRate ? "waiting.rateLater" : "waiting.waiting");
   };
-  const remove = (w: Entry) => {
+  const photoOf = (w: Entry) => (w.photo ? keptPhoto(w.id).catch(() => undefined) : undefined);
+  const remove = async (w: Entry) => {
+    const photo = await photoOf(w);
     drop(w.id);
     focusHeading();
-    toast(t("waiting.removed"), { duration: 5000, action: { label: t("entry.undo"), onClick: () => put(w) } });
+    const undo = async () => {
+      if (photo) await keepPhoto(w.id, photo);
+      put(w);
+    };
+    toast(t(w.added ? "waiting.photoRemoved" : "waiting.removed"), { duration: 5000, action: { label: t("entry.undo"), onClick: () => void undo() } });
   };
   return (
     <>
@@ -61,7 +69,7 @@ export function Waiting({ space }: { space?: string }) {
                   {w.error && (
                     <div className="mt-2 flex gap-2">
                       {w.to === "entries" && w.space.id === space && (
-                        <Button variant="outline" size="sm" aria-label={t("waiting.fix", { title: w.title })} onClick={() => setFixing(w)}>
+                        <Button variant="outline" size="sm" aria-label={t("waiting.fix", { title: w.title })} onClick={async () => setFixing({ ...w, picked: await photoOf(w) })}>
                           {t("waiting.fixShort")}
                         </Button>
                       )}
@@ -89,7 +97,7 @@ export function Waiting({ space }: { space?: string }) {
                   size="icon"
                   aria-label={t("waiting.remove", { title: w.title })}
                   disabled={sending && !w.error}
-                  onClick={() => remove(w)}
+                  onClick={() => void remove(w)}
                 >
                   <Trash2 />
                 </Button>

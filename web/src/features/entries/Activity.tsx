@@ -18,6 +18,7 @@ import { formatMoney } from "@/lib/money";
 
 import { AddEntry } from "./AddEntry";
 import { EntrySheet } from "./EntrySheet";
+import { ReceiptMark } from "./Receipt";
 import { Amount, CategoryIcon, MonthPicker, RecurringMark, Segmented } from "./parts";
 import { byId, useCategories, useMethods } from "./queries";
 
@@ -133,6 +134,7 @@ function EntryTable({ entries, categories, methods, onEdit }: ListProps) {
                   {label(e, c)}
                 </button>
                 <RecurringMark entry={e} to="" />
+                <ReceiptMark entry={e} />
               </TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
@@ -182,6 +184,7 @@ function ByDay({ entries, categories, methods, onEdit }: ListProps) {
                         <span className="block truncate">
                           {label(e, c)}
                           <RecurringMark entry={e} />
+                          <ReceiptMark entry={e} />
                         </span>
                         {more && <span className="block truncate text-xs text-muted-foreground">{more}</span>}
                       </span>

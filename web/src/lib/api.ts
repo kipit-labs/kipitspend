@@ -23,7 +23,7 @@ export class ApiError extends Error {
 /** A request to the API, path under /api; a failure throws ApiError. */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body) headers.set("Content-Type", "application/json");
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json"); // a photo has its own
   const res = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
   if (!res.ok) {
     let body: { error?: string; code?: string; params?: Record<string, string | number> } = {};
@@ -88,8 +88,15 @@ export type EntryInput = {
   note: string;
 };
 
+/** The photo of an entry's receipt; its size is as it shows. */
+export type Receipt = { id: string; type: string; width: number; height: number };
+
+/** Where the photo of the entry's receipt is: another address once replaced. */
+export const receiptURL = (space: string, entry: string, r: Receipt) => `/api/spaces/${space}/entries/${entry}/receipt?v=${r.id}`;
+
 export type Entry = EntryInput & {
   id: string;
+  receipt?: Receipt;
   homeAmount: number;
   /** The template that made it. */
   recurringId?: string;
@@ -220,6 +227,7 @@ export type Share = { memberId: string; amount: number };
 
 export type GroupEntry = Omit<GroupEntryInput, "for"> & {
   id: string;
+  receipt?: Receipt;
   /** A spent entry's members' parts. */
   shares?: Share[];
   /** The template that made it. */
@@ -291,7 +299,11 @@ export const api = {
   /** Adds an entry to a personal space (entries) or a shared one (ledger): once for its key, and only as the account by.
    * No answer in time is one lost: a bad connection may hold a request for minutes. */
   add: (space: string, to: "entries" | "ledger", e: (EntryInput | GroupEntryInput) & { key: string; by: string }) =>
-    request<unknown>(`/spaces/${space}/${to}`, { ...json("POST", e), signal: AbortSignal.timeout(10_000) }),
+    request<{ id: string }>(`/spaces/${space}/${to}`, { ...json("POST", e), signal: AbortSignal.timeout(10_000) }),
+  /** Gives an entry of either kind of space its receipt, in place of the one it has. */
+  putReceipt: (space: string, entry: string, photo: Blob) =>
+    request<Receipt>(`/spaces/${space}/entries/${entry}/receipt`, { method: "PUT", body: photo, signal: AbortSignal.timeout(60_000) }),
+  deleteReceipt: (space: string, entry: string) => request<void>(`/spaces/${space}/entries/${entry}/receipt`, { method: "DELETE" }),
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),
   deleteEntry: (id: string) => request<void>(sp(`/entries/${id}`), { method: "DELETE" }),
