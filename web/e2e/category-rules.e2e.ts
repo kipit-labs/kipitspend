@@ -67,10 +67,11 @@ test("category rules: adding and importing", async ({ page, context, account: _ 
   await expect(rules).toHaveText([/^market/, /^night market/]);
   await page.getByRole("button", { name: "Move night market" }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText("Picked up night market, position 2 of 2.")).toBeAttached();
+  const heard = page.getByRole("status").filter({ hasText: /night market/ });
+  await expect(heard).toHaveText(/position 2 of 2/);
   await expect(async () => {
     await page.keyboard.press("ArrowUp");
-    await expect(page.getByText("night market moved to position 1 of 2.")).toBeAttached({ timeout: 500 });
+    await expect(heard).toHaveText("night market moved to position 1 of 2.", { timeout: 500 });
   }).toPass();
   const saved = page.waitForResponse((r) => r.url().endsWith("/category-rules/order"));
   await page.keyboard.press("Space");
