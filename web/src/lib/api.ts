@@ -244,7 +244,8 @@ const query = (params: Record<string, string | undefined>) => {
 };
 
 export const api = {
-  authState: () => request<AuthState>("/auth/state"),
+  /** A connection may hold a request for minutes: tried again before. */
+  authState: () => request<AuthState>("/auth/state", { signal: AbortSignal.timeout(10_000) }),
   setHomeCurrency: (homeCurrency: string) => request<User>("/me", json("PATCH", { homeCurrency })),
   setTimeZone: (timeZone: string) => request<User>("/me", json("PATCH", { timeZone })),
   spaces: () => request<Space[]>("/spaces"),
@@ -253,7 +254,10 @@ export const api = {
 
   overview: (month: string) => request<Overview>(sp(`/overview${query({ month })}`)),
   entries: (f: EntryFilter, before?: string) => request<EntryPage>(sp(`/entries${query({ ...f, before })}`)),
-  addEntry: (e: EntryInput) => request<Entry>(sp("/entries"), json("POST", e)),
+  /** Adds an entry to a personal space (entries) or a shared one (ledger): once for its key, and only as the account by.
+   * No answer in time is one lost: a bad connection may hold a request for minutes. */
+  add: (space: string, to: "entries" | "ledger", e: (EntryInput | GroupEntryInput) & { key: string; by: string }) =>
+    request<unknown>(`/spaces/${space}/${to}`, { ...json("POST", e), signal: AbortSignal.timeout(10_000) }),
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),
   deleteEntry: (id: string) => request<void>(sp(`/entries/${id}`), { method: "DELETE" }),
@@ -311,7 +315,6 @@ export const api = {
   removeMember: (id: string, member: string) => request<void>(`/spaces/${id}/members/${member}`, { method: "DELETE" }),
   groupEntries: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/spaces/${id}/ledger?month=${month}`),
   settle: (id: string, month: string) => request<{ entries: GroupEntry[]; summary: Summary }>(`/spaces/${id}/settle`, json("POST", { month })),
-  addGroupEntry: (id: string, e: GroupEntryInput) => request<GroupEntry>(`/spaces/${id}/ledger`, json("POST", e)),
   putGroupEntry: (id: string, entry: string, e: GroupEntryInput) => request<GroupEntry>(`/spaces/${id}/ledger/${entry}`, json("PUT", e)),
   deleteGroupEntry: (id: string, entry: string) => request<void>(`/spaces/${id}/ledger/${entry}`, { method: "DELETE" }),
   rules: (id: string) => request<Rule[]>(`/spaces/${id}/rules`),

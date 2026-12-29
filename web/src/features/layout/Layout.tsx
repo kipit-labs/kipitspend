@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
 import { usePageFocus } from "@kipit-labs/kipitidy/page-focus";
@@ -13,10 +14,13 @@ import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { AddEntry } from "@/features/entries/AddEntry";
+import { useSendWaiting, useWaiting } from "@/features/entries/outbox";
+import { useCategories, useMethods } from "@/features/entries/queries";
+import { Waiting } from "@/features/entries/Waiting";
 import { useRequests } from "@/features/friends/requests";
 import { SocialProvider } from "@/features/friends/SocialProvider";
 import { GroupSheet } from "@/features/groups/GroupSheet";
-import { useCurrentSpace } from "@/features/groups/queries";
+import { useCurrentSpace, useGroup, useGroupCategories, useGroupRules } from "@/features/groups/queries";
 import { Switcher } from "@/features/groups/Switcher";
 import { useStartup } from "@/features/recurring/useStartup";
 import { isAdmin, pictureOf } from "@/lib/api";
@@ -65,8 +69,12 @@ export function Layout() {
   const me = useMe();
   const online = useOnline();
   useStartup();
+  useSendWaiting();
+  // Loaded on every page, for an entry added once offline.
+  useCategories();
+  useMethods();
   const [adding, setAdding] = useState(false);
-  const { base } = useCurrentSpace();
+  const { base, space, shared } = useCurrentSpace();
   const groups = navOf(base, useFriendsOn());
   const requests = useRequests();
   const nav: AppShellGroup[] = groups.map((g) => ({
@@ -108,6 +116,10 @@ export function Layout() {
       <p role="status" className="shrink-0 bg-muted text-center text-sm">
         {!online && <span className="block px-4 py-1.5">{t("errors.offlineStale")}</span>}
       </p>
+      {shared && space && <ForOffline group={space.id} />}
+      <div className="px-4 pt-4 empty:hidden">
+        <Waiting space={space?.id} />
+      </div>
       <div className="flex-1">
         <SocialProvider>
           <Outlet />
@@ -123,25 +135,46 @@ export function Layout() {
   );
 }
 
+/** Loads what the form of a shared space's entry needs, whatever its page. */
+function ForOffline({ group }: { group: string }) {
+  useGroup(group);
+  useGroupCategories(group);
+  useGroupRules(group);
+  return null;
+}
+
 /** Who is signed in, at the bottom of the sidebar: their account, and signing out. */
 function UserMenu() {
   const { t } = useTranslation();
   const me = useMe();
   const { setOpenMobile } = useSidebar();
   const signOut = useSignOut((err) => toast.error(t("errors.generic"), { description: errorMessage(err) }));
+  const waiting = useWaiting(me.id).length;
+  const [asking, setAsking] = useState(false);
   return (
-    <SidebarUser person={me} src={pictureOf(me)} detail={me.email} label={t("nav.user", { name: me.name })}>
-      <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
-        <Link to="/settings">
-          <UserRound aria-hidden />
-          {t("nav.account")}
-        </Link>
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onSelect={() => signOut.mutate()}>
-        <LogOut aria-hidden />
-        {t("nav.signOut")}
-      </DropdownMenuItem>
-    </SidebarUser>
+    <>
+      <SidebarUser person={me} src={pictureOf(me)} detail={me.email} label={t("nav.user", { name: me.name })}>
+        <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
+          <Link to="/settings">
+            <UserRound aria-hidden />
+            {t("nav.account")}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => (waiting ? setAsking(true) : signOut.mutate())}>
+          <LogOut aria-hidden />
+          {t("nav.signOut")}
+        </DropdownMenuItem>
+      </SidebarUser>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t("waiting.signOutTitle", { count: waiting })}
+        description={t("waiting.signOut")}
+        confirmLabel={t("nav.signOut")}
+        cancelLabel={t("waiting.cancel")}
+        onConfirm={() => signOut.mutate()}
+      />
+    </>
   );
 }

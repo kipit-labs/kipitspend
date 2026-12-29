@@ -56,6 +56,30 @@
     "deleted": "Entry deleted",
     "undo": "Undo"
   },
+  "waiting": {
+    "title_one": "{{count}} entry not sent yet",
+    "title_other": "{{count}} entries not sent yet",
+    "hint": "Kept on this device and sent when the connection is back. Not in your totals until then.",
+    "waiting": "Waiting",
+    "rateLater": "Waiting. The last rate you used will apply.",
+    "refused": "Not sent: {{reason}}",
+    "kept": "Kept on this device: it's sent when the connection is back.",
+    "sent_one": "{{count}} waiting entry sent",
+    "sent_other": "{{count}} waiting entries sent",
+    "fix": "Correct {{title}}",
+    "fixShort": "Correct",
+    "retry": "Try {{title}} again",
+    "retryShort": "Try again",
+    "remove": "Remove {{title}}",
+    "removed": "Entry removed",
+    "rateHint": "Leave it empty if you don't know it: the last rate you used applies when the entry is sent.",
+    "signOutTitle_one": "Sign out with {{count}} entry not sent?",
+    "signOutTitle_other": "Sign out with {{count}} entries not sent?",
+    "signOut": "They stay on this device and are sent the next time you sign in here with this account. Nobody else signing in here sees or sends them.",
+    "cancel": "Cancel",
+    "offlineHint": "You can add entries meanwhile.",
+    "space": "Space"
+  },
   "activity": {
     "kind": "Show",
     "kinds": {
@@ -285,7 +309,10 @@
     "invalid_recurring": "Repeat every 1 to 1000 days, weeks or months.",
     "invalid_time_zone": "This time zone isn't known.",
     "too_many_rows": "An import takes 5,000 rows at most: split the file.",
-    "invalid_mapping": "These columns are too many to remember."
+    "invalid_mapping": "These columns are too many to remember.",
+    "other_account": "This entry was written by another account: sign in with it to send it.",
+    "entry_deleted": "This entry was added already, then deleted.",
+    "not_kept": "You're offline and this device can't keep the entry: its storage is full or blocked."
   },
   "import": {
     "export": "Export CSV",

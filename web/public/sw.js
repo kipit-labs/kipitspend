@@ -2,7 +2,8 @@
 // - Pages: the network first, else the last index.html (the app shell, nothing of an account in it), also when the
 //   network answers a server error or takes over WAIT_MS. Signed out, / is the home page, never kept: it isn't the app.
 // - /assets (hashed names): from the cache, else the network, kept; a new release's index.html drops what it doesn't name.
-// - /api is never cached: old figures would look live. Offline, the app shows it is (src/lib/online.ts).
+// - /api is never cached: old figures would look live. Offline, the app shows it is (src/lib/online.ts), and
+//   adds entries from what it kept itself (src/lib/kept.ts).
 // public/ is copied as is, so sw.js changes only when it is edited: a new release's page and assets come through the
 // rules above, not a new worker. An edited sw.js installs on the next load and takes over the open tabs at once.
 
@@ -67,7 +68,8 @@ async function asset(e) {
   const cache = await caches.open(ASSETS);
   const cached = await cache.match(e.request);
   if (cached) return cached;
-  const res = await fetch(e.request);
+  // Offline, a font never used yet is only missing: a rejection would be an uncaught error in the page.
+  const res = await fetch(e.request).catch(() => new Response(null, { status: 504 }));
   // An HTML answer under an asset's name is a proxy's error page, not the asset.
   if (res.ok && !res.headers.get("Content-Type")?.startsWith("text/html")) {
     e.waitUntil(cache.put(e.request, res.clone()).catch(() => {}));

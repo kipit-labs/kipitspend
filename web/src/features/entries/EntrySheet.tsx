@@ -21,14 +21,18 @@ import {
 import { currencyOptions } from "@/lib/currencies";
 import { api, type Entry, type EntryInput, type Kind, type Recurring, type Unit } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useOnline } from "@/lib/online";
+import { ulid } from "@/lib/ulid";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
 import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
+import { useSpaces } from "@/features/groups/queries";
 
 import { MadeBy, Segmented } from "./parts";
+import { add, type Waiting } from "./outbox";
 import { refreshEntries, useCategories, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
@@ -38,6 +42,8 @@ type SheetProps = {
   entry?: Entry;
   /** The recurring template edited. */
   template?: Recurring;
+  /** A new entry the server refused, put right here. */
+  draft?: Waiting & { to: "entries" };
   /** A new template: Repeat on, and no switch for it. */
   repeat?: boolean;
   /** The button that opens it, which gets the focus back once closed. */
@@ -48,7 +54,7 @@ type SheetProps = {
 
 /** Adds an entry or a recurring one, or edits `entry` or `template`: a bottom sheet on phones, a dialog from md. Enter
  * saves, Shift+Enter saves and keeps the form open for another. */
-export function EntrySheet({ entry, template, repeat, trigger, open, onOpenChange }: SheetProps) {
+export function EntrySheet({ entry, template, draft, repeat, trigger, open, onOpenChange }: SheetProps) {
   const { t } = useTranslation();
   const title = template ? "recurring.edit" : repeat ? "recurring.new" : entry ? "entry.edit" : "entry.add";
   const focusBack = useFocusBack(open);
@@ -61,7 +67,7 @@ export function EntrySheet({ entry, template, repeat, trigger, open, onOpenChang
           <ResponsiveSheetDescription className="sr-only">{t("entry.description")}</ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
         {/* Mounted only while open, so each opening starts afresh. */}
-        {open && <Fields entry={entry} template={template} repeat={repeat} close={() => onOpenChange(false)} />}
+        {open && <Fields entry={entry} template={template} draft={draft} repeat={repeat} close={() => onOpenChange(false)} />}
       </ResponsiveSheetContent>
     </ResponsiveSheet>
   );
@@ -83,21 +89,27 @@ type Form = {
   unit: Unit;
 };
 
-function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" | "open" | "onOpenChange"> & { close: () => void }) {
+function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "trigger" | "open" | "onOpenChange"> & { close: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
-  const home = useMe().homeCurrency;
+  const me = useMe();
+  const home = me.homeCurrency;
+  const online = useOnline();
+  const personal = useSpaces().data?.[0];
   const categories = useCategories().data ?? [];
   const methods = useMethods().data ?? [];
   const [v, setV] = useState<Form>(() => {
     const blank = { repeat: !!repeat, every: "1", unit: "month" as Unit };
-    const from = entry ?? (template && { ...template, date: template.nextDate });
+    const from = entry ?? draft?.body ?? (template && { ...template, date: template.nextDate });
     return from
       ? { ...blank, ...from, amount: formatInput(from.amount, digits(from.currency), i18n.language), rate: from.rate ?? null, repeat: !!template,
           every: String(template?.every ?? 1), methodId: from.methodId ?? "" }
       : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", methodId: "", date: today(), note: "" };
   });
   const editing = entry ?? template;
+  const adding = !editing && !v.repeat;
+  // Kept while the entry is tried again, so it is never added twice.
+  const [key, setKey] = useState(() => draft?.id ?? ulid());
   const every = /^\d{1,4}$/.test(v.every) && Number(v.every) >= 1 && Number(v.every) <= 1000 ? Number(v.every) : null;
   const [tried, setTried] = useState(false);
   const choices = categories.filter((c) => c.kind === v.kind && (!c.archived || c.id === editing?.categoryId));
@@ -116,6 +128,9 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
   });
   const rate = v.rate ?? lastRate.data ?? "";
 
+  // Not known offline, the rate may wait until the entry is sent.
+  const rateLater = adding && foreign && !rate && lastRate.data === undefined && (!online || lastRate.isError);
+
   const amount = parseAmount(v.amount, digits(v.currency));
   const homeAmount = !foreign ? amount : amount && convert(amount, digits(v.currency), digits(home), rate);
   const input = (): EntryInput => ({
@@ -123,28 +138,36 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
     date: v.date,
     amount: amount!,
     currency: v.currency,
-    rate: foreign ? rate : undefined,
+    rate: (foreign && rate) || undefined,
     categoryId,
     methodId: v.methodId || undefined,
     note: v.note,
   });
 
   const save = useMutation({
+    networkMode: adding ? "always" : undefined, // offline, the entry waits on the device rather than in the form
     mutationFn: async ({ e }: { e: EntryInput; another: boolean }) => {
       if (template) return api.putRecurring(template.id, { ...e, every: every!, unit: v.unit });
-      if (!v.repeat) return entry ? api.putEntry(entry.id, e) : api.addEntry(e);
+      if (entry) return api.putEntry(entry.id, e);
+      if (adding) {
+        const title = e.note.trim() || choices.find((c) => c.id === e.categoryId)!.name;
+        return add({ id: key, by: me.id, space: { id: personal!.id, name: "", currency: home }, title, to: "entries", body: e }, home);
+      }
       await api.createRecurring({ ...e, every: every!, unit: v.unit });
       // Its first entries, when due by today.
       return api.runRecurring();
     },
-    onSuccess: (_, { e, another }) => {
+    onSuccess: (sent, { e, another }) => {
+      setKey(ulid());
+      if (e.rate) qc.setQueryData(["rate", e.currency, home], e.rate); // the next one's, offline too
+      if (sent === false) toast(t("waiting.kept"));
       localStorage.setItem(lastCategory(e.kind), e.categoryId);
       refreshEntries(qc);
       void qc.invalidateQueries({ queryKey: ["recurring"] });
       if (another) {
         setV((v) => ({ ...v, amount: "", note: "" }));
         setTried(false);
-        toast.success(t("entry.added"));
+        if (sent !== false) toast.success(t("entry.added"));
       } else close();
     },
   });
@@ -173,7 +196,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
   });
   const submit = (another: boolean) => {
     setTried(true);
-    if (amount && homeAmount && categoryId && v.date && (!v.repeat || every)) save.mutate({ e: input(), another });
+    if (amount && (homeAmount || rateLater) && categoryId && v.date && (!v.repeat || every)) save.mutate({ e: input(), another });
   };
 
   return (
@@ -184,7 +207,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
         submit(false);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && e.shiftKey && !editing) {
+        if (e.key === "Enter" && e.shiftKey && !editing && !draft) {
           e.preventDefault();
           submit(true);
         }
@@ -226,16 +249,18 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
           label={t("entry.rate", { from: v.currency, to: home })}
           inputMode="decimal"
           autoComplete="off"
-          required
+          required={!rateLater}
           value={rate}
           onChange={(e) => setV({ ...v, rate: e.target.value })}
-          aria-invalid={tried && !homeAmount}
+          aria-invalid={tried && !homeAmount && !rateLater}
           description={
             homeAmount
               ? t("entry.homeAmount", { amount: formatMoney(homeAmount, home, i18n.language) })
-              : tried
-                ? t("errors.invalid_rate")
-                : undefined
+              : rateLater
+                ? t("waiting.rateHint")
+                : tried
+                  ? t("errors.invalid_rate")
+                  : undefined
           }
         />
       )}
@@ -286,7 +311,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
         />
       )}
 
-      {!editing && !repeat && (
+      {!editing && !draft && !repeat && (online || v.repeat) && (
         <CheckboxField label={t("recurring.repeat")} checked={v.repeat} onCheckedChange={(repeat) => setV({ ...v, repeat })} />
       )}
       {v.repeat && (
@@ -319,7 +344,7 @@ function Fields({ entry, template, repeat, close }: Omit<SheetProps, "trigger" |
           <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("entry.delete")}
           </Button>
-        ) : (
+        ) : draft ? null : (
           <Button type="button" variant="outline" disabled={save.isPending} onClick={() => submit(true)}>
             {t("entry.addAnother")}
           </Button>

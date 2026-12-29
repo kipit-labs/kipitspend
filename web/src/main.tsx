@@ -15,6 +15,7 @@ import i18n from "./i18n";
 import { App } from "./App";
 import { ApiError, queryKeyHash } from "./lib/api";
 import { errorMessage } from "./lib/errors";
+import { keep } from "./lib/kept";
 import { AdminAudit, AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
 import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
@@ -29,9 +30,9 @@ import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
 
 // A 401 anywhere means the session (or the sign-in waiting for its second step) is gone: re-check auth to show the
-// sign-in. An admin action asking for a fresh second factor turns the admin pages to asking for one.
+// sign-in; so does an entry another account typed. An admin action asking for a fresh second factor turns the admin pages to asking for one.
 const onError = (err: Error) => {
-  if (err instanceof ApiError && err.status === 401) void queryClient.invalidateQueries({ queryKey: ["auth"] });
+  if (err instanceof ApiError && (err.status === 401 || err.code === "other_account")) void queryClient.invalidateQueries({ queryKey: ["auth"] });
   noteStepUp(queryClient, err);
 };
 declare module "@tanstack/react-query" {
@@ -54,6 +55,8 @@ const queryClient: QueryClient = new QueryClient({
     queries: { retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2, queryKeyHashFn: queryKeyHash },
   },
 });
+
+keep(queryClient); // to add entries when opened offline
 
 const router = createBrowserRouter([
   // A group's share link: read signed out, outside the app.
