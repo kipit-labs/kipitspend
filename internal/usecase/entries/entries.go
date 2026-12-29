@@ -56,6 +56,8 @@ type Input struct {
 	Note     string `json:"note"`
 	// RecurringID is the template that made a deleted entry, for Put to put back; nothing else reads it.
 	RecurringID string `json:"recurringId"`
+	// Sent is a new entry's; Put ignores it.
+	Sent
 }
 
 // Get is the entry of id in ac's space.
@@ -63,9 +65,14 @@ func (s *Service) Get(ctx context.Context, ac domain.Access, id string) (domain.
 	return s.entries.GetEntry(ctx, ac.Space.ID, id)
 }
 
-// Add adds a new entry to ac's space.
+// Add adds a new entry to ac's space, once for its key.
 func (s *Service) Add(ctx context.Context, ac domain.Access, in Input) (domain.Entry, error) {
-	return s.put(ctx, ac, ids.New(), in, false)
+	if err := Plain(ac); err != nil {
+		return domain.Entry{}, err
+	}
+	return AddOnce(ctx, in.Sent, s.entries, ac,
+		func(id string) (domain.Entry, error) { return s.entries.GetEntry(ctx, ac.Space.ID, id) },
+		func() (domain.Entry, error) { return s.put(ctx, ac, ids.New(), in, false) })
 }
 
 // Put adds the entry of id or replaces it: Undo puts a deleted entry back with its id.
@@ -100,6 +107,8 @@ func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input
 	e.ID = id
 	if mayExist {
 		e.RecurringID = in.RecurringID
+	} else {
+		e.Key = in.Key
 	}
 	e.UpdatedAt = s.clock.Now()
 	e.CreatedAt = e.UpdatedAt

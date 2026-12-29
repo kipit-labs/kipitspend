@@ -91,6 +91,9 @@ func (s *Store) PutGroupEntry(ctx context.Context, user, group string, e domain.
 		if err := isMember(ctx, tx, user, group); err != nil {
 			return err
 		}
+		if err := useKey(ctx, tx, group, e.Key, e.ID); err != nil {
+			return err
+		}
 		// Another space's id updates nothing: no row comes back. An edit keeps who, or which template, made it and when.
 		err := tx.NewInsert().Model(&r).Value("currency", "(SELECT currency FROM spaces WHERE id = ?)", group).
 			On("CONFLICT (id) DO UPDATE").

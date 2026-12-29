@@ -27,6 +27,8 @@ type EntryInput struct {
 	For        []string              `json:"for"`
 	// RuleID shares a spent entry by the group's rule instead of the weights ("" for them).
 	RuleID string `json:"ruleId"`
+	// Sent is a new entry's; PutEntry ignores it.
+	entries.Sent
 }
 
 // Entries are the group's entries, newest first, and its summary.
@@ -59,7 +61,6 @@ func (s *Service) Entries(ctx context.Context, ac domain.Access, month string) (
 	return Entries{Entries: es, Summary: Summarize(g.Members, es)}, nil
 }
 
-// AddEntry adds an entry to the group.
 // Entry is the group's entry of id.
 func (s *Service) Entry(ctx context.Context, ac domain.Access, id string) (domain.GroupEntry, error) {
 	user, group, err := in(ac, domain.Viewer)
@@ -69,12 +70,15 @@ func (s *Service) Entry(ctx context.Context, ac domain.Access, id string) (domai
 	return s.entries.GetGroupEntry(ctx, user, group, id)
 }
 
+// AddEntry adds an entry to the group, once for its key.
 func (s *Service) AddEntry(ctx context.Context, ac domain.Access, e EntryInput) (domain.GroupEntry, error) {
 	user, group, err := in(ac, domain.Editor)
 	if err != nil {
 		return domain.GroupEntry{}, err
 	}
-	return s.putEntry(ctx, user, group, ids.New(), e)
+	return entries.AddOnce(ctx, e.Sent, s.entries, ac,
+		func(id string) (domain.GroupEntry, error) { return s.entries.GetGroupEntry(ctx, user, group, id) },
+		func() (domain.GroupEntry, error) { return s.putEntry(ctx, user, group, ids.New(), e) })
 }
 
 // PutEntry replaces the group's entry of id; its shares follow the members' parts as they are now.
@@ -86,6 +90,7 @@ func (s *Service) PutEntry(ctx context.Context, ac domain.Access, id string, e E
 	if _, err := s.entries.GetGroupEntry(ctx, user, group, id); err != nil {
 		return domain.GroupEntry{}, err
 	}
+	e.Sent = entries.Sent{}
 	return s.putEntry(ctx, user, group, id, e)
 }
 
@@ -100,7 +105,7 @@ func (s *Service) putEntry(ctx context.Context, user, group, id string, in Entry
 		return domain.GroupEntry{}, err
 	}
 	e.ID, e.CreatedBy, e.UpdatedAt = id, user, s.clock.Now()
-	e.CreatedAt = e.UpdatedAt
+	e.CreatedAt, e.Key = e.UpdatedAt, in.Key
 	return s.entries.PutGroupEntry(ctx, user, group, e)
 }
 

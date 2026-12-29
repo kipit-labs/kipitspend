@@ -45,8 +45,10 @@ type Entry struct {
 	// MethodID is the payment method, "" for none.
 	MethodID string `json:"methodId,omitempty"`
 	// A shared space's expense: who paid ("" the pot) and the rule it was shared by ("" the weights).
-	MemberID  string    `json:"memberId,omitempty"`
-	RuleID    string    `json:"ruleId,omitempty"`
+	MemberID string `json:"memberId,omitempty"`
+	RuleID   string `json:"ruleId,omitempty"`
+	// Key is what a new entry was sent with, "" for none: see EntryKeys.
+	Key       string    `json:"-"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -97,12 +99,19 @@ type CategoryRepository interface {
 	OrderCategories(ctx context.Context, space string, ids []string) error
 }
 
+// EntryKeys are the keys entries were sent with, each used once in its space.
+type EntryKeys interface {
+	// EntryOfKey is the id of the entry added with key, deleted since or not; ErrNotFound for none.
+	EntryOfKey(ctx context.Context, space, key string) (string, error)
+}
+
 // EntryRepository keeps each space's entries. Every method takes the space, but the rates (the person's): another's
 // is ErrNotFound.
 type EntryRepository interface {
+	EntryKeys
 	GetEntry(ctx context.Context, space, id string) (Entry, error)
 	// PutEntry adds e or replaces the space's entry of its id, and returns it as stored; ErrNotFound when the id is
-	// another space's.
+	// another space's, ErrConflict when its key is used.
 	PutEntry(ctx context.Context, space string, e Entry) (Entry, error)
 	DeleteEntry(ctx context.Context, space, id string) error
 	// ListEntries are the entries f picks, newest first, at most limit.
