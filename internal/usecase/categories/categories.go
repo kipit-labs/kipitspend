@@ -123,10 +123,7 @@ func (s *Service) Order(ctx context.Context, ac domain.Access, kind domain.Kind,
 			have = append(have, c.ID)
 		}
 	}
-	sorted := slices.Clone(ids)
-	slices.Sort(sorted)
-	slices.Sort(have)
-	if len(have) == 0 || !slices.Equal(sorted, have) {
+	if len(have) == 0 || !sameIDs(ids, have) {
 		return ErrOrder
 	}
 	return s.repo.OrderCategories(ctx, ac.Space.ID, ids)

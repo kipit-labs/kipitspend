@@ -321,6 +321,7 @@
     "personal_space": "Un espace personnel n'a ni membres, ni règles, ni liens.",
     "last_owner": "Un espace garde un propriétaire : nommez-en un autre d'abord.",
     "other_is_required": "La catégorie Autre ne peut pas être archivée.",
+    "invalid_category_rule": "Une règle a besoin d'un texte (100 caractères au plus) et d'une catégorie active. Il peut y avoir 200 règles au plus.",
     "invalid_order": "L'ordre a changé entre-temps : rechargez et réessayez.",
     "invalid_limit": "Saisissez une limite supérieure à zéro, ou aucune.",
     "budget_category": "Un budget porte sur une de vos catégories de dépenses, ou sur toutes les dépenses.",

@@ -63,8 +63,8 @@ func NewService(repo domain.ImportRepository, es *entries.Service, cs *categorie
 	return &Service{repo: repo, entries: es, categories: cs, methods: ms, clock: clock}
 }
 
-// Check tells, for each row, whether it is a duplicate and the category of the latest entry with the same note, else
-// the kind's Other.
+// Check tells, for each row, whether it is a duplicate and the category it goes to: by the space's category rules, else
+// the one of the latest entry with the same note, else the kind's Other.
 func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Checked, error) {
 	// An imported line has no payer nor shares: a personal space's only.
 	if err := entries.Plain(ac); err != nil {
@@ -103,10 +103,18 @@ func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Ch
 	if err != nil {
 		return nil, err
 	}
+	rules, err := s.categories.Rules(ctx, ac)
+	if err != nil {
+		return nil, err
+	}
+	ruled := domain.RuledCategory(rules)
 	out := make([]Checked, len(rows))
 	for i, r := range rows {
 		out[i] = Checked{Duplicate: dups[i], CategoryID: other[r.Kind], Rate: r.Rate}
 		if c, ok := guess[string(r.Kind)+"\x00"+matchKey(r.Note)]; ok {
+			out[i].CategoryID = c
+		}
+		if c := ruled(r.Kind, r.Note); c != "" {
 			out[i].CategoryID = c
 		}
 	}

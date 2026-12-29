@@ -307,6 +307,7 @@
     "personal_space": "A personal space has no members, rules or links.",
     "last_owner": "A space keeps an owner: make someone else one first.",
     "other_is_required": "The Other category can't be archived.",
+    "invalid_category_rule": "A rule needs a text (100 characters at most) and an active category. There can be 200 rules at most.",
     "invalid_order": "The order changed meanwhile: reload and try again.",
     "invalid_limit": "Enter a limit above zero, or none.",
     "budget_category": "A budget is on one of your spending categories, or on all spending.",

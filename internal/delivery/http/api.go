@@ -88,6 +88,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountAccounts(mux, s)
 	a.mountSpaces(mux, s.Spaces)
 	a.mountMoney(mux, s.Categories, s.Entries)
+	a.mountCategoryRules(mux, s.Categories)
 	a.mountBudgets(mux, s.Budgets)
 	a.mountRecurring(mux, s.Recurring)
 	a.mountImports(mux, s.Imports)
