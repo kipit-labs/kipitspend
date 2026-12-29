@@ -22,6 +22,7 @@ Part of [kipit-labs](https://github.com/kipit-labs).
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
   read-only links for people without an account.
+- **Offline**: add an entry with no signal; it waits on the phone and is sent when the connection is back.
 - **CSV import and export**: columns remembered per bank, duplicates skipped, categories guessed from your past notes.
 - **AI agents** read and add entries over [MCP](#ai-agents), once you let them in.
 
@@ -233,7 +234,7 @@ catalogs.
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `recurring` is the id of the template that made them. |
-| POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?}` → `201`. A rate is needed for another currency than the home one. |
+| POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. A rate is needed for another currency than the home one. |
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo); deletes. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
@@ -259,7 +260,7 @@ catalogs.
 | POST | `/api/spaces/{space}/leave` | session | Leaves it, staying a guest by name. A space nobody is left in goes; its last owner can't leave while others are in (`last_owner`). |
 | POST | `/api/spaces/{space}/members` | session | An owner adds a member: someone `/api/people` lists, or a guest. Anyone else is refused as an id nobody has (`invalid_member`). |
 | PATCH DELETE | `/api/spaces/{space}/members/{member}` | session | An owner's: `{weight?, role?, name?, userId?}` (a guest's name, or the person a guest is, then an editor); removes one no entry names (`member_used`). The last owner stays one (`last_owner`). |
-| GET POST | `/api/spaces/{space}/ledger` | session | The entries with who paid and their shares, and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; an editor's `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?}` adds one. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. Until every page works in any space, a shared space's `…/entries` writes are refused (`shared_space_entry`). |
+| GET POST | `/api/spaces/{space}/ledger` | session | The entries with who paid and their shares, and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; an editor's `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?, key?, by?}` adds one, `key` and `by` as for entries. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. Until every page works in any space, a shared space's `…/entries` writes are refused (`shared_space_entry`). |
 | PUT DELETE | `/api/spaces/{space}/ledger/{entry}` | session | An editor replaces; deletes. |
 | POST | `/api/spaces/{space}/settle` | session | An editor's `{month}`: records the month's closing payments, on its last day (today for the current month), and answers the month as `ledger?month=` does. |
 | GET POST | `/api/spaces/{space}/rules` | session | The space's rules; an owner adds `{name, brackets: [{upTo, bp}], default?}`: what those an expense is for owe, as tax brackets (`upTo` in minor units, 0 for the last, open one; `bp` basis points). |

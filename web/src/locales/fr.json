@@ -56,6 +56,33 @@
     "deleted": "Opération supprimée",
     "undo": "Annuler"
   },
+  "waiting": {
+    "title_one": "{{count}} opération pas encore envoyée",
+    "title_many": "{{count}} opérations pas encore envoyées",
+    "title_other": "{{count}} opérations pas encore envoyées",
+    "hint": "Gardées sur cet appareil et envoyées au retour de la connexion. Pas comptées dans vos totaux d'ici là.",
+    "waiting": "En attente",
+    "rateLater": "En attente. Le dernier taux utilisé s'appliquera.",
+    "refused": "Pas envoyée : {{reason}}",
+    "kept": "Gardée sur cet appareil : elle part au retour de la connexion.",
+    "sent_one": "{{count}} opération en attente envoyée",
+    "sent_many": "{{count}} opérations en attente envoyées",
+    "sent_other": "{{count}} opérations en attente envoyées",
+    "fix": "Corriger {{title}}",
+    "fixShort": "Corriger",
+    "retry": "Réessayer {{title}}",
+    "retryShort": "Réessayer",
+    "remove": "Retirer {{title}}",
+    "removed": "Opération retirée",
+    "rateHint": "Laissez vide si vous ne le connaissez pas : le dernier taux utilisé s'applique à l'envoi.",
+    "signOutTitle_one": "Se déconnecter avec {{count}} opération pas envoyée ?",
+    "signOutTitle_many": "Se déconnecter avec {{count}} opérations pas envoyées ?",
+    "signOutTitle_other": "Se déconnecter avec {{count}} opérations pas envoyées ?",
+    "signOut": "Elles restent sur cet appareil et partent à votre prochaine connexion ici avec ce compte. Personne d'autre ne les voit ni ne les envoie en se connectant ici.",
+    "cancel": "Annuler",
+    "offlineHint": "Vous pouvez ajouter des opérations en attendant.",
+    "space": "Espace"
+  },
   "activity": {
     "kind": "Afficher",
     "kinds": {
@@ -296,7 +323,10 @@
     "invalid_recurring": "Répétez tous les 1 à 1000 jours, semaines ou mois.",
     "invalid_time_zone": "Ce fuseau horaire est inconnu.",
     "too_many_rows": "Un import prend 5 000 lignes au plus : coupez le fichier.",
-    "invalid_mapping": "Trop de colonnes à retenir."
+    "invalid_mapping": "Trop de colonnes à retenir.",
+    "other_account": "Cette opération vient d'un autre compte : connectez-vous avec lui pour l'envoyer.",
+    "entry_deleted": "Cette opération a déjà été ajoutée, puis supprimée.",
+    "not_kept": "Vous êtes hors ligne et cet appareil ne peut pas garder l'opération : son stockage est plein ou bloqué."
   },
   "import": {
     "export": "Exporter en CSV",

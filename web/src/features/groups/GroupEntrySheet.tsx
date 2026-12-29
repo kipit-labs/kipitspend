@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createElement, useState, type ReactNode } from "react";
 import { enGB, fr } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { DateField } from "@kipit-labs/kipitidy/date-field";
@@ -18,6 +19,7 @@ import {
 } from "@kipit-labs/kipitidy/responsive-sheet";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
+import { add } from "@/features/entries/outbox";
 import { MadeBy, Segmented } from "@/features/entries/parts";
 import {
   api,
@@ -36,6 +38,8 @@ import { today } from "@/lib/dates";
 import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
 import { digits, formatInput, formatMoney, parseAmount, split } from "@/lib/money";
+import { useOnline } from "@/lib/online";
+import { ulid } from "@/lib/ulid";
 
 import { MemberAvatar } from "./MemberAvatar";
 import { refreshGroup, useGroupCategories, useGroupRules } from "./queries";
@@ -111,6 +115,10 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
   // undefined: the entry's rule, else the group's default one, once loaded; "" by parts.
   const [ruleId, setRuleId] = useState<string>();
   const [tried, setTried] = useState(false);
+  const online = useOnline();
+  const adding = !entry && !repeating;
+  // Kept while the entry is tried again, so it is never added twice.
+  const [key] = useState(() => ulid());
   const value = parseAmount(amount, places);
   const category = categories.some((c) => c.id === categoryId) ? categoryId : (categories[0]?.id ?? "");
   const on = g.members.filter((m) => !off.includes(m.id));
@@ -139,15 +147,24 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
     close();
   };
   const save = useMutation({
+    networkMode: adding ? "always" : undefined, // offline, the entry waits on the device rather than in the form
     mutationFn: async (e: GroupEntryInput) => {
-      if (!repeating) return entry ? api.putGroupEntry(g.id, entry.id, e) : api.addGroupEntry(g.id, e);
+      if (entry) return api.putGroupEntry(g.id, entry.id, e);
+      if (adding) {
+        const title = e.note.trim() || (kind === "spent" && categories.find((c) => c.id === category)?.name) || t(`groupEntry.kinds.${kind}`);
+        const space = { id: g.id, name: g.name, currency: g.currency };
+        return add({ id: key, by: me.id, space, title, to: "ledger", body: e }, me.homeCurrency);
+      }
       const r: RecurringInput = { ...e, kind: "expense", currency: g.currency, categoryId: e.categoryId!, every: everyN!, unit };
       if (template) return api.putRecurring(template.id, r);
       await api.createRecurring(r);
       // Its first entries, when due by today.
       return api.runRecurring();
     },
-    onSuccess: done,
+    onSuccess: (sent) => {
+      if (sent === false) toast(t("waiting.kept"));
+      done();
+    },
   });
   const remove = useMutation({
     mutationFn: () => (template ? api.deleteRecurring(template.id) : api.deleteGroupEntry(g.id, entry!.id)),
@@ -304,7 +321,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
           </fieldset>
         )}
 
-        {kind === "spent" && !entry && !template && !repeat && (
+        {kind === "spent" && !entry && !template && !repeat && (online || repeating) && (
           <CheckboxField label={t("recurring.repeat")} checked={repeating} onCheckedChange={setRepeating} />
         )}
         {repeating && (

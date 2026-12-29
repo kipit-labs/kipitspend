@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/api";
+
+import { add, drop, flush, put, waitingOf, type ToSend } from "./outbox";
+
+const me = { id: "ana", homeCurrency: "EUR" };
+const entry = (id: string, more: Partial<Extract<ToSend, { to: "entries" }>["body"]> = {}): ToSend => ({
+  id,
+  by: "ana",
+  space: { id: "s-ana", name: "", currency: "EUR" },
+  title: id,
+  to: "entries",
+  body: { kind: "expense", date: "2026-12-29", amount: 500, currency: "EUR", categoryId: "food", note: "", ...more },
+});
+
+type Sent = { path: string; body?: Record<string, unknown> };
+let sent: Sent[];
+/** What the server answers: a status with a code, or null for no connection. */
+let answer: (s: Sent) => { status: number; json?: unknown } | null;
+
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+  sent = [];
+  answer = () => ({ status: 201, json: {} });
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    const s = { path, body: init.body ? JSON.parse(String(init.body)) : undefined };
+    sent.push(s);
+    const a = answer(s);
+    if (!a) throw new TypeError("no connection");
+    return new Response(JSON.stringify(a.json ?? {}), { status: a.status });
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const ids = () => waitingOf("ana").map((w) => w.id);
+const refusal = { status: 400, json: { code: "category_archived", error: "archived" } };
+
+describe("add", () => {
+  it("keeps nothing once the server has it", async () => {
+    expect(await add(entry("a"), "EUR")).toBe(true);
+    expect(ids()).toEqual([]);
+    expect(sent[0]).toMatchObject({ path: "/api/spaces/s-ana/entries", body: { key: "a", by: "ana", amount: 500 } });
+  });
+
+  it("keeps it without an answer, after a server error or once signed out", async () => {
+    for (const [id, a] of [["a", null], ["b", { status: 502 }], ["c", { status: 401 }]] as const) {
+      answer = () => a;
+      expect(await add(entry(id), "EUR")).toBe(false);
+    }
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("gives a refusal back to the form", async () => {
+    answer = () => refusal;
+    await expect(add(entry("a"), "EUR")).rejects.toMatchObject({ code: "category_archived" });
+    expect(ids()).toEqual([]);
+  });
+
+  it("says so when the device can't keep it", async () => {
+    answer = () => null;
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new DOMException("full", "QuotaExceededError"); } });
+    await expect(add(entry("a"), "EUR")).rejects.toMatchObject({ code: "not_kept" });
+  });
+});
+
+describe("flush", () => {
+  it("sends the account's own, with the same key each time", async () => {
+    put(entry("a"));
+    put({ ...entry("b"), by: "bo" });
+    answer = () => null;
+    await expect(flush(me, () => {})).rejects.toThrow("no connection");
+    answer = () => ({ status: 201 });
+    const done = vi.fn();
+    await flush(me, done);
+    expect(sent.map((s) => s.body?.key)).toEqual(["a", "a"]);
+    expect(done).toHaveBeenCalledOnce();
+    expect(ids()).toEqual([]);
+    expect(waitingOf("bo")).toHaveLength(1);
+  });
+
+  it("keeps a refused one with the reason, doesn't send it again by itself, and sends the others", async () => {
+    put(entry("a"));
+    put(entry("b"));
+    answer = (s) => (s.body?.key === "a" ? refusal : { status: 201 });
+    await flush(me, () => {});
+    await flush(me, () => {});
+    expect(waitingOf("ana")).toMatchObject([{ id: "a", error: { code: "category_archived" } }]);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("goes past a server error, and stops when another account is signed in", async () => {
+    put(entry("a"));
+    put(entry("b"));
+    answer = (s) => ({ status: s.body?.key === "a" ? 500 : 201 });
+    await expect(flush(me, () => {})).rejects.toBeInstanceOf(ApiError);
+    expect(ids()).toEqual(["a"]);
+    put(entry("c"));
+    sent = [];
+    for (const a of [{ status: 409, json: { code: "other_account" } }, { status: 404, json: { code: "not_found" } }]) {
+      answer = () => a;
+      await expect(flush(me, () => {})).rejects.toBeInstanceOf(ApiError);
+    }
+    expect(sent).toHaveLength(2);
+    expect(waitingOf("ana").map((w) => w.error)).toEqual([undefined, undefined]);
+  });
+
+  it("doesn't bring back one removed meanwhile", async () => {
+    put(entry("a"));
+    answer = () => {
+      drop("a");
+      return refusal;
+    };
+    await flush(me, () => {});
+    expect(ids()).toEqual([]);
+  });
+
+  it("takes the last rate used for one not known offline, and keeps the entry when there is none", async () => {
+    put(entry("a", { currency: "GBP" }));
+    put(entry("b", { currency: "GBP", rate: "1.2" }));
+    answer = (s) => (s.path.startsWith("/api/rates") ? { status: 200, json: { rate: "1.15" } } : { status: 201 });
+    await flush(me, () => {});
+    expect(sent.map((s) => s.body?.rate)).toEqual([undefined, "1.15", "1.2"]);
+    put(entry("c", { currency: "USD" }));
+    answer = (s) => (s.path.startsWith("/api/rates") ? { status: 404 } : { status: 400, json: { code: "invalid_rate" } });
+    await flush(me, () => {});
+    expect(waitingOf("ana")).toMatchObject([{ id: "c", error: { code: "invalid_rate" } }]);
+  });
+});

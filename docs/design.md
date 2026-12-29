@@ -130,8 +130,8 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Bank sync, receipts and photos, accounts and net worth, investments, automatic rates, category rules, adding entries
-offline (a queue in the service worker), a kipitchat message when a shared expense is added, splits per expense and
+Bank sync, receipts and photos, accounts and net worth, investments, automatic rates, category rules, editing,
+deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
 plan lines for a trip, reports beyond the overview (a year view), tags. Groups, once on this list, are out as shared
 spaces (below).
 
@@ -286,7 +286,16 @@ web/
   `en.json` + `fr.json`, `lucide-react`.
 - PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else
   the last `index.html`, hashed `/assets` from the cache, `/api` never cached; offline, a banner says the figures may
-  be out of date and Add is disabled. An install card on Overview.
+  be out of date. An install card on Overview.
+- Adding entries offline (#108), in any space, no more than that. The app keeps what the form needs in `localStorage`
+  (`web/src/lib/kept.ts`: the account, spaces, categories, methods, rates, and the shared spaces opened there; no
+  entry nor total), forgotten at sign-out; opened with no connection, or none that answers in 4 s, it shows the form and
+  the entries waiting, no figures. An entry that gets no answer (or a 5xx, or a 401) waits in `localStorage`
+  (`web/src/features/entries/outbox.ts`), listed on every page, and can be removed. It is sent when the app opens,
+  comes back to the front or online, and every 30 s while open: iPhones have no Background Sync. One the server refuses
+  stays with the reason, to correct, try again or remove. Each carries its account: signing out warns and leaves them,
+  and only that account sees and sends them. A rate not known offline may be left empty: the last one used for the pair
+  when it is sent, else the entry is refused and asks for it.
 - Signed out, `/` is a prerendered home page (`web/src/home`, no React shipped); the server picks it, its language and
   whether it links to sign up (`internal/delivery/http/home.go`). The service worker keeps the app only, never it.
 - Image `ghcr.io/kipit-labs/kipitspend`, distroless static, non-root, amd64 and arm64.
@@ -328,6 +337,7 @@ groups, unrelated) are why the names are `space*`:
 | `spaces` | id, kind (personal\|couple\|flat\|trip\|other), name, currency, starts, ends, budget, monthly, closed_at, created_at | `users.home_currency` moves here |
 | `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at | unique (space_id, user_id); index (user_id); a personal space has one row |
 | `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
+| `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
 | `categories`, `budgets`, `recurring` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
 | `space_rules`, `space_links` | `pot_id` → `space_id` | were `pot_rules`, `pot_links` |
@@ -389,6 +399,10 @@ space that doesn't exist: `404 not_found`; a viewer writing, or an editor doing 
 (new); members, rules or links on a personal space: `personal_space`; the last owner leaving, demoted or removed:
 `409 last_owner`; until step 4, a shared space's entries through `…/entries` rather than its ledger:
 `409 shared_space_entry`.
+
+A new entry (`POST …/entries` or `…/ledger`) may carry `key`, a ULID of the sender's, and `by`, the id of the account that
+typed it. Sent again with its key, it answers the entry added the first time, or `409 entry_deleted` once deleted; by
+another account than the one signed in, `409 other_account`.
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
