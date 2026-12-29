@@ -22,7 +22,10 @@ func Dist() fs.FS {
 
 // Handler serves static assets and falls back to index.html for SPA routes.
 func Handler() http.Handler {
-	dist := Dist()
+	return handler(Dist())
+}
+
+func handler(dist fs.FS) http.Handler {
 	files := http.FileServer(http.FS(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
@@ -40,6 +43,18 @@ func Handler() http.Handler {
 				files.ServeHTTP(w, r)
 				return
 			}
+		}
+		if _, err := fs.Stat(dist, p+".gz"); err == nil && strings.HasPrefix(p, "assets/") {
+			// The reader of receipts' engine and models, kept gzipped alone (scripts/compress.mjs): every browser that runs
+			// them takes gzip.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Set("Content-Type", "application/octet-stream")
+			if strings.HasSuffix(p, ".wasm") {
+				w.Header().Set("Content-Type", "application/wasm")
+			}
+			http.ServeFileFS(w, r, dist, p+".gz")
+			return
 		}
 		if strings.HasPrefix(p, "assets/") { // another release's file: index.html under its name would be cached for good
 			http.NotFound(w, r)

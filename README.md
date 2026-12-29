@@ -23,6 +23,7 @@ Part of [kipit-labs](https://github.com/kipit-labs).
   you pick them.
 - **Receipts**: attach a photo to an entry, seen by those who see the entry. Where and when it was taken is removed
   before it is kept, on your disk or in [S3](#receipts).
+  The app reads the total and date on it when you ask, on your own device: the photo is sent to no one for that.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **The year**: the same by month and by category, against the year before.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and

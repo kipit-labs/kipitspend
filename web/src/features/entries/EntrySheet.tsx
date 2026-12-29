@@ -331,7 +331,18 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
         />
       )}
 
-      {!v.repeat && <ReceiptField space={personal?.id} entry={entry} value={photo} onChange={setPhoto} />}
+      {!v.repeat && (
+        <ReceiptField
+          space={personal?.id}
+          entry={entry}
+          value={photo}
+          onChange={setPhoto}
+          form={v}
+          onRead={(r, all) =>
+            setV((v) => ({ ...v, amount: (all || !v.amount) && r.amount ? r.amount : v.amount, date: (all || (!from && v.date === today())) && r.date ? r.date : v.date }))
+          }
+        />
+      )}
 
       {!editing && !draft && !repeat && (online || v.repeat) && (
         <CheckboxField label={t("recurring.repeat")} checked={v.repeat} onCheckedChange={(repeat) => setV({ ...v, repeat })} />

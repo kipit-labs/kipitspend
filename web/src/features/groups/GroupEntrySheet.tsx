@@ -339,7 +339,19 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
           </fieldset>
         )}
 
-        {!repeating && <ReceiptField space={g.id} entry={entry} value={photo} onChange={setPhoto} />}
+        {!repeating && (
+          <ReceiptField
+            space={g.id}
+            entry={entry}
+            value={photo}
+            onChange={setPhoto}
+            form={{ amount, currency: g.currency, date }}
+            onRead={(r, all) => {
+              if (r.amount) setAmount((a) => (all || !a ? r.amount! : a));
+              if (r.date) setDate((d) => (all || (!from && d === today()) ? r.date! : d));
+            }}
+          />
+        )}
 
         {kind === "spent" && !entry && !template && !repeat && (online || repeating) && (
           <CheckboxField label={t("recurring.repeat")} checked={repeating} onCheckedChange={setRepeating} />

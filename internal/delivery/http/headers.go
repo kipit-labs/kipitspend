@@ -7,8 +7,9 @@ import (
 )
 
 // csp allows only the app's own assets. Styles need 'unsafe-inline': Radix
-// and sonner inject <style> elements at runtime.
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+// and sonner inject <style> elements at runtime. 'wasm-unsafe-eval' lets
+// WebAssembly alone compile, for the reader of receipts: eval stays off.
+const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; " +
 	"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/fstest"
 )
 
 // The app's routes get index.html; a file of another release under /assets is missing, not the app.
@@ -38,6 +39,27 @@ func TestHomeFilesRedirect(t *testing.T) {
 		Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/" {
 			t.Errorf("%s: %d to %q", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+// The reader of receipts' files are kept gzipped, and served under the name the app asks for.
+func TestCompressedAssets(t *testing.T) {
+	h := handler(fstest.MapFS{
+		"index.html":           {Data: []byte("app")},
+		"assets/ort-1.wasm.gz": {Data: []byte("engine")},
+		"assets/det-1.ort.gz":  {Data: []byte("model")},
+	})
+	for path, want := range map[string][2]string{
+		"/assets/ort-1.wasm": {"application/wasm", "engine"},
+		"/assets/det-1.ort":  {"application/octet-stream", "model"},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		got := rec.Header()
+		if rec.Code != http.StatusOK || got.Get("Content-Encoding") != "gzip" || got.Get("Content-Type") != want[0] || rec.Body.String() != want[1] ||
+			got.Get("Cache-Control") != "public, max-age=31536000, immutable" {
+			t.Errorf("%s: %d %v %q", path, rec.Code, got, rec.Body)
 		}
 	}
 }

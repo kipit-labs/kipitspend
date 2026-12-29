@@ -96,7 +96,19 @@
     "has": "Avec un ticket",
     "unavailable": "Cette photo ne peut pas être affichée.",
     "notAdded": "L'opération est enregistrée, mais pas sa photo",
-    "close": "Fermer"
+    "close": "Fermer",
+    "read": "Lire",
+    "readAgain": "Réessayer",
+    "readHint": "Remplir le total et la date",
+    "reading": "Lecture du ticket…",
+    "check": "Remplis depuis le ticket : à vérifier",
+    "onlyTotal": "Total rempli, à vérifier. Pas de date trouvée",
+    "onlyDate": "Date remplie, à vérifier. Pas de total trouvé",
+    "differs": "Sur le ticket, pas dans le formulaire",
+    "use": "Utiliser",
+    "nothingRead": "Ni total ni date trouvés : à saisir",
+    "notRead": "Cette photo n'a pas pu être lue",
+    "notReadOffline": "La première lecture demande une connexion"
   },
   "activity": {
     "kind": "Afficher",

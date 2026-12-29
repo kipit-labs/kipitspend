@@ -26,6 +26,9 @@ async function photo(page: Page, w: number, h: number) {
   return { name: "receipt.jpg", mimeType: "image/jpeg", buffer: Buffer.from(data, "base64") };
 }
 
+/** A made-up ticket, photographed askew: 99.54, on 1 September 2026. */
+const ticket = { name: "ticket.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/receipt.jpg") };
+
 async function pick(page: Page, file: typeof icon, button = "Add a photo") {
   const chooser = page.waitForEvent("filechooser");
   await dialog(page).getByRole("button", { name: button }).click();
@@ -126,4 +129,58 @@ test("receipts: in a shared space, a viewer sees the photo", async ({ page, acco
   expect(await sizeOf(large.getByRole("img"))).toEqual([192, 192]);
   await large.getByRole("button", { name: "Close" }).click();
   await expect(large).toBeHidden();
+});
+
+// Ana lets the app read her ticket: it fills what she left empty, on her device alone, and never changes what she typed
+// unless she says so.
+test("receipts: the total and date are read from the photo", async ({ page, account: _ }) => {
+  await navTo(page, "Activity");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await dialog(page).getByLabel("Note").fill("Fuel");
+  await pick(page, ticket);
+  const sent: string[] = [];
+  page.on("request", (r) => r.method() !== "GET" && sent.push(r.url()));
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  const said = dialog(page).getByRole("group", { name: "Receipt" }).getByRole("status");
+  await expect(said).toContainText("Filled in from the receipt", { timeout: 30_000 });
+  expect(sent, "the photo stays on the device").toEqual([]);
+  await expect(dialog(page).getByLabel("Amount")).toHaveValue("99.54");
+  await expect(said).toContainText("€99.54 · Sep 1, 2026");
+
+  await dialog(page).getByLabel("Amount").fill("90");
+  await expect(said).toContainText("On the receipt, not in the form");
+  await dialog(page).getByRole("button", { name: "Use", exact: true }).click();
+  await expect(dialog(page).getByLabel("Amount")).toHaveValue("99.54");
+  await save(page);
+  // In its own month, not the one shown.
+  const [space] = await (await page.request.get("/api/spaces")).json();
+  const { entries } = await (await page.request.get(`/api/spaces/${space.id}/entries?month=2026-09`)).json();
+  expect(entries).toMatchObject([{ note: "Fuel", amount: 9954, date: "2026-09-01", receipt: { type: "image/jpeg" } }]);
+
+  // One with nothing on it to read says so.
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await pick(page, icon);
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  await expect(said).toContainText("No total or date found", { timeout: 30_000 });
+});
+
+// Read once, the reader works with no signal; what was typed first stays.
+test("receipts: read offline, over an amount typed", async ({ page, context, account: _ }) => {
+  await page.request.patch("/api/me", { data: { language: "fr" } });
+  await page.goto("/activity");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // its files now go through the service worker, which keeps them
+  await page.getByRole("button", { name: "Ajouter une opération" }).click();
+  await pick(page, ticket, "Ajouter une photo");
+  const read = dialog(page).getByRole("button", { name: "Lire" });
+  const said = dialog(page).getByRole("group", { name: "Ticket" }).getByRole("status");
+  await read.click();
+  await expect(said).toContainText("Remplis depuis le ticket", { timeout: 30_000 });
+  await dialog(page).getByRole("button", { name: "Retirer la photo" }).click();
+  await context.setOffline(true);
+  await dialog(page).getByLabel("Montant").fill("12");
+  await pick(page, ticket, "Ajouter une photo");
+  await read.click();
+  await expect(said).toContainText("Sur le ticket, pas dans le formulaire", { timeout: 30_000 });
+  await expect(dialog(page).getByLabel("Montant")).toHaveValue("12");
 });
