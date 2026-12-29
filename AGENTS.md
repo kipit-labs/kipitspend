@@ -4,7 +4,8 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
 `docs/mockups/features.html` (open in a browser; its emoji stand for lucide icons).
 
 ## Rules
-- ONE process with one SQLite file: no Postgres/Redis/worker containers for its own state. No Node at runtime.
+- ONE process with one SQLite file, and the photos of receipts as files beside it or in an optional S3 bucket
+  (`domain.PictureStore`): no Postgres/Redis/worker containers for its own state. No Node at runtime.
 - Money is integers in minor units plus an ISO 4217 code, everywhere: Go, SQL, JSON, TypeScript. Never a float, never
   `parseFloat` or `Number(string)` on an amount. Parsing, formatting, converting and splitting happen only in
   `internal/money` and `web/src/lib/money`, which share test vectors (`internal/money/testdata/vectors.json`).
