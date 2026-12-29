@@ -31,6 +31,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/frankfurter"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/kipitid"
+	"github.com/kipit-labs/kipitspend/internal/infrastructure/pictures"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
 	"github.com/kipit-labs/kipitspend/internal/usecase/categories"
@@ -38,6 +39,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
+	"github.com/kipit-labs/kipitspend/internal/usecase/receipts"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
@@ -122,6 +124,8 @@ type wired struct {
 	wait func()
 	// sync pulls kipitid's changes now, nil when not connected to it.
 	sync func(context.Context) error
+	// sweep removes the photos of the receipts gone now, rather than within a minute.
+	sweep func(context.Context) error
 }
 
 // connect is kipitid's sync, when cfg's provider is kipitid: the puller the accounts module's links go through.
@@ -241,9 +245,19 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	if err := acc.InitAuth(ctx); err != nil {
 		return wired{}, err
 	}
+	disk := pictures.Dir(cfg.ReceiptsPath())
+	var photos domain.PictureStore = disk
+	if s := cfg.S3; s != nil {
+		if photos, err = pictures.NewS3(pictures.S3Config{Endpoint: s.Endpoint, Bucket: s.Bucket, AccessKey: s.AccessKeyID,
+			SecretKey: s.SecretAccessKey, Region: s.Region}, disk); err != nil {
+			return wired{}, err
+		}
+		log.Info("photos of receipts in S3", "endpoint", s.Endpoint, "bucket", s.Bucket)
+	}
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}), Spaces: spaces.NewService(st),
-		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st)}
+		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st),
+		Receipts: receipts.NewService(st, photos, domain.SystemClock{})}
 	if cfg.RatesURL != "" {
 		services.Entries.RatesFrom(frankfurter.New(cfg.RatesURL, log))
 		log.Info("daily exchange rates on: currency codes and dates are sent there", "url", cfg.RatesURL)
@@ -254,7 +268,8 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services.MCP = mcp.Handler(mcp.Services{Spaces: services.Spaces, Categories: services.Categories, Entries: services.Entries,
 		Methods: services.Methods, Groups: services.Groups, Recurring: services.Recurring, Budgets: services.Budgets}, cfg.Version, log)
 	go runRecurring(ctx, services.Recurring, log)
-	app := wired{wait: acc.Wait}
+	go services.Receipts.Run(ctx, log)
+	app := wired{wait: acc.Wait, sweep: services.Receipts.Sweep}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 		app.sync = func(ctx context.Context) error {

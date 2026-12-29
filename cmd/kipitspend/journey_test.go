@@ -36,6 +36,9 @@ type testApp struct {
 	path string
 	// sync pulls kipitid's changes now, nil when not connected to it.
 	sync func(context.Context) error
+	// sweep removes the photos of the receipts gone, in dataDir or the bucket.
+	sweep   func(context.Context) error
+	dataDir string
 }
 
 // newTestApp serves wire() on a fresh database.
@@ -66,7 +69,7 @@ func (a *testApp) restarted(t *testing.T, set func(*config.Config)) *testApp {
 
 func serveStore(t *testing.T, st *sqlite.Store, set func(*config.Config)) *testApp {
 	t.Helper()
-	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitspend.test", SecretKey: "journey secret key"}
+	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitspend.test", SecretKey: "journey secret key", DataDir: t.TempDir()}
 	set(&cfg)
 	w, err := wire(t.Context(), cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -74,7 +77,7 @@ func serveStore(t *testing.T, st *sqlite.Store, set func(*config.Config)) *testA
 	}
 	srv := httptest.NewServer(w.handler)
 	t.Cleanup(srv.Close)
-	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync}
+	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, sweep: w.sweep, dataDir: cfg.DataDir}
 }
 
 // client is one browser: it keeps its session cookie.

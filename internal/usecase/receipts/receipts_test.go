@@ -1,0 +1,194 @@
+package receipts
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kipit-labs/kipitspend/internal/domain"
+)
+
+var ctx = context.Background()
+
+type clock struct{ t time.Time }
+
+func (c *clock) Now() time.Time { return c.t }
+
+// fake keeps the receipt of the one entry "lunch" of the space "ana", the notes of files no entry holds, and the
+// files; "bad" is no picture.
+type fake struct {
+	clock    *clock
+	lunch    *domain.Receipt
+	loose    map[string]time.Time
+	files    map[string]string
+	err      error // the notes'
+	filesErr error
+}
+
+func (f *fake) Receipt(_ context.Context, space, entry string) (*domain.Receipt, error) {
+	if space != "ana" || entry != "lunch" {
+		return nil, domain.ErrNotFound
+	}
+	return f.lunch, nil
+}
+
+func (f *fake) SetReceipt(ctx context.Context, space, entry string, r *domain.Receipt) error {
+	if _, err := f.Receipt(ctx, space, entry); err != nil {
+		return err
+	}
+	if f.lunch != nil {
+		f.loose[f.lunch.ID] = time.Time{}
+	}
+	if f.lunch = r; r != nil {
+		delete(f.loose, r.ID)
+	}
+	return nil
+}
+
+func (f *fake) AddLooseReceipt(_ context.Context, id string, due time.Time) error {
+	if f.err == nil {
+		f.loose[id] = due
+	}
+	return f.err
+}
+
+func (f *fake) LooseReceipts(_ context.Context, limit int) (ids []string, err error) {
+	for _, id := range slices.Sorted(maps.Keys(f.loose)) {
+		if len(ids) < limit && !f.loose[id].After(f.clock.t) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, f.err
+}
+
+func (f *fake) ForgetLooseReceipts(_ context.Context, ids []string) error {
+	for _, id := range ids {
+		delete(f.loose, id)
+	}
+	return nil
+}
+
+func (f *fake) Save(_ context.Context, id string, r io.Reader) (domain.Picture, error) {
+	b, err := io.ReadAll(r)
+	if err != nil || string(b) == "bad" {
+		return domain.Picture{}, domain.ErrInvalidPicture
+	}
+	f.files[id] = string(b)
+	return domain.Picture{Type: "image/png", Width: 4, Height: 3}, nil
+}
+
+func (f *fake) Open(_ context.Context, id string) (io.ReadSeekCloser, error) {
+	b, ok := f.files[id]
+	if !ok {
+		return nil, domain.ErrNotFound
+	}
+	return struct {
+		io.ReadSeeker
+		io.Closer
+	}{strings.NewReader(b), io.NopCloser(nil)}, nil
+}
+
+func (f *fake) Remove(_ context.Context, id string) error {
+	if f.filesErr == nil {
+		delete(f.files, id)
+	}
+	return f.filesErr
+}
+
+func newFake() (*Service, *fake) {
+	f := &fake{clock: &clock{time.Date(2027, 1, 15, 12, 0, 0, 0, time.UTC)}, loose: map[string]time.Time{}, files: map[string]string{}}
+	return NewService(f, f, f.clock), f
+}
+
+func in(space string, role domain.Role) domain.Access {
+	return domain.Access{Space: domain.Space{ID: space, Role: role}, User: domain.User{}}
+}
+
+func is(t *testing.T, what string, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Errorf("%s: %v, want %v", what, err, want)
+	}
+}
+
+func TestSet(t *testing.T) {
+	s, f := newFake()
+	r, err := s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
+	if err != nil || r.Width != 4 || f.lunch == nil || *f.lunch != r || f.files[r.ID] != "png" || len(f.loose) != 0 {
+		t.Fatalf("set %+v, %v: %+v", r, err, f)
+	}
+	got, file, err := s.Open(ctx, in("ana", domain.Viewer), "lunch")
+	is(t, "open", err, nil)
+	if b, _ := io.ReadAll(file); got != r || string(b) != "png" {
+		t.Errorf("open: %+v %q", got, b)
+	}
+
+	_, err = s.Set(ctx, in("ana", domain.Viewer), "lunch", strings.NewReader("png"))
+	is(t, "a viewer's", err, domain.ErrRole)
+	is(t, "a viewer takes it away", s.Delete(ctx, in("ana", domain.Viewer), "lunch"), domain.ErrRole)
+	_, err = s.Set(ctx, in("bo", domain.Owner), "lunch", strings.NewReader("png"))
+	is(t, "from another space", err, domain.ErrNotFound)
+	_, _, err = s.Open(ctx, in("bo", domain.Owner), "lunch")
+	is(t, "opened from another space", err, domain.ErrNotFound)
+	if len(f.files) != 1 {
+		t.Errorf("files after refusals: %v", f.files)
+	}
+	_, err = s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("bad"))
+	is(t, "no picture", err, domain.ErrInvalidPicture)
+	if *f.lunch != r {
+		t.Errorf("a refused photo took the place of %+v", r)
+	}
+	for _, due := range f.loose {
+		if due.Before(f.clock.t.Add(UploadTime)) {
+			t.Errorf("a photo may be removed at %v, while it may still be coming", due)
+		}
+	}
+	f.err = errors.New("full")
+	_, err = s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
+	is(t, "no note, no file", err, f.err)
+
+	is(t, "delete", s.Delete(ctx, in("ana", domain.Editor), "lunch"), nil)
+	_, _, err = s.Open(ctx, in("ana", domain.Viewer), "lunch")
+	is(t, "open once taken away", err, domain.ErrNotFound)
+}
+
+func TestLimit(t *testing.T) {
+	s, f := newFake()
+	set := func() error {
+		_, err := s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
+		return err
+	}
+	for range MaxPhotos {
+		is(t, "within the limit", set(), nil)
+	}
+	is(t, "one more", set(), ErrTooMany)
+	f.clock.t = f.clock.t.Add(window)
+	is(t, "later", set(), nil)
+}
+
+func TestSweep(t *testing.T) {
+	s, f := newFake()
+	f.files = map[string]string{"gone": "a", "coming": "b", "held": "c"}
+	f.loose = map[string]time.Time{"gone": {}, "coming": f.clock.t.Add(time.Hour), "never came": {}}
+	f.filesErr = errors.New("read-only")
+	is(t, "a file that stays", s.Sweep(ctx), f.filesErr)
+	if len(f.loose) != 3 {
+		t.Error("forgot a file still there")
+	}
+	f.filesErr = nil
+	// Run sweeps at once, then ends with its context.
+	rctx, stop := context.WithCancel(ctx)
+	stop()
+	s.Run(rctx, slog.New(slog.DiscardHandler))
+	if got := slices.Sorted(maps.Keys(f.files)); !slices.Equal(got, []string{"coming", "held"}) || len(f.loose) != 1 {
+		t.Errorf("left %v, notes %v", got, f.loose)
+	}
+	f.err = errors.New("locked")
+	is(t, "no notes", s.Sweep(ctx), f.err)
+}

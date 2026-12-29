@@ -81,7 +81,7 @@ func (s *Service) DeleteLink(ctx context.Context, ac domain.Access, id string) e
 	return s.links.DeleteLink(ctx, user, group, id)
 }
 
-// Shared is the group of a live link's token, without anyone's account id or picture, all of it for month "" else the month's
+// Shared is the group of a live link's token, without anyone's account id or picture nor the photos of receipts, all of it for month "" else the month's
 // (MonthOf); ErrNotFound for any other token.
 func (s *Service) Shared(ctx context.Context, token, month string) (View, error) {
 	if month != "" && !isMonth(month) {
@@ -98,7 +98,7 @@ func (s *Service) Shared(ctx context.Context, token, month string) (View, error)
 	}
 	es := slices.Clone(sh.Entries)
 	for i := range es {
-		es[i].CreatedBy, es[i].RecurringID = "", ""
+		es[i].CreatedBy, es[i].RecurringID, es[i].Receipt = "", "", nil
 	}
 	sum := Summarize(g.Members, es)
 	if month != "" {
