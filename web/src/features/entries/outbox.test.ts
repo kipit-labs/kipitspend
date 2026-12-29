@@ -141,6 +141,17 @@ describe("a receipt's photo", () => {
   const photo = new Blob(["photo"]);
   const isPhoto = (s: Sent) => s.path.endsWith("/receipt");
 
+  it("goes with the text read on it, once the server has the photo", async () => {
+    answer = () => null;
+    expect(await add({ ...entry("a"), text: "TOTAL 5,00" }, "EUR", photo)).toBe(false);
+    sent = [];
+    answer = (s) => ({ status: 200, json: { id: isPhoto(s) ? "r1" : "e1" } });
+    await flush(me, () => {});
+    expect(sent.map((s) => s.path)).toEqual(["entries", "entries/e1/receipt", "entries/e1/receipt/text"].map((p) => `/api/spaces/s-ana/${p}`));
+    expect(sent[2]!.body).toEqual({ id: "r1", text: "TOTAL 5,00" });
+    expect(ids()).toEqual([]);
+  });
+
   it("waits with its entry, which is added once whatever the photo takes", async () => {
     answer = () => null;
     expect(await add(entry("a"), "EUR", photo)).toBe(false);

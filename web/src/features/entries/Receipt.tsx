@@ -1,12 +1,13 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { LoaderCircle, Paperclip, ScanText, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
+import { CopyButton } from "@kipit-labs/kipitidy/copy-button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@kipit-labs/kipitidy/dialog";
 import { FilePicker } from "@kipit-labs/kipitidy/file-picker";
 
-import { receiptURL, type Receipt } from "@/lib/api";
+import { api, receiptURL, type Receipt } from "@/lib/api";
 import { formatDate, today } from "@/lib/dates";
 import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { useOnline } from "@/lib/online";
@@ -20,14 +21,26 @@ type ReadProps = {
   /** What the form holds, to tell whether it is what the receipt says. */
   form: { amount: string; currency: string; date: string };
   /** Puts what the receipt says in the form: only where nothing was typed, unless all. */
-  onRead: (read: { amount?: string; date?: string }, all: boolean) => void;
+  onRead: (read: { amount?: string; date?: string; text: string }, all: boolean) => void;
 };
+
+/** What was read on the entry's receipt, "" for nothing. */
+const useText = (space?: string, entry?: { id: string; receipt?: Receipt }) =>
+  useQuery({
+    queryKey: ["receipt", entry?.receipt?.id],
+    queryFn: () => api.receiptText(space!, entry!.id),
+    enabled: !!space && !!entry?.receipt,
+    staleTime: 0, // read since, perhaps on another device
+  }).data;
 
 /** The photo of an entry's receipt: picked or taken with the camera, seen, taken away. Nothing is sent until the form is. */
 export function ReceiptField({ space, entry, value, onChange, form, onRead }: FieldProps) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string>();
-  const src = value ?? (value === undefined && space && entry?.receipt ? receiptURL(space, entry.id, entry.receipt) : undefined);
+  const had = value.file === undefined && entry?.receipt ? entry : undefined;
+  const src = value.file ?? (had && space ? receiptURL(space, had.id, had.receipt!) : undefined);
+  const saved = useText(space, had);
+  const text = value.text ?? saved;
   if (!src)
     return (
       <FilePicker
@@ -41,34 +54,45 @@ export function ReceiptField({ space, entry, value, onChange, form, onRead }: Fi
           // A larger JPEG is made smaller before it is sent.
           const why = !TYPES.includes(file.type) ? "errors.invalid_picture" : file.type !== "image/jpeg" && file.size > MAX_BYTES ? "errors.picture_too_big" : undefined;
           setRefused(why);
-          if (!why) onChange(file);
+          if (!why) onChange({ file });
         }}
       />
     );
   return (
     <div role="group" aria-label={t("receipt.label")} className="rounded-lg border">
       <div className="flex items-center gap-3 p-2">
-        <See src={src}>
+        <See src={src} text={text}>
           <button type="button" aria-label={t("receipt.see")} className="shrink-0 cursor-zoom-in rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Picture src={src} className="size-14 rounded-md bg-muted object-cover text-xs" />
           </button>
         </See>
         <span className="min-w-0 flex-1 text-sm">{t("receipt.label")}</span>
-        <Button type="button" variant="ghost" size="icon" aria-label={t("receipt.remove")} onClick={() => onChange(entry?.receipt ? null : undefined)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={t("receipt.remove")} onClick={() => onChange(entry?.receipt ? { file: null } : {})}>
           <Trash2 />
         </Button>
       </div>
-      <Reading src={src} form={form} onRead={onRead} />
+      {(!had || saved === "") && (
+        <Reading
+          src={src}
+          form={form}
+          kept={!!had}
+          onRead={(read, all) => {
+            onChange({ ...value, text: read.text });
+            onRead(read, all);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** Reads the total and date on the photo at src, on this device, when asked to. */
-function Reading({ src, form, onRead }: { src: string | Blob } & ReadProps) {
+/** Reads the photo at src, on this device, when asked to: its total and date, and its text to keep. kept: the entry has
+ * it already, so its text is what is missing. */
+function Reading({ src, form, kept, onRead }: { src: string | Blob; kept: boolean } & ReadProps) {
   const { t, i18n } = useTranslation();
   const online = useOnline();
   const places = digits(form.currency);
-  const inForm = ({ total, date }: Found) => ({ amount: total === null ? undefined : formatInput(total, places, i18n.language), date: date ?? undefined });
+  const inForm = ({ total, date, text }: Found) => ({ text, amount: total === null ? undefined : formatInput(total, places, i18n.language), date: date ?? undefined });
   const read = useMutation({ meta: { error: false }, networkMode: "always", mutationFn: () => readReceipt(src, places, today()) });
   const found = read.data;
   const what = found && [found.total !== null && formatMoney(found.total, form.currency, i18n.language), found.date && formatDate(found.date, i18n.language)].filter(Boolean).join(" · ");
@@ -84,9 +108,9 @@ function Reading({ src, form, onRead }: { src: string | Blob } & ReadProps) {
         ) : read.isError ? (
           <span className="text-destructive">{t(online ? "receipt.notRead" : "receipt.notReadOffline")}</span>
         ) : !found ? (
-          <span className="text-muted-foreground">{t("receipt.readHint")}</span>
+          <span className="text-muted-foreground">{t(kept ? "receipt.readText" : "receipt.readHint")}</span>
         ) : !what ? (
-          <span className="text-muted-foreground">{t("receipt.nothingRead")}</span>
+          <span className="text-muted-foreground">{t(kept && found.text ? "receipt.kept" : "receipt.nothingRead")}</span>
         ) : (
           <>
             <span className="font-medium tabular-nums">{what}</span>
@@ -120,7 +144,7 @@ export function ReceiptMark({ entry, space }: { entry: { id: string; receipt?: R
   );
   if (!space) return icon(t("receipt.has"));
   return (
-    <See src={receiptURL(space, entry.id, entry.receipt)}>
+    <See src={receiptURL(space, entry.id, entry.receipt)} of={{ space, entry }}>
       <button type="button" aria-label={t("receipt.see")} className="-my-2 py-2 pr-2">
         {icon()}
       </button>
@@ -128,17 +152,55 @@ export function ReceiptMark({ entry, space }: { entry: { id: string; receipt?: R
   );
 }
 
-/** Opens the photo at src as large as the screen lets it, from its child. */
-function See({ src, children }: { src: string | Blob; children: ReactNode }) {
+type SeeProps = { src: string | Blob; text?: string; of?: { space: string; entry: { id: string; receipt?: Receipt } } };
+
+/** Opens the photo at src as large as the screen lets it, from its child, with what was read on it: text, or what is kept
+ * of an entry's. */
+function See({ src, text, of, children }: SeeProps & { children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent closeLabel={t("receipt.close")} aria-describedby={undefined} className="w-max max-w-[calc(100%-1rem)] p-2 sm:max-w-[calc(100%-2rem)]">
+      <DialogContent
+        closeLabel={t("receipt.close")}
+        aria-describedby={undefined}
+        className="w-max max-w-[calc(100%-1rem)] p-2 sm:max-w-[calc(100%-2rem)]"
+        onOpenAutoFocus={(e) => {
+          // The first button copies the text: focused, its tooltip opens over the one that closes.
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
         <DialogTitle className="pt-1 pr-10 pl-1 leading-6">{t("receipt.photo")}</DialogTitle>
-        <Picture src={src} className="mx-auto h-auto max-h-[calc(90svh-4rem)] w-auto max-w-full rounded-md" />
+        <div className="flex max-h-[calc(90svh-4rem)] flex-col gap-2 overflow-y-auto md:flex-row">
+          <Picture src={src} className="mx-auto h-auto max-h-[calc(90svh-4rem)] w-auto max-w-full min-w-0 rounded-md object-contain" />
+          {of ? <KeptText {...of} /> : <Text text={text} />}
+        </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function KeptText({ space, entry }: { space: string; entry: { id: string; receipt?: Receipt } }) {
+  return <Text text={useText(space, entry)} />;
+}
+
+/** What was read on a receipt: under its photo on phones, beside it from md. */
+function Text({ text }: { text?: string }) {
+  const { t } = useTranslation();
+  if (!text) return null;
+  return (
+    <section aria-label={t("receipt.text")} className="min-w-0 rounded-md bg-muted md:w-80 md:shrink-0 md:overflow-y-auto">
+      <div className="sticky top-0 flex items-center justify-between bg-muted py-1 pr-1 pl-3 text-xs text-muted-foreground">
+        {t("receipt.text")}
+        <CopyButton value={text} label={t("receipt.copyText")} />
+      </div>
+      <div className="px-3 pb-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap select-text">
+        {text.split("\n").map((row, i) => (
+          <p key={i} className="pl-4 -indent-4">{row}</p>
+        ))}
+      </div>
+    </section>
   );
 }
 

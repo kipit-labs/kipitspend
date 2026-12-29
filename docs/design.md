@@ -47,7 +47,7 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   with the rate of the date (the last one used for that pair when there is none), and the home amount it gives. "Save" closes, "Add another" keeps the form
   open with the same date, and the same category unless a rule gives the next note another. Phone: a bottom sheet; desktop: a dialog, Enter saves, Shift+Enter adds
   another. Editing opens the same form with Delete.
-- **Activity** — every entry: search in notes, month, category, Out / In / All. Desktop: a table (date, note,
+- **Activity** — every entry: search in notes and in the text read on receipts, month, category, Out / In / All. Desktop: a table (date, note,
   category, method, amount), each cell edited in place, the totals of the filter below it. Phone: grouped by day with
   the day's total; swipe left to delete; a toast with Undo (5 s) after a delete, here and everywhere. A tag marks a
   foreign currency (the original amount) and a recurring entry.
@@ -112,7 +112,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   who can't open an entry, opens the photo from its mark.
 - **Offline**, the photo waits on the device (IndexedDB) with its entry. The entry goes first, once; when only the photo
   failed it alone is sent again. A photo the server refuses is given up with a message: the entry is saved.
-- Agents aren't told of receipts, and the CSV export has none.
+- Agents aren't told of receipts, nor find an entry by the text of one, and the CSV export has none.
 - **Reading one** (when asked to, in the form): its total and date fill the fields left empty; where something else was
   typed, the form says what the receipt does and takes it on a tap. Never saved alone: of 100 receipts it had never seen,
   it read 83 totals right, 2 wrong, and left 15 empty; no date wrong of 59, 5 left empty. What isn't clear is left empty.
@@ -121,6 +121,10 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   memory back. The app serves them itself, 10 MB gzipped in the binary, loaded at the first reading and kept by the
   browser: then it works offline. On one thread: more need scripts the CSP refuses. The CSP lets WebAssembly compile
   (`'wasm-unsafe-eval'`), never `eval`.
+- **Its text is kept** with the photo when it is read, a line a row, tilted rows put level: seen beside the photo by who
+  sees the photo, copied, and searched in Activity, accents aside (the reader often misses them). Never read alone: a photo without its text offers to read it when its
+  entry is opened. The text belongs to the photo, not the entry: another photo starts without, one brought back by Undo
+  has it again, and it is deleted with the file. It is as it was read, mistakes included.
 
 ### Exchange rates (#111)
 - **Source:** [Frankfurter](https://frankfurter.dev), `api.frankfurter.dev/v2`: free, no key nor quota, MIT, the central
@@ -407,6 +411,7 @@ groups, unrelated) are why the names are `space*`:
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
 | `entries` | + receipt | JSON `{id, type, width, height}`, NULL for none; the file is outside the database |
 | `loose_receipts` | id, due_at, space_id, entry_id, receipt | the files to remove from `due_at` on, written by triggers; the last three only for a deleted entry, to put it back |
+| `receipt_texts` | receipt_id, space_id, text, text_key | what was read on a photo; text_key is what searches look in; goes with the file, or its space |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
 | `categories`, `budgets`, `recurring` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
 | `category_rules` | id, space_id, category_id, note, position | index (space_id, position); goes with its category. Not `space_rules`, which share costs |
@@ -462,7 +467,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET | `/healthz` | `200` once the database is open |
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`, `…/year`,
-`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipt` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipt[/text]` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes

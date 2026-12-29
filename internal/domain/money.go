@@ -55,13 +55,15 @@ type Entry struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys;
+// EntryFilter picks entries; zero fields pick all. Month is YYYY-MM; Query is matched in the notes' keys, and in what was
+// read on the receipts with InReceipts;
 // RecurringID is the template that made them; Before is the date and id of the last entry of the page before.
 type EntryFilter struct {
 	Month       string
 	CategoryID  string
 	Kind        Kind
 	Query       string
+	InReceipts  bool
 	RecurringID string
 	Before      *Cursor
 }
@@ -178,3 +180,12 @@ type BudgetRepository interface {
 func NoteKey(note string) string {
 	return strings.Join(strings.Fields(strings.ToLower(note)), " ")
 }
+
+// accents are those of western Europe's languages, on small letters.
+var accents = strings.NewReplacer("à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a", "ç", "c", "è", "e", "é", "e", "ê", "e",
+	"ë", "e", "ì", "i", "í", "i", "î", "i", "ï", "i", "ñ", "n", "ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ù", "u", "ú", "u",
+	"û", "u", "ü", "u", "ÿ", "y", "œ", "oe", "æ", "ae")
+
+// ReceiptKey is what was read on a receipt, or looked for there, as compared: a NoteKey without accents, which the
+// reader often misses.
+func ReceiptKey(text string) string { return accents.Replace(NoteKey(text)) }

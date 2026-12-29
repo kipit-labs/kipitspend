@@ -36,6 +36,16 @@ func (a *API) mountReceipts(mux *http.ServeMux, rs *receipts.Service) {
 		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		http.ServeContent(w, r, "", time.Time{}, f)
 	}))
+	mux.HandleFunc("GET "+path+"/text", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		text, err := rs.Text(r.Context(), ac, r.PathValue("id"))
+		a.reply(w, http.StatusOK, map[string]string{"text": text}, err)
+	}))
+	mux.HandleFunc("PUT "+path+"/text", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		var in struct{ ID, Text string }
+		if a.decodeMax(w, r, &in, 8*domain.MaxReceiptText) {
+			a.reply(w, http.StatusNoContent, nil, rs.SetText(r.Context(), ac, r.PathValue("id"), in.ID, in.Text))
+		}
+	}))
 	mux.HandleFunc("DELETE "+path, a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		a.reply(w, http.StatusNoContent, nil, rs.Delete(r.Context(), ac, r.PathValue("id")))
 	}))

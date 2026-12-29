@@ -108,7 +108,11 @@
     "use": "Utiliser",
     "nothingRead": "Ni total ni date trouvés : à saisir",
     "notRead": "Cette photo n'a pas pu être lue",
-    "notReadOffline": "La première lecture demande une connexion"
+    "notReadOffline": "La première lecture demande une connexion",
+    "text": "Texte du ticket",
+    "copyText": "Copier le texte",
+    "readText": "Lire son texte, pour le retrouver",
+    "kept": "Texte lu : enregistré avec l'opération"
   },
   "activity": {
     "kind": "Afficher",
@@ -118,7 +122,7 @@
       "income": "Entrées"
     },
     "allCategories": "Toutes les catégories",
-    "search": "Chercher dans les notes",
+    "search": "Chercher dans les notes et tickets",
     "empty": "Aucune opération",
     "emptyDescription": "Les opérations du mois qui correspondent s'affichent ici.",
     "more": "Afficher plus",
@@ -362,6 +366,7 @@
     "invalid_language": "Choisissez l'anglais ou le français.",
     "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas.",
     "invalid_entry": "Le champ {{field}} de cette opération est invalide.",
+    "invalid_receipt_text": "Le texte d'un ticket fait 20000 caractères au plus.",
     "invalid_picture": "Choisissez une photo JPEG, PNG, WebP ou GIF.",
     "picture_too_big": "Une photo fait 10 Mo au plus.",
     "picture_too_large": "Une photo fait 50 mégapixels et 12 000 pixels de côté au plus.",

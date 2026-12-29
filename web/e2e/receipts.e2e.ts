@@ -184,3 +184,31 @@ test("receipts: read offline, over an amount typed", async ({ page, context, acc
   await expect(said).toContainText("Sur le ticket, pas dans le formulaire", { timeout: 30_000 });
   await expect(dialog(page).getByLabel("Montant")).toHaveValue("12");
 });
+
+// Ana reads a ticket added some time ago: its text is kept beside its photo, and finds its entry.
+test("receipts: the text read is kept, seen and searched", async ({ page, account: _ }) => {
+  await navTo(page, "Activity");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await dialog(page).getByLabel("Amount").fill("99.54");
+  await dialog(page).getByLabel("Note").fill("Fuel");
+  await pick(page, ticket);
+  await save(page);
+  const search = page.getByRole("searchbox", { name: "Search notes and receipts" });
+  await search.fill("chocolat");
+  await expect(row(page, "Fuel")).toBeHidden();
+  await search.fill("");
+
+  await page.getByRole("button", { name: /^Fuel/ }).click();
+  await expect(dialog(page).getByText("Read its text, to find it by")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  await expect(dialog(page).getByRole("group", { name: "Receipt" }).getByRole("status")).toContainText("On the receipt, not in the form", { timeout: 30_000 }); // its date
+  await save(page);
+  await search.fill("chocolat");
+  await expect(row(page, "Fuel")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Fuel/ }).click();
+  await dialog(page).getByRole("button", { name: "See the receipt" }).click();
+  await expect(page.getByRole("region", { name: "Text of the receipt" })).toContainText(/chocolat/i);
+  await page.getByRole("dialog", { name: "Photo of the receipt" }).getByRole("button", { name: "Close" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Read it" })).toBeHidden(); // done already
+});
