@@ -113,6 +113,14 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - **Offline**, the photo waits on the device (IndexedDB) with its entry. The entry goes first, once; when only the photo
   failed it alone is sent again. A photo the server refuses is given up with a message: the entry is saved.
 - Agents aren't told of receipts, and the CSV export has none.
+- **Reading one** (when asked to, in the form): its total and date fill the fields left empty; where something else was
+  typed, the form says what the receipt does and takes it on a tap. Never saved alone: of 100 receipts it had never seen,
+  it read 83 totals right, 2 wrong, and left 15 empty; no date wrong of 59, 5 left empty. What isn't clear is left empty.
+- **It is read on the device:** the photo goes to no one, not even the server, and the server does no work. PaddleOCR's
+  smallest models (PP-OCRv6 tiny) run on ONNX Runtime's WebAssembly in a worker, stopped once done: a phone gets its
+  memory back. The app serves them itself, 10 MB gzipped in the binary, loaded at the first reading and kept by the
+  browser: then it works offline. On one thread: more need scripts the CSP refuses. The CSP lets WebAssembly compile
+  (`'wasm-unsafe-eval'`), never `eval`.
 
 ### Exchange rates (#111)
 - **Source:** [Frankfurter](https://frankfurter.dev), `api.frankfurter.dev/v2`: free, no key nor quota, MIT, the central
@@ -184,7 +192,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Bank sync, reading a receipt's amount from its photo, accounts and net worth, investments, editing,
+Bank sync, accounts and net worth, investments, editing,
 deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
 plan lines for a trip, reports beyond a month and a year, tags. Groups, once on this list, are out as shared
 spaces (below).

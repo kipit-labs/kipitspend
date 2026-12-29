@@ -10,8 +10,13 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(readFileSync(path.resolve(import.meta.dirname, "../VERSION"), "utf8").trim()),
   },
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+      // The reader of receipts needs the CPU alone: the default build, for GPUs too, is twice the size.
+      { find: /^onnxruntime-web$/, replacement: "onnxruntime-web/wasm" },
+    ],
   },
+  worker: { format: "es" },
   build: {
     // Every supported browser has modulepreload; skips a script on the static home page.
     modulePreload: { polyfill: false },

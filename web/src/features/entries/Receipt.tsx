@@ -1,4 +1,5 @@
-import { Paperclip, Trash2 } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { LoaderCircle, Paperclip, ScanText, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
@@ -6,13 +7,24 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@kipit-labs/k
 import { FilePicker } from "@kipit-labs/kipitidy/file-picker";
 
 import { receiptURL, type Receipt } from "@/lib/api";
+import { formatDate, today } from "@/lib/dates";
+import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
+import { useOnline } from "@/lib/online";
 
 import { MAX_BYTES, TYPES, type Photo } from "./photos";
+import type { Found } from "./reader/extract";
+import { readReceipt } from "./reader/read";
 
-type FieldProps = { space?: string; entry?: { id: string; receipt?: Receipt }; value: Photo; onChange: (p: Photo) => void };
+type FieldProps = { space?: string; entry?: { id: string; receipt?: Receipt }; value: Photo; onChange: (p: Photo) => void } & ReadProps;
+type ReadProps = {
+  /** What the form holds, to tell whether it is what the receipt says. */
+  form: { amount: string; currency: string; date: string };
+  /** Puts what the receipt says in the form: only where nothing was typed, unless all. */
+  onRead: (read: { amount?: string; date?: string }, all: boolean) => void;
+};
 
 /** The photo of an entry's receipt: picked or taken with the camera, seen, taken away. Nothing is sent until the form is. */
-export function ReceiptField({ space, entry, value, onChange }: FieldProps) {
+export function ReceiptField({ space, entry, value, onChange, form, onRead }: FieldProps) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string>();
   const src = value ?? (value === undefined && space && entry?.receipt ? receiptURL(space, entry.id, entry.receipt) : undefined);
@@ -34,16 +46,67 @@ export function ReceiptField({ space, entry, value, onChange }: FieldProps) {
       />
     );
   return (
-    <div role="group" aria-label={t("receipt.label")} className="flex items-center gap-3 rounded-lg border p-2">
-      <See src={src}>
-        <button type="button" aria-label={t("receipt.see")} className="shrink-0 cursor-zoom-in rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Picture src={src} className="size-14 rounded-md bg-muted object-cover text-xs" />
-        </button>
-      </See>
-      <span className="min-w-0 flex-1 text-sm">{t("receipt.label")}</span>
-      <Button type="button" variant="ghost" size="icon" aria-label={t("receipt.remove")} onClick={() => onChange(entry?.receipt ? null : undefined)}>
-        <Trash2 />
-      </Button>
+    <div role="group" aria-label={t("receipt.label")} className="rounded-lg border">
+      <div className="flex items-center gap-3 p-2">
+        <See src={src}>
+          <button type="button" aria-label={t("receipt.see")} className="shrink-0 cursor-zoom-in rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Picture src={src} className="size-14 rounded-md bg-muted object-cover text-xs" />
+          </button>
+        </See>
+        <span className="min-w-0 flex-1 text-sm">{t("receipt.label")}</span>
+        <Button type="button" variant="ghost" size="icon" aria-label={t("receipt.remove")} onClick={() => onChange(entry?.receipt ? null : undefined)}>
+          <Trash2 />
+        </Button>
+      </div>
+      <Reading src={src} form={form} onRead={onRead} />
+    </div>
+  );
+}
+
+/** Reads the total and date on the photo at src, on this device, when asked to. */
+function Reading({ src, form, onRead }: { src: string | Blob } & ReadProps) {
+  const { t, i18n } = useTranslation();
+  const online = useOnline();
+  const places = digits(form.currency);
+  const inForm = ({ total, date }: Found) => ({ amount: total === null ? undefined : formatInput(total, places, i18n.language), date: date ?? undefined });
+  const read = useMutation({ meta: { error: false }, networkMode: "always", mutationFn: () => readReceipt(src, places, today()) });
+  const found = read.data;
+  const what = found && [found.total !== null && formatMoney(found.total, form.currency, i18n.language), found.date && formatDate(found.date, i18n.language)].filter(Boolean).join(" · ");
+  const same = found && (found.total === null || parseAmount(form.amount, places) === found.total) && (found.date === null || form.date === found.date);
+  return (
+    <div className="flex min-h-12 items-center gap-2 border-t px-3 py-1.5 text-sm">
+      <div role="status" className="min-w-0 flex-1">
+        {read.isPending ? (
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+            {t("receipt.reading")}
+          </span>
+        ) : read.isError ? (
+          <span className="text-destructive">{t(online ? "receipt.notRead" : "receipt.notReadOffline")}</span>
+        ) : !found ? (
+          <span className="text-muted-foreground">{t("receipt.readHint")}</span>
+        ) : !what ? (
+          <span className="text-muted-foreground">{t("receipt.nothingRead")}</span>
+        ) : (
+          <>
+            <span className="font-medium tabular-nums">{what}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t(!same ? "receipt.differs" : found.total === null ? "receipt.onlyDate" : found.date === null ? "receipt.onlyTotal" : "receipt.check")}
+            </span>
+          </>
+        )}
+      </div>
+      {(read.isIdle || read.isError) && (
+        <Button type="button" variant="outline" size="sm" onClick={() => read.mutate(undefined, { onSuccess: (f) => onRead(inForm(f), false) })}>
+          <ScanText />
+          {t(read.isIdle ? "receipt.read" : "receipt.readAgain")}
+        </Button>
+      )}
+      {what && !same && (
+        <Button type="button" variant="outline" size="sm" onClick={() => onRead(inForm(found), true)}>
+          {t("receipt.use")}
+        </Button>
+      )}
     </div>
   );
 }

@@ -93,7 +93,19 @@
     "has": "Has a receipt",
     "unavailable": "This photo can't be shown.",
     "notAdded": "The entry is saved, but not its photo",
-    "close": "Close"
+    "close": "Close",
+    "read": "Read it",
+    "readAgain": "Try again",
+    "readHint": "Fill in its total and date",
+    "reading": "Reading the receipt…",
+    "check": "Filled in from the receipt: check them",
+    "onlyTotal": "Total filled in: check it. No date found",
+    "onlyDate": "Date filled in: check it. No total found",
+    "differs": "On the receipt, not in the form",
+    "use": "Use",
+    "nothingRead": "No total or date found: type them in",
+    "notRead": "This photo couldn't be read",
+    "notReadOffline": "Reading needs a connection the first time"
   },
   "activity": {
     "kind": "Show",
