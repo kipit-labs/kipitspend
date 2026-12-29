@@ -94,7 +94,7 @@ async function newPage(browser: Browser, baseURL: string | undefined, errors: st
   return page;
 }
 
-// Tests stay offline: kipitspend calls no outside service, and nothing may start to.
+// Tests stay offline: only the server calls an outside service, and its exchange rates are e2e/rates.mjs's here.
 export async function offline(context: BrowserContext) {
   await context.route(
     (url) => url.hostname !== "localhost",

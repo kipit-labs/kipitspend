@@ -77,7 +77,7 @@ test("opened offline, the app adds entries and sends them later", async ({ page,
   await expect(dialog(page).getByRole("combobox", { name: "Currency" })).toBeFocused();
   await expect(dialog(page).getByText("Leave it empty if you don't know it", { exact: false })).toBeVisible();
   await save(page, "10", "Taxi");
-  await expect(waiting(page).getByRole("listitem").filter({ hasText: "Taxi" })).toContainText("The last rate you used will apply.");
+  await expect(waiting(page).getByRole("listitem").filter({ hasText: "Taxi" })).toContainText("The date's rate will apply, or else the last one you used.");
   await page.reload(); // kept across openings
   await expect(waiting(page).getByRole("listitem")).toHaveCount(2);
 

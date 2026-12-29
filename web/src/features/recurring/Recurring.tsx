@@ -13,7 +13,7 @@ import { EntrySheet } from "@/features/entries/EntrySheet";
 import { GroupEntrySheet } from "@/features/groups/GroupEntrySheet";
 import { useCurrentSpace, useGroup } from "@/features/groups/queries";
 import { CategoryIcon } from "@/features/entries/parts";
-import { byId, useCategories } from "@/features/entries/queries";
+import { byId, useCategories, useTodayRates } from "@/features/entries/queries";
 import { api, type Category, type Recurring as Template } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
@@ -31,11 +31,12 @@ export function Recurring() {
   const list = useQuery({ queryKey: ["recurring"], queryFn: api.recurring });
   const cats = byId(useCategories().data);
   const [adding, setAdding] = useState(false);
-  // In the home currency, at each template's rate.
-  const monthly = (list.data ?? [])
-    .filter((r) => !r.paused)
+  const active = (list.data ?? []).filter((r) => !r.paused);
+  const rates = useTodayRates(active.filter((r) => r.currency !== home && !r.rate).map((r) => r.currency), home);
+  // In the home currency, at each template's rate, today's for one without.
+  const monthly = active
     .reduce((sum, r) => {
-      const inHome = r.currency === home ? r.amount : (convert(r.amount, digits(r.currency), digits(home), r.rate ?? "") ?? 0);
+      const inHome = r.currency === home ? r.amount : (convert(r.amount, digits(r.currency), digits(home), r.rate ?? rates.get(r.currency) ?? "") ?? 0);
       const m = perMonth(inHome, r.every, r.unit);
       return sum + (r.kind === "income" ? m : -m);
     }, 0);

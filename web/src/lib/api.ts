@@ -118,9 +118,20 @@ export type Overview = {
   latest: Entry[];
 };
 
-/** A row of a file to import, in the home currency. */
-export type ImportRow = { date: string; kind: Kind; amount: number; note: string; categoryId?: string };
-export type Checked = { duplicate: boolean; categoryId: string };
+/** A row of a file to import; currency for another than the home one, rate when the file has it. */
+export type ImportRow = { date: string; kind: Kind; amount: number; currency?: string; rate?: string; note: string; categoryId?: string };
+/** rate is the one of a row in another currency, none when none is known. */
+export type Checked = { duplicate: boolean; categoryId: string; rate?: string };
+
+/** A rate suggested for a date: the published one, of the day date, or without it the last one the person used. */
+export type Rate = { rate: string; date?: string };
+
+/** The answer, or null for a 404. */
+const orNull = <T>(answer: Promise<T>): Promise<T | null> =>
+  answer.catch((err: unknown) => {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  });
 
 /** Someone of this instance who can be made a member of a group. */
 export type Person = { id: string; name: string; picture?: string };
@@ -261,15 +272,10 @@ export const api = {
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),
   deleteEntry: (id: string) => request<void>(sp(`/entries/${id}`), { method: "DELETE" }),
+  /** The rate to suggest on date, null for none. */
+  rate: (from: string, to: string, date: string) => orNull(request<Rate>(`/rates${query({ from, to, date })}`)),
   /** The rate last used from one currency to another, null for none. */
-  lastRate: (from: string, to: string) =>
-    request<{ rate: string }>(`/rates/last${query({ from, to })}`).then(
-      (r) => r.rate,
-      (err) => {
-        if (err instanceof ApiError && err.status === 404) return null;
-        throw err;
-      },
-    ),
+  lastRate: (from: string, to: string) => orNull(request<{ rate: string }>(`/rates/last${query({ from, to })}`)).then((r) => r && r.rate),
 
   budgets: () => request<Budget[]>(sp("/budgets")),
   /** Sets the limit of categoryId ("" for all spending); 0 removes it. */
@@ -290,11 +296,7 @@ export const api = {
   importRows: (rows: ImportRow[], headerKey: string, mapping: unknown) =>
     request<{ imported: number; skipped: number }>(sp("/imports"), json("POST", { rows, headerKey, mapping })),
   /** The mapping kept for a header line, null for none. */
-  importMapping: <T>(headerKey: string) =>
-    request<T>(`/imports/mappings/${encodeURIComponent(headerKey)}`).catch((err: unknown) => {
-      if (err instanceof ApiError && err.status === 404) return null;
-      throw err;
-    }),
+  importMapping: <T>(headerKey: string) => orNull(request<T>(`/imports/mappings/${encodeURIComponent(headerKey)}`)),
 
   categories: () => request<Category[]>(sp("/categories")),
   createCategory: (c: CategoryInput) => request<Category>(sp("/categories"), json("POST", c)),

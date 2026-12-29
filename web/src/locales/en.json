@@ -44,6 +44,7 @@
     "currency": "Currency",
     "rate": "1 {{from}} in {{to}}",
     "homeAmount": "That is {{amount}}",
+    "homeAmountOn": "That is {{amount}}, at the rate of {{date}}",
     "category": "Category",
     "date": "Date",
     "note": "Note",
@@ -61,7 +62,7 @@
     "title_other": "{{count}} entries not sent yet",
     "hint": "Kept on this device and sent when the connection is back. Not in your totals until then.",
     "waiting": "Waiting",
-    "rateLater": "Waiting. The last rate you used will apply.",
+    "rateLater": "Waiting. The date's rate will apply, or else the last one you used.",
     "refused": "Not sent: {{reason}}",
     "kept": "Kept on this device: it's sent when the connection is back.",
     "sent_one": "{{count}} waiting entry sent",
@@ -72,7 +73,8 @@
     "retryShort": "Try again",
     "remove": "Remove {{title}}",
     "removed": "Entry removed",
-    "rateHint": "Leave it empty if you don't know it: the last rate you used applies when the entry is sent.",
+    "rateHint": "Leave it empty if you don't know it: the date's rate, or else the last one you used, applies when the entry is sent.",
+    "rateAbout": "About {{amount}}: unless you type a rate, the date's applies when the entry is saved.",
     "signOutTitle_one": "Sign out with {{count}} entry not sent?",
     "signOutTitle_other": "Sign out with {{count}} entries not sent?",
     "signOut": "They stay on this device and are sent the next time you sign in here with this account. Nobody else signing in here sees or sends them.",
@@ -246,7 +248,9 @@
     "paused": "Paused",
     "nextOn": "next {{date}}",
     "active": "{{name}} active",
-    "monthly": "A month, about"
+    "monthly": "A month, about",
+    "dailyRateNow": "Now {{amount}}. Each entry takes its date's rate, unless you type one for all.",
+    "dailyRate": "Each entry takes its date's rate, unless you type one for all."
   },
   "friends": {
     "requests_one": "{{count}} request",
@@ -317,7 +321,7 @@
   "import": {
     "export": "Export CSV",
     "drop": "Drop a CSV file here",
-    "hint": "Your bank's export, at most 5,000 rows. Amounts are read in {{currency}}.",
+    "hint": "Your bank's export, at most 5,000 rows. Amounts are read in {{currency}}, unless a column has their currency.",
     "choose": "Choose a file",
     "emptyFile": "This file has no rows under its header line.",
     "columns": "Columns",
@@ -346,6 +350,8 @@
       "out": "Amount out",
       "in": "Amount in",
       "kind": "Kind",
+      "currency": "Currency",
+      "rate": "Rate",
       "ignore": "Ignore"
     },
     "noDate": "Pick the column with the dates.",
@@ -360,6 +366,7 @@
     "duplicates_other": "{{count}} already there",
     "duplicate": "Already there, skipped",
     "categoryOf": "Category, line {{line}}",
+    "rateOf": "1 {{from}} in {{to}}, line {{line}}",
     "more_one": "Show {{count}} more",
     "more_other": "Show {{count}} more",
     "rowError": "Line {{line}}: {{message}}",
