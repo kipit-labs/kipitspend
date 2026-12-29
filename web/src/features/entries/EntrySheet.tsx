@@ -32,7 +32,7 @@ import { cls } from "@/lib/cls";
 import { ruleFor } from "@/features/categories/ruleFor";
 import { useSpaces } from "@/features/groups/queries";
 
-import { MadeBy, RuleHint, Segmented } from "./parts";
+import { MadeBy, Segmented } from "./parts";
 import { add, type Waiting } from "./outbox";
 import { rateQuery, refreshEntries, useCategories, useCategoryRules, useMethods } from "./queries";
 
@@ -297,7 +297,6 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           );
         })}
       </div>
-      <RuleHint rule={rule} />
 
       <div className="grid grid-cols-2 gap-3">
         <DateField
@@ -312,6 +311,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           autoComplete="off"
           value={v.note}
           onChange={(e) => setV({ ...v, note: e.target.value })}
+          description={rule && <span role="status">{t("categoryRules.picked", { note: rule.note })}</span>}
         />
       </div>
 
