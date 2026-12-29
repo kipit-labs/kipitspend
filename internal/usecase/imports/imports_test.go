@@ -26,9 +26,11 @@ func (clock) Now() time.Time { return time.Date(2026, 12, 18, 12, 0, 0, 0, time.
 // fake is one owner's store in memory.
 type fake struct {
 	domain.EntryRepository
+	domain.CategoryRuleRepository
 	domain.BudgetRepository
 	domain.PaymentMethodRepository
 	cs       []domain.Category
+	rules    []domain.CategoryRule
 	es       []domain.Entry
 	mappings map[string]string
 	fail     string // the method that fails
@@ -45,6 +47,9 @@ func (f *fake) err(method string) error {
 
 func (f *fake) ListCategories(context.Context, string) ([]domain.Category, error) {
 	return f.cs, f.err("ListCategories")
+}
+func (f *fake) CategoryRules(context.Context, string) ([]domain.CategoryRule, error) {
+	return f.rules, f.err("CategoryRules")
 }
 func (f *fake) SeedCategories(context.Context, string, []domain.Category) error { return nil }
 func (f *fake) GetCategory(_ context.Context, _, id string) (domain.Category, error) {
@@ -148,6 +153,22 @@ func TestCheck(t *testing.T) {
 	}
 	if _, err := s.Check(ctx, me, make([]Row, MaxRows+1)); !errors.Is(err, ErrTooMany) {
 		t.Fatalf("too many: %v", err)
+	}
+}
+
+// The space's rules come before the past notes, the first that fits; a rule on an archived category doesn't count.
+func TestCheckByRules(t *testing.T) {
+	s, f := newService()
+	f.rules = []domain.CategoryRule{{Note: "Flowers", CategoryID: "old", Kind: domain.Expense, Archived: true},
+		{Note: "MARKET", CategoryID: "food", Kind: domain.Expense}, {Note: "market", CategoryID: "shops", Kind: domain.Expense}}
+	got, err := s.Check(ctx, me, []Row{
+		{Date: "2026-11-09", Kind: domain.Expense, Amount: 1, Note: "CB 0042 Market"},
+		{Date: "2026-11-09", Kind: domain.Income, Amount: 1, Note: "market"},
+		{Date: "2026-11-09", Kind: domain.Expense, Amount: 1, Note: "flowers"},
+	})
+	want := []Checked{{CategoryID: "food"}, {CategoryID: "in-other"}, {CategoryID: "other"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("checked %+v, %v; want %+v", got, err, want)
 	}
 }
 
@@ -255,7 +276,7 @@ func TestImport(t *testing.T) {
 // A failing store fails the call, nothing half done.
 func TestStoreFails(t *testing.T) {
 	row := []Row{{Date: "2026-11-20", Kind: domain.Expense, Amount: 1, CategoryID: "food"}}
-	for _, m := range []string{"EntryKeys", "EachNoteCategory", "AddEntries", "ListCategories", "ListMethods"} {
+	for _, m := range []string{"EntryKeys", "EachNoteCategory", "CategoryRules", "AddEntries", "ListCategories", "ListMethods"} {
 		s, f := newService()
 		f.fail = m
 		_, cerr := s.Check(ctx, me, row)

@@ -17,7 +17,11 @@ var ctx = context.Background()
 
 // fakeRepo is one owner's categories in memory.
 type fakeRepo struct {
+	domain.CategoryRuleRepository
 	cs    []domain.Category
+	rules []domain.CategoryRule
+	es    []domain.Entry
+	moved []domain.CategoryMove
 	seeds int
 }
 

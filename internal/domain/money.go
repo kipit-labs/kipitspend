@@ -87,6 +87,7 @@ type CategoryTotal struct {
 
 // CategoryRepository keeps each space's categories. Every method takes the space: another's is ErrNotFound.
 type CategoryRepository interface {
+	CategoryRuleRepository
 	ListCategories(ctx context.Context, space string) ([]Category, error)
 	// SeedCategories adds those of cs of a kind the space has none of yet.
 	SeedCategories(ctx context.Context, space string, cs []Category) error
