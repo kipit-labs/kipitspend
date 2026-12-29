@@ -19,11 +19,13 @@ Part of [kipit-labs](https://github.com/kipit-labs).
 
 - **Entries**: expenses and income in any currency, converted to your home one at the [day's rate](#exchange-rates) or
   yours, which is kept. Categories, payment methods, and recurring entries made on their dates.
+- **Category rules**: a note containing "market" goes to Groceries, as you type and on import; past entries move only when
+  you pick them.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
   read-only links for people without an account.
 - **Offline**: add an entry with no signal; it waits on the phone and is sent when the connection is back.
-- **CSV import and export**: columns remembered per bank, duplicates skipped, categories guessed from your past notes.
+- **CSV import and export**: columns remembered per bank, duplicates skipped, categories guessed from your rules, then your past notes.
 - **AI agents** read and add entries over [MCP](#ai-agents), once you let them in.
 
 [docs/design.md](docs/design.md) explains the choices and lists what is left for later.
@@ -216,7 +218,7 @@ internal/
   money/                   amounts in minor units: parse, format, convert (test vectors shared with the web app)
   usecase/users/           kipitspend's own profile rules (home currency, time zone)
   usecase/entries/         entries, the overview, the exchange rates suggested
-  usecase/categories/      categories, seeded in the person's language, their order
+  usecase/categories/      categories, seeded in the person's language, their order; the rules that pick one from a note
   usecase/budgets/         monthly limits, overall and per category
   usecase/recurring/       templates and the entries they make, in the person's time zone
   usecase/imports/         CSV import (duplicates, category guesses, mappings) and export
@@ -256,6 +258,10 @@ catalogs.
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |
 | PATCH | `/api/spaces/{space}/categories/{id}` | session | `{name?, icon?, colour?, archived?}`; Other can't be archived. |
 | PUT | `/api/spaces/{space}/categories/order` | session | `{kind, ids}`: every category of the kind once. |
+| GET POST | `/api/spaces/{space}/category-rules` | session | The rules that pick a category from the note, in the order they are tried; `{note, categoryId}` adds one last. |
+| PUT | `/api/spaces/{space}/category-rules/order` | session | `{ids}`: every rule once. |
+| DELETE | `/api/spaces/{space}/category-rules/{id}` | session | |
+| GET POST | `/api/spaces/{space}/category-rules/past` | session | The entries the rules would move, `{entryId, from, to, kind, date, amount, currency, note}`, those in Other first, at most 5 000; `{moves: [{entryId, from, to}]}` moves those picked that are still so: `{moved}`. |
 | GET PUT | `/api/spaces/{space}/budgets` | session | Every limit; `{categoryId, monthLimit}` sets one (`""` for all spending), `0` or `null` removes it. |
 | GET POST | `/api/spaces/{space}/recurring` | session | Templates; POST takes an entry, its `date` the first one, with `every` and `unit` (`day`, `week`, `month`); in another currency without `rate`, each entry takes its date's (`invalid_rate` with the daily rates off); in a shared space an expense in its currency, with `memberId` (who pays, none for the pot), `for` and `ruleId` as its ledger's. |
 | PUT PATCH DELETE | `/api/spaces/{space}/recurring/{id}` | session | Replaces; `{paused}` (resuming skips the dates missed); deletes, keeping the entries made. |

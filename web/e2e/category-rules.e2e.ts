@@ -67,7 +67,7 @@ test("category rules: adding and importing", async ({ page, context, account: _ 
   await expect(rules).toHaveText([/^market/, /^night market/]);
   await page.getByRole("button", { name: "Move night market" }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText("night market picked up, position 2 of 2.")).toBeAttached();
+  await expect(page.getByText("Picked up night market, position 2 of 2.")).toBeAttached();
   await expect(async () => {
     await page.keyboard.press("ArrowUp");
     await expect(page.getByText("night market moved to position 1 of 2.")).toBeAttached({ timeout: 500 });

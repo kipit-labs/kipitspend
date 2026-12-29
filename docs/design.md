@@ -38,10 +38,10 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   latest entries by day.
 - **Add / edit** — an Expense / Income switch (expense by default; income turns the amount lime and offers income
   categories), the amount first with the numeric keypad open (`inputmode="decimal"`), the currency (home by default),
-  the category as chips (the person's order, the last used preselected), the date (today), a note, a payment method,
+  the category as chips (the person's order, the one a rule gives the note, else the last used, preselected), the date (today), a note, a payment method,
   and "Repeat" which makes it a recurring entry. In another currency, a rate line: `1 GBP = [1.175] EUR`, prefilled
   with the rate of the date (the last one used for that pair when there is none), and the home amount it gives. "Save" closes, "Add another" keeps the form
-  open with the same category and date. Phone: a bottom sheet; desktop: a dialog, Enter saves, Shift+Enter adds
+  open with the same date, and the same category unless a rule gives the next note another. Phone: a bottom sheet; desktop: a dialog, Enter saves, Shift+Enter adds
   another. Editing opens the same form with Delete.
 - **Activity** — every entry: search in notes, month, category, Out / In / All. Desktop: a table (date, note,
   category, method, amount), each cell edited in place, the totals of the filter below it. Phone: grouped by day with
@@ -52,10 +52,11 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
 - **Recurring** — every template: icon, note, how often, next date, amount; the monthly net of the active ones; a
   switch to pause one. One opens on its page (`/recurring/{id}`): what it makes, the total so far and every entry it
   made; each of those entries links back to it from its sheet, or from its mark for a viewer. New / edit: amount, kind, category, note, method, every N days / weeks / months, from a date.
-- **Categories** — tabs Spending and Income; a table in the person's order (drag to reorder: also the chips' order in
+- **Categories** — tabs Spending, Income and Rules; a table in the person's order (drag to reorder: also the chips' order in
   Add), icon, colour, this month's total, budget; archived ones folded at the end. Edit: name, icon (the lucide list),
   colour (the kipit palette), monthly budget (spending only), Archive. Desktop: the edit panel beside the table;
-  phone: a sheet.
+  phone: a sheet. Rules: a text and a category to add one, the list (drag to reorder, remove), and "Try on past
+  entries": what they would move, each ticked or not, then Move.
 - **Import / export** — Export: one button, a CSV of every entry. Import: three steps. File (a kipitidy
   `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Kind, Currency and Rate (as the export writes them), Ignore),
   separator and decimal mark detected and changeable, the date format asked when it is ambiguous; Check: each row
@@ -114,6 +115,17 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   Income: Salary, Refund, Gift, Other. In the person's language at that moment; renaming is theirs afterwards.
 - Archived, never deleted: past entries keep it; it leaves the chips and filters, totals still count it.
 - The "Other" category of each kind can't be archived: an import without a match falls back to it.
+- **Rules (#113)** pick a category from the note: a text and a category of the space, which says the kind. A rule fits a
+  note that contains its text, lower case and spaces collapsed as in searches (accents count). The first that fits
+  wins, in the space's order. They belong to the space, so a shared one has its own, an editor's to change; 200 at most.
+  They live on the Categories page, not in Settings, which is the person's across spaces. An archived category's rules
+  wait; deleting a category deletes them.
+- **They never change a category picked by hand.** The form follows them until one is picked, and says which rule chose;
+  an edit never does. The server doesn't apply them on its own to an entry sent to it: offline, the form uses the rules
+  kept on the device, and what it showed is what is saved.
+- **Past entries** move only when asked: the page lists what the rules would move, those in Other ticked, the others not,
+  since someone may have picked their category. The server checks each move again, and leaves an entry or a rule
+  changed since.
 
 ### Budgets
 - One optional monthly limit per spending category, and one overall, in the home currency. The month is the calendar
@@ -139,8 +151,8 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - **Duplicates:** a row is the same as an entry when date, amount and currency, kind and normalized note (lower case, digits and
   spaces runs collapsed) match. Counted, not just matched: a file with two identical coffees adds two the first time
   and none the second.
-- **Category guess:** the category of the person's latest entry with the same normalized note, else Other. Not a
-  rules engine.
+- **Category guess:** the space's rules, then the category of the person's latest entry with the same normalized note,
+  else Other.
 
 ### Settings and accounts
 - Home currency, payment methods, week start (Monday / Sunday), time zone (IANA, from the browser at sign-up),
@@ -148,7 +160,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Bank sync, receipts and photos, accounts and net worth, investments, category rules, editing,
+Bank sync, receipts and photos, accounts and net worth, investments, editing,
 deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
 plan lines for a trip, reports beyond the overview (a year view), tags. Groups, once on this list, are out as shared
 spaces (below).
@@ -259,7 +271,7 @@ internal/
   domain/            entities (Entry, Category, Budget, Recurring, ImportMapping), ports, coded errors, Clock
   usecase/
     entries/         add, edit, delete, list and search, month figures
-    categories/      seed, edit, order, archive
+    categories/      seed, edit, order, archive; the rules that pick one from a note
     budgets/         limits and what is left
     recurring/       templates and the due-entry job
     imports/         mappings, duplicates, category guess, export
@@ -308,7 +320,7 @@ web/
   the last `index.html`, hashed `/assets` from the cache, `/api` never cached; offline, a banner says the figures may
   be out of date. An install card on Overview.
 - Adding entries offline (#108), in any space, no more than that. The app keeps what the form needs in `localStorage`
-  (`web/src/lib/kept.ts`: the account, spaces, categories, methods, rates, and the shared spaces opened there; no
+  (`web/src/lib/kept.ts`: the account, spaces, categories and their rules, methods, rates, and the shared spaces opened there; no
   entry nor total), forgotten at sign-out; opened with no connection, or none that answers in 4 s, it shows the form and
   the entries waiting, no figures. An entry that gets no answer (or a 5xx, or a 401) waits in `localStorage`
   (`web/src/features/entries/outbox.ts`), listed on every page, and can be removed. It is sent when the app opens,
@@ -361,6 +373,7 @@ groups, unrelated) are why the names are `space*`:
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
 | `categories`, `budgets`, `recurring` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
+| `category_rules` | id, space_id, category_id, note, position | index (space_id, position); goes with its category. Not `space_rules`, which share costs |
 | `space_rules`, `space_links` | `pot_id` → `space_id` | were `pot_rules`, `pot_links` |
 | `rates_used`, `payment_methods`, `import_mappings` | unchanged (`owner_id`) | the person's, across spaces |
 
@@ -412,7 +425,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET | `/healthz` | `200` once the database is open |
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`,
-`/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes
@@ -427,7 +440,7 @@ typed it. Sent again with its key, it answers the entry added the first time, or
 another account than the one signed in, `409 other_account`.
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
-`unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `name_taken`,
+`unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `invalid_category_rule`, `name_taken`,
 `other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
 
 **AI agents (#58):** `/mcp` is an MCP server (`internal/delivery/mcp`, the official Go SDK, stateless) over the same use
