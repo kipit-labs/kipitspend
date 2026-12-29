@@ -71,6 +71,11 @@ func (a *API) mountMoney(mux *http.ServeMux, cs *categories.Service, es *entries
 		a.reply(w, http.StatusOK, o, err)
 	}))
 
+	mux.HandleFunc("GET /api/spaces/{space}/year", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		y, err := es.Year(r.Context(), ac, r.URL.Query().Get("year"))
+		a.reply(w, http.StatusOK, y, err)
+	}))
+
 	mux.HandleFunc("GET /api/spaces/{space}/entries", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		q := r.URL.Query()
 		f := domain.EntryFilter{Month: q.Get("month"), CategoryID: q.Get("category"), Kind: domain.Kind(q.Get("kind")), Query: q.Get("q"),

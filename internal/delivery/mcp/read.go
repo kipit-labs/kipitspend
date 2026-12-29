@@ -20,6 +20,9 @@ func (t *tools) addReads(srv *mcp.Server) {
 		"A space's categories and the person's payment methods, with their ids; a shared space's members and sharing rules too."), t.getSpace)
 	add(t, srv, reads("month_overview", "Month overview",
 		"A month of a space: income and spending for it and the five months before, its spending by category, and the monthly budgets."), t.overview)
+	add(t, srv, reads("year_overview", "Year overview",
+		"A year of a space against the year before: income and spending by month and by category. "+
+			"While the year runs, the year before counts to the same day only, comparedTo."), t.year)
 	add(t, srv, reads("search_entries", "Search entries",
 		"Expenses and incomes of a space, newest first, at most 100 a page, with the totals of all that match."), t.search)
 	add(t, srv, reads("get_balances", "Shared space balances",
@@ -179,6 +182,68 @@ func (t *tools) overview(ctx context.Context, me domain.User, in monthIn) (overv
 	}
 	for _, b := range o.Budgets {
 		out.Budgets = append(out.Budgets, spending{b.CategoryID, names[b.CategoryID], format(b.MonthLimit, cur)})
+	}
+	return out, nil
+}
+
+type yearIn struct {
+	spaceIn
+	Year string `json:"year,omitempty" jsonschema:"YYYY; this year when left out"`
+}
+
+type yearTotals struct {
+	Income        string `json:"income"`
+	Expense       string `json:"expense"`
+	BeforeIncome  string `json:"beforeIncome" jsonschema:"the year before's"`
+	BeforeExpense string `json:"beforeExpense"`
+}
+
+type yearMonth struct {
+	Month string `json:"month"`
+	yearTotals
+}
+
+type yearCategory struct {
+	CategoryID string      `json:"categoryId"`
+	Category   string      `json:"category"`
+	Kind       domain.Kind `json:"kind"`
+	Amount     string      `json:"amount"`
+	Before     string      `json:"before" jsonschema:"the year before's"`
+}
+
+type yearOut struct {
+	Year       string         `json:"year"`
+	Currency   string         `json:"currency" jsonschema:"of every amount here"`
+	ComparedTo string         `json:"comparedTo" jsonschema:"the last day counted of the year before"`
+	Total      yearTotals     `json:"total"`
+	Months     []yearMonth    `json:"months"`
+	ByCategory []yearCategory `json:"byCategory" jsonschema:"the largest first"`
+}
+
+func (t *tools) year(ctx context.Context, me domain.User, in yearIn) (yearOut, error) {
+	ac, err := t.access(ctx, me, in.Space)
+	if err != nil {
+		return yearOut{}, err
+	}
+	y, err := t.Entries.Year(ctx, ac, in.Year)
+	if err != nil {
+		return yearOut{}, err
+	}
+	names, err := t.categoryNames(ctx, ac)
+	if err != nil {
+		return yearOut{}, err
+	}
+	totals := func(now, before domain.Totals) yearTotals {
+		return yearTotals{format(now.Income, y.Currency), format(now.Expense, y.Currency), format(before.Income, y.Currency),
+			format(before.Expense, y.Currency)}
+	}
+	out := yearOut{Year: y.Year, Currency: y.Currency, ComparedTo: y.ComparedTo, Total: totals(y.Total, y.Before), ByCategory: []yearCategory{}}
+	for _, m := range y.Months {
+		out.Months = append(out.Months, yearMonth{m.Month, totals(m.Totals, m.Before)})
+	}
+	for _, c := range y.ByCategory {
+		out.ByCategory = append(out.ByCategory, yearCategory{c.CategoryID, names[c.CategoryID], c.Kind,
+			format(c.Amount, y.Currency), format(c.Before, y.Currency)})
 	}
 	return out, nil
 }

@@ -85,6 +85,14 @@ type CategoryTotal struct {
 	Amount     int64  `json:"amount"`
 }
 
+// CategoryMonth is what a month's (YYYY-MM) entries of a category add up to.
+type CategoryMonth struct {
+	Month      string
+	Kind       Kind
+	CategoryID string
+	Amount     int64
+}
+
 // CategoryRepository keeps each space's categories. Every method takes the space: another's is ErrNotFound.
 type CategoryRepository interface {
 	CategoryRuleRepository
@@ -123,6 +131,9 @@ type EntryRepository interface {
 	MonthTotals(ctx context.Context, space, from, to string) ([]MonthTotals, error)
 	// CategoryTotals add up the month's entries of kind by category, the largest first.
 	CategoryTotals(ctx context.Context, space, month string, kind Kind) ([]CategoryTotal, error)
+	// CategoryMonths add up the expenses and incomes dated from from to to (YYYY-MM-DD, both included), by month and
+	// category.
+	CategoryMonths(ctx context.Context, space, from, to string) ([]CategoryMonth, error)
 	// LastRate is the rate the owner last used from one currency to another; ErrNotFound for none.
 	LastRate(ctx context.Context, owner, from, to string) (string, error)
 	RememberRate(ctx context.Context, owner, from, to, rate string) error

@@ -80,6 +80,7 @@ var ownRoutes = map[string]access{
 	"GET /api/auth/oidc/callback":                    public,
 	"POST /api/kipitid/poke":                         public,
 	"GET /api/spaces/{space}/overview":               viewer,
+	"GET /api/spaces/{space}/year":                   viewer,
 	"GET /api/spaces/{space}/entries":                viewer,
 	"POST /api/spaces/{space}/entries":               personal,
 	"PUT /api/spaces/{space}/entries/{id}":           personal,

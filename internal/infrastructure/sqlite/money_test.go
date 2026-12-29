@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -185,6 +186,14 @@ func TestEntries(t *testing.T) {
 	ct, err := s.CategoryTotals(ctx, a.ID, "2026-12", domain.Expense)
 	if err != nil || !slices.Equal(ct, []domain.CategoryTotal{{CategoryID: food.ID, Amount: 1950}}) {
 		t.Fatalf("by category %+v, %v", ct, err)
+	}
+
+	cm, err := s.CategoryMonths(ctx, a.ID, "2026-11-30", "2026-12-01")
+	slices.SortFunc(cm, func(a, b domain.CategoryMonth) int { return cmp.Compare(a.Amount, b.Amount) })
+	if err != nil || !slices.Equal(cm, []domain.CategoryMonth{{Month: "2026-12", Kind: domain.Expense, CategoryID: food.ID, Amount: 300},
+		{Month: "2026-11", Kind: domain.Expense, CategoryID: food.ID, Amount: 1300},
+		{Month: "2026-12", Kind: domain.Income, CategoryID: salary.ID, Amount: 200000}}) {
+		t.Fatalf("by month and category %+v, %v", cm, err)
 	}
 
 	if _, err := s.LastRate(ctx, a.ID, "USD", "EUR"); !errors.Is(err, domain.ErrNotFound) {

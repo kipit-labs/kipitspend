@@ -167,6 +167,15 @@ func (s *Store) CategoryTotals(ctx context.Context, space, month string, kind do
 	return out, mapErr(err)
 }
 
+func (s *Store) CategoryMonths(ctx context.Context, space, from, to string) ([]domain.CategoryMonth, error) {
+	var out []domain.CategoryMonth
+	err := s.db.NewSelect().Model((*entryRow)(nil)).
+		ColumnExpr("substr(e.date, 1, 7) AS month, e.kind, e.category_id, sum(e.home_amount) AS amount").
+		Where("e.space_id = ? AND e.date >= ? AND e.date <= ? AND e.kind IN ('expense', 'income')", space, from, to).
+		GroupExpr("month, e.kind, e.category_id").Scan(ctx, &out)
+	return out, mapErr(err)
+}
+
 func (s *Store) LastRate(ctx context.Context, owner, from, to string) (string, error) {
 	var rate string
 	err := s.db.NewSelect().Table("rates_used").Column("rate").

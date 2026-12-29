@@ -173,6 +173,7 @@ func TestJourneyFriendsSeeNoMoney(t *testing.T) {
 	for _, id := range spaces {
 		for tool, in := range map[string]map[string]any{
 			"get_space": {}, "get_balances": {}, "list_recurring": {}, "search_entries": {}, "month_overview": {"month": "2026-11"},
+			"year_overview":    {},
 			"set_budget":       {"amount": "10.00"},
 			"add_shared_entry": {"kind": "put_in", "date": "2026-11-15", "amount": "1.00", "memberId": flat.Members[0].ID},
 		} {
