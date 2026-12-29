@@ -14,7 +14,7 @@ export function currencyOptions(language: string) {
           <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
             {symbol ?? <Banknote className="size-3.5" />}
           </span>
-          <span className="font-medium">{c}</span>
+          <span className="shrink-0 font-medium">{c}</span>
           <span className="truncate text-muted-foreground first-letter:uppercase">{names.of(c)}</span>
         </span>
       ),

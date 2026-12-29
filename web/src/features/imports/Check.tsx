@@ -12,7 +12,7 @@ import { useMe } from "@/lib/auth";
 import { cls } from "@/lib/cls";
 import { formatDate } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
-import { convert, digits, formatMoney } from "@/lib/money";
+import { convert, digits, formatMoney, parseRate } from "@/lib/money";
 
 /** Rows shown at a time: a bank's year is thousands of them. */
 const PAGE = 100;
@@ -42,7 +42,10 @@ export function Check({
       ),
   });
   const dups = checked.data?.filter((c) => c.duplicate).length ?? 0;
-  const failed = save.error ?? checked.error;
+  // The first line to import that still needs a rate, once Import was asked for.
+  const [tried, setTried] = useState(false);
+  const noRate = rows.findIndex((r, i) => r.currency && r.currency !== home && !checked.data?.[i]?.duplicate && !parseRate(rateOf(i))) + 1;
+  const failed = tried && noRate ? new ApiError(400, "", "invalid_rate", { row: noRate }) : (save.error ?? checked.error);
   const line = failed instanceof ApiError ? Number(failed.params?.row ?? 0) : 0;
 
   return (
@@ -124,7 +127,10 @@ export function Check({
         <Button variant="outline" onClick={onBack}>
           {t("import.back")}
         </Button>
-        <Button loading={save.isPending} disabled={!checked.isSuccess} onClick={() => save.mutate()}>
+        <Button loading={save.isPending} disabled={!checked.isSuccess} onClick={() => {
+            setTried(true);
+            if (!noRate) save.mutate();
+          }}>
           {t("import.import", { count: rows.length - dups })}
         </Button>
       </div>
