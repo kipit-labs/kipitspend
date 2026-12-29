@@ -95,7 +95,8 @@
     "remove": "Retirer la photo",
     "has": "Avec un ticket",
     "unavailable": "Cette photo ne peut pas être affichée.",
-    "notAdded": "L'opération est enregistrée, mais pas sa photo"
+    "notAdded": "L'opération est enregistrée, mais pas sa photo",
+    "close": "Fermer"
   },
   "activity": {
     "kind": "Afficher",

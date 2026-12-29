@@ -6,9 +6,12 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { refreshGroup } from "@/features/groups/queries";
+import i18n from "@/i18n";
 import { api, ApiError, type EntryInput, type GroupEntryInput, type Space, type User } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { errorMessage } from "@/lib/errors";
 
+import { forgetPhoto, keepPhoto, keptPhoto, shrink } from "./photos";
 import { refreshEntries } from "./queries";
 
 const KEY = "kipitspend.waiting";
@@ -23,6 +26,10 @@ export type ToSend = {
   space: Pick<Space, "id" | "name" | "currency">;
   /** What it is called: its note, else its category. */
   title: string;
+  /** Its receipt's photo is kept too, in photos.ts. */
+  photo?: boolean;
+  /** Its id at the server, once only its photo waits. */
+  added?: string;
 } & ({ to: "entries"; body: EntryInput } | { to: "ledger"; body: GroupEntryInput });
 
 /** One kept; error is why the server refused it: it goes again only when asked to. */
@@ -71,39 +78,59 @@ export function useWaiting(user: string): Waiting[] {
 /** Keeps w, in the place of the one of its id. */
 export const put = (w: Waiting) => change((list) => [...list.filter((x) => x.id !== w.id), w]);
 
-export const drop = (id: string) => change((list) => list.filter((x) => x.id !== id));
+export function drop(id: string) {
+  const photo = parse(raw()).some((x) => x.id === id && x.photo);
+  change((list) => list.filter((x) => x.id !== id));
+  if (photo) void forgetPhoto(id).catch(() => {}); // nothing shows it any more
+}
 
 /** An account deleted takes its own with it. */
-export const dropAll = (user: string) => change((list) => list.filter((x) => x.by !== user));
+export const dropAll = (user: string) => waitingOf(user).forEach((w) => drop(w.id));
 
 /** Sends it again with the others. */
 export const retry = (id: string) => change((list) => list.map((x) => (x.id === id ? { ...x, error: undefined } : x)));
 
+const final = (err: unknown): err is ApiError => err instanceof ApiError && err.status < 500 && ![401, 408, 429].includes(err.status);
+
 /** Whether the server refused w for good: anything else (no answer, a server error, another account signed in since)
  * may pass later. A personal space is always there for its own account: not found, it is another one asking. */
 export const refused = (w: ToSend, err: unknown): err is ApiError =>
-  err instanceof ApiError &&
-  err.status < 500 &&
-  ![401, 408, 429].includes(err.status) &&
+  final(err) &&
   err.code !== "other_account" &&
   !(w.to === "entries" && err.status === 404);
 
-/** A rate not known offline is its date's by now, or the last one used for the pair; with none, the server refuses the entry. */
-async function send(w: ToSend, home: string) {
+/** Adds w unless it is there already, then its photo. A photo the server refuses is given up: the entry is there. */
+async function send(w: ToSend, home: string, photo?: Blob) {
+  w.added ??= await sendEntry(w, home);
+  if (!photo) return;
+  try {
+    await api.putReceipt(w.space.id, w.added, photo);
+  } catch (err) {
+    if (!final(err)) throw err;
+    toast.error(i18n.t("receipt.notAdded"), { description: errorMessage(err) });
+  }
+}
+
+/** A rate not known offline is its date's by now, or the last one used for the pair; with none, the server refuses the
+ * entry. */
+async function sendEntry(w: ToSend, home: string) {
   let body = w.body;
   if (w.to === "entries" && w.body.currency !== home && !w.body.rate)
     body = { ...w.body, rate: (await api.rate(w.body.currency, home, w.body.date))?.rate };
-  await api.add(w.space.id, w.to, { ...body, key: w.id, by: w.by });
+  return (await api.add(w.space.id, w.to, { ...body, key: w.id, by: w.by })).id;
 }
 
-/** Adds w: true once the server has it, false when it waits on this device. Throws when the server refuses it. */
-export async function add(w: ToSend, home: string): Promise<boolean> {
+/** Adds w, with its receipt's photo if any: true once the server has both, false when one waits on this device. Throws
+ * when the server refuses the entry. */
+export async function add(w: ToSend, home: string, picked?: Blob | null): Promise<boolean> {
+  const photo = picked ? await shrink(picked) : undefined;
   try {
-    await send(w, home);
+    await send(w, home, photo);
   } catch (err) {
     if (refused(w, err)) throw err;
     try {
-      put(w);
+      if (photo) await keepPhoto(w.id, photo);
+      put({ ...w, photo: !!photo });
     } catch {
       throw new ApiError(0, "not kept", "not_kept"); // the form stays open with it
     }
@@ -117,16 +144,26 @@ export async function add(w: ToSend, home: string): Promise<boolean> {
 export async function flush(me: Pick<User, "id" | "homeCurrency">, sent: () => void) {
   let failed: unknown;
   for (const w of waitingOf(me.id).filter((w) => !w.error)) {
+    let photo: Blob | undefined;
     try {
-      await send(w, me.homeCurrency);
+      if (w.photo) photo = await keptPhoto(w.id);
+    } catch (err) {
+      failed = err; // the device's storage, not the connection: the others may go
+      continue;
+    }
+    try {
+      await send(w, me.homeCurrency, photo);
       drop(w.id);
       sent();
     } catch (err) {
       if (refused(w, err)) {
         const { status, message, code, params } = err;
         change((list) => list.map((x) => (x.id === w.id ? { ...x, error: { status, message, code, params } } : x)));
-      } else if (err instanceof ApiError && err.status >= 500) failed = err; // it may be this one's alone
-      else throw err;
+        continue;
+      }
+      if (w.added) change((list) => list.map((x) => (x.id === w.id ? { ...x, added: w.added } : x)));
+      if (!(err instanceof ApiError && err.status >= 500)) throw err;
+      failed = err; // it may be this one's alone
     }
   }
   if (failed) throw failed;

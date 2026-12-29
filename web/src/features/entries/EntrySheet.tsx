@@ -34,6 +34,8 @@ import { useSpaces } from "@/features/groups/queries";
 
 import { MadeBy, Segmented } from "./parts";
 import { add, type Waiting } from "./outbox";
+import { saveReceipt, type Photo } from "./photos";
+import { ReceiptField } from "./Receipt";
 import { rateQuery, refreshEntries, useCategories, useCategoryRules, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
@@ -44,7 +46,7 @@ type SheetProps = {
   /** The recurring template edited. */
   template?: Recurring;
   /** A new entry the server refused, put right here. */
-  draft?: Waiting & { to: "entries" };
+  draft?: Waiting & { to: "entries"; picked?: Blob };
   /** A new template: Repeat on, and no switch for it. */
   repeat?: boolean;
   /** The button that opens it, which gets the focus back once closed. */
@@ -109,6 +111,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", methodId: "", date: today(), note: "" };
   });
   const editing = entry ?? template;
+  const [photo, setPhoto] = useState<Photo>(draft?.picked);
   const adding = !editing && !v.repeat;
   // Kept while the entry is tried again, so it is never added twice.
   const [key, setKey] = useState(() => draft?.id ?? ulid());
@@ -168,10 +171,13 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
     networkMode: adding ? "always" : undefined, // offline, the entry waits on the device rather than in the form
     mutationFn: async ({ e }: { e: EntryInput; another: boolean }) => {
       if (template) return api.putRecurring(template.id, { ...e, every: every!, unit: v.unit });
-      if (entry) return api.putEntry(entry.id, e);
+      if (entry) {
+        await api.putEntry(entry.id, e);
+        return saveReceipt(personal!.id, entry.id, photo);
+      }
       if (adding) {
         const title = e.note.trim() || choices.find((c) => c.id === e.categoryId)!.name;
-        return add({ id: key, by: me.id, space: { id: personal!.id, name: "", currency: home }, title, to: "entries", body: e }, home);
+        return add({ id: key, by: me.id, space: { id: personal!.id, name: "", currency: home }, title, to: "entries", body: e }, home, photo);
       }
       await api.createRecurring({ ...e, every: every!, unit: v.unit });
       // Its first entries, when due by today.
@@ -186,6 +192,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       void qc.invalidateQueries({ queryKey: ["recurring"] });
       if (another) {
         setV((v) => ({ ...v, amount: "", note: "", categoryId: "" })); // the last one used, unless a rule says
+        setPhoto(undefined);
         setTried(false);
         if (sent !== false) toast.success(t("entry.added"));
       } else close();
@@ -323,6 +330,8 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           options={[{ value: "none", label: t("entry.noMethod") }, ...methodChoices.map((m) => ({ value: m.id, label: m.name }))]}
         />
       )}
+
+      {!v.repeat && <ReceiptField space={personal?.id} entry={entry} value={photo} onChange={setPhoto} />}
 
       {!editing && !draft && !repeat && (online || v.repeat) && (
         <CheckboxField label={t("recurring.repeat")} checked={v.repeat} onCheckedChange={(repeat) => setV({ ...v, repeat })} />

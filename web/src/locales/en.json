@@ -92,7 +92,8 @@
     "remove": "Remove the photo",
     "has": "Has a receipt",
     "unavailable": "This photo can't be shown.",
-    "notAdded": "The entry is saved, but not its photo"
+    "notAdded": "The entry is saved, but not its photo",
+    "close": "Close"
   },
   "activity": {
     "kind": "Show",

@@ -14,6 +14,14 @@ const entry = (id: string, more: Partial<Extract<ToSend, { to: "entries" }>["bod
   body: { kind: "expense", date: "2026-12-29", amount: 500, currency: "EUR", categoryId: "food", note: "", ...more },
 });
 
+const photos = vi.hoisted(() => new Map<string, Blob>());
+vi.mock("./photos", () => ({
+  shrink: async (p: Blob) => p,
+  keepPhoto: async (id: string, p: Blob) => void photos.set(id, p),
+  keptPhoto: async (id: string) => photos.get(id),
+  forgetPhoto: async (id: string) => void photos.delete(id),
+}));
+
 type Sent = { path: string; body?: Record<string, unknown> };
 let sent: Sent[];
 /** What the server answers: a status with a code, or null for no connection. */
@@ -25,7 +33,7 @@ beforeEach(() => {
   sent = [];
   answer = () => ({ status: 201, json: {} });
   vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    const s = { path, body: init.body ? JSON.parse(String(init.body)) : undefined };
+    const s = { path, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined };
     sent.push(s);
     const a = answer(s);
     if (!a) throw new TypeError("no connection");
@@ -126,5 +134,31 @@ describe("flush", () => {
     answer = (s) => (s.path.startsWith("/api/rates") ? { status: 404 } : { status: 400, json: { code: "invalid_rate" } });
     await flush(me, () => {});
     expect(waitingOf("ana")).toMatchObject([{ id: "c", error: { code: "invalid_rate" } }]);
+  });
+});
+
+describe("a receipt's photo", () => {
+  const photo = new Blob(["photo"]);
+  const isPhoto = (s: Sent) => s.path.endsWith("/receipt");
+
+  it("waits with its entry, which is added once whatever the photo takes", async () => {
+    answer = () => null;
+    expect(await add(entry("a"), "EUR", photo)).toBe(false);
+    expect(photos.get("a")).toBe(photo);
+    answer = (s) => (isPhoto(s) ? null : { status: 201, json: { id: "e1" } });
+    await expect(flush(me, () => {})).rejects.toThrow("no connection");
+    expect(waitingOf("ana")).toMatchObject([{ id: "a", added: "e1" }]);
+    sent = [];
+    answer = () => ({ status: 200 });
+    await flush(me, () => {});
+    expect(sent.map((s) => s.path)).toEqual(["/api/spaces/s-ana/entries/e1/receipt"]);
+    expect(ids()).toEqual([]);
+    expect(photos.size).toBe(0);
+  });
+
+  it("is given up when the server refuses it: the entry is there", async () => {
+    answer = (s) => (isPhoto(s) ? { status: 400, json: { code: "invalid_picture" } } : { status: 201, json: { id: "e1" } });
+    expect(await add(entry("a"), "EUR", photo)).toBe(true);
+    expect(ids()).toEqual([]);
   });
 });
