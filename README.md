@@ -21,6 +21,8 @@ Part of [kipit-labs](https://github.com/kipit-labs).
   yours, which is kept. Categories, payment methods, and recurring entries made on their dates.
 - **Category rules**: a note containing "market" goes to Groceries, as you type and on import; past entries move only when
   you pick them.
+- **Receipts**: attach a photo to an entry, seen by those who see the entry. Where and when it was taken is removed
+  before it is kept, on your disk or in [S3](#receipts).
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **The year**: the same by month and by category, against the year before.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
@@ -124,7 +126,10 @@ Environment variables, all optional:
 | Variable | Default | What |
 |---|---|---|
 | `KIPITSPEND_ADDR` | `:8080` | Listen address for the app and API. |
-| `KIPITSPEND_DATA_DIR` | `/data` | Holds `kipitspend.db`. Local disk only, never NFS/SMB. |
+| `KIPITSPEND_DATA_DIR` | `/data` | Holds `kipitspend.db` and `receipts/`, the photos of receipts. Local disk only, never NFS/SMB. [Back up](#backups) both. |
+| `KIPITSPEND_S3_ENDPOINT` | none | An S3-compatible server (Garage, RustFS, MinIO, R2, AWS…), e.g. `http://garage:3900`: the photos of receipts are then kept there, not in the data directory. See [Receipts](#receipts). |
+| `KIPITSPEND_S3_BUCKET`, `KIPITSPEND_S3_REGION` | `kipitspend`, `us-east-1` | The bucket, which kipitspend doesn't create: keep it private. The region must be the server's own (`garage` for a default Garage). |
+| `KIPITSPEND_S3_ACCESS_KEY_ID`, `KIPITSPEND_S3_SECRET_ACCESS_KEY` | none | Required with an endpoint; they need to put, get and delete objects under `receipts/`, nothing else. |
 | `KIPITSPEND_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `KIPITSPEND_APP_URL` | `http://localhost:<port>` | Public URL, used in invite links and the home page's link previews. Passkeys are bound to its host name: they need HTTPS (or localhost). |
 | `KIPITSPEND_COOKIE_SECURE` | `true` with an `https://` app URL | Secure `__Host-` session cookie and HSTS. Set `false` only to test over plain HTTP. |
@@ -156,6 +161,19 @@ Your server asks it, never your browser, and sends two currency codes and dates,
 accounts. Each rate is asked once and kept. When it doesn't answer, the latest rate kept is used, else the last one you
 used, else you type it: an entry is never held up. `KIPITSPEND_RATES_URL=off` turns it off; to ask no one, run
 [your own Frankfurter](https://frankfurter.dev/deploy/) and give its URL. They are reference rates: your bank's differs.
+
+### Receipts
+
+An entry can have one photo: JPEG, PNG, WebP or GIF, 10 MB at most, 30 per person every 10 minutes. The app makes a
+phone's photo smaller before sending it. Only the picture is kept: its place, date and camera never reach the disk. In a
+shared space every member sees it; a share link doesn't show it. It goes with its entry, its space or its account: a
+deleted entry's file stays ten minutes, for Undo, then is removed. Added offline, a photo waits on the device with its
+entry.
+
+With an S3 bucket, browsers never reach it: kipitspend checks who may see a photo and passes it on. Each one is checked
+and cleaned in the data directory, then moved to the bucket. Turned on later, the photos already in the data directory
+stay there and still show. Turned off again, those in the bucket no longer show, nor are they removed with their
+entries; copied from `receipts/` in the bucket to `receipts/` in the data directory, they show again.
 
 **Accounts** (sign-in, invites, passkeys, authenticator apps, sessions, members) are kipitid's shared accounts module,
 as in every kipit app. Connected to kipitid, a person's name, language, bans, sign-outs and deletion come from it;
@@ -208,6 +226,14 @@ before; the others are asked to link their account once. Profiles are kipitid's 
 until an admin lifts it here too. While kipitspend is off kipitid, everyone can be added to a shared space, friend or not,
 but for two people with a block between them: it holds until kipitspend is back and it is lifted at kipitid.
 
+## Backups
+
+Everything is in `KIPITSPEND_DATA_DIR`: the database, `kipitspend.db`, and `receipts/`, the photos of receipts, which no
+copy of the database holds. Back up both, the database first (`sqlite3 kipitspend.db "VACUUM INTO 'copy.db'"` while it
+runs), then `receipts/`: its files never change, so new ones are enough. Without its file, an entry says its photo can't
+be shown. With S3, the bucket is what to back up, and `receipts/` only if it holds some from before. The
+`kipitspend.db.pre-migrate-*` copies made before an upgrade hold no photos either.
+
 ## Architecture
 
 Clean architecture: dependencies point inward, `domain` has no framework imports. depguard in `.golangci.yml`
@@ -220,6 +246,7 @@ internal/
   money/                   amounts in minor units: parse, format, convert (test vectors shared with the web app)
   usecase/users/           kipitspend's own profile rules (home currency, time zone)
   usecase/entries/         entries, the overview, the year, the exchange rates suggested
+  usecase/receipts/        the photos of receipts: who sees and changes them, the removal of those no entry holds
   usecase/categories/      categories, seeded in the person's language, their order; the rules that pick one from a note
   usecase/budgets/         monthly limits, overall and per category
   usecase/recurring/       templates and the entries they make, in the person's time zone
@@ -229,6 +256,7 @@ internal/
     sqlite/                bun models, repositories, goose migrations
     kipitid/               kipitid's people sync for the accounts module
     frankfurter/           the daily exchange rates
+    pictures/              the photos of receipts, without their metadata, on disk or in S3
   delivery/mcp/            the tools AI agents call, over the use cases
   delivery/http/           handlers, the accounts module's routes (accountshttp), kipitid sign-in, security headers
   config/                  KIPITSPEND_* settings
@@ -256,6 +284,7 @@ catalogs.
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `recurring` is the id of the template that made them. |
 | POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. In another currency than the home one, `rate` left out is the one `/api/rates` suggests, `invalid_rate` for none. |
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo; without `rate`, its own stays); deletes. |
+| GET PUT DELETE | `/api/spaces/{space}/entries/{id}/receipt` | session | The photo of an entry's receipt, in a shared space too, where an editor changes it. PUT takes the file's bytes and answers `{id, type, width, height}`, which the entry then has as `receipt`. `invalid_picture`, `picture_too_big`, `picture_too_large`, `too_many_photos`. |
 | GET | `/api/rates` | session | `?from=&to=&date=`: the rate to suggest, `{rate, date?}`: the published one, of the day `date`, or without `date` the last one you used; `404` for none. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |

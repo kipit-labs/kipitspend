@@ -94,6 +94,26 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - **Delete** is real (no trash); Undo is the client putting the same entry back with its id within 5 s
   (`PUT /api/entries/{id}`, idempotent).
 
+### Receipts (#114)
+- **One photo an entry**, of any kind of space and entry: JPEG, PNG, WebP or GIF, told from its bytes, never SVG; 10 MB,
+  50 megapixels and 12 000 pixels a side at most. The browser makes a larger JPEG 2560 px first: a receipt still reads.
+- **Who sees it:** who sees the entry, checked at each request; an editor changes it. A share link doesn't show it, nor
+  says there is one: a receipt can carry a name or a card's last digits, and anyone holding the link would read them.
+- **Only the picture is kept**, as in kipitchat: the file is copied part by part as it comes, never decoded nor held
+  whole, and only the parts that draw it, by name. Of EXIF, a JPEG's orientation alone stays.
+- **Files** are under an id of their own, a new one for each photo, in `receipts/` of the data directory, or in an S3
+  bucket when one is set (`domain.PictureStore`).
+- **No file outlives its entry:** the database's triggers note the file when the entry loses its photo or is deleted,
+  cascades included (its space, its account), and a sweep every minute removes those noted. A file being sent is noted
+  first too, and removed after an hour if no entry took it.
+- **Undo:** a deleted entry's file waits ten minutes, out of reach. The entry put back with its id, in the same space,
+  takes it back.
+- **In the form**, a photo picked or taken away counts once saved, like the rest. The lists mark entries with one; a viewer,
+  who can't open an entry, opens the photo from its mark.
+- **Offline**, the photo waits on the device (IndexedDB) with its entry. The entry goes first, once; when only the photo
+  failed it alone is sent again. A photo the server refuses is given up with a message: the entry is saved.
+- Agents aren't told of receipts, and the CSV export has none.
+
 ### Exchange rates (#111)
 - **Source:** [Frankfurter](https://frankfurter.dev), `api.frankfurter.dev/v2`: free, no key nor quota, MIT, the central
   banks' published rates ([terms](https://frankfurter.dev/license/)), all our currencies but the lev (gone in 2026), any
@@ -164,7 +184,7 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - Deleting an account deletes every entry, category, budget, template and mapping of it, in the same transaction.
 
 ### Later, not in v1
-Bank sync, receipts and photos, accounts and net worth, investments, editing,
+Bank sync, reading a receipt's amount from its photo, accounts and net worth, investments, editing,
 deleting or browsing entries offline, a kipitchat message when a shared expense is added, splits per expense and
 plan lines for a trip, reports beyond a month and a year, tags. Groups, once on this list, are out as shared
 spaces (below).
@@ -279,11 +299,13 @@ internal/
     budgets/         limits and what is left
     recurring/       templates and the due-entry job
     imports/         mappings, duplicates, category guess, export
+    receipts/        the photos of receipts: who sees and changes them, the sweep of those no entry holds
     methods/         payment methods: add, rename, archive
     users/           kipitspend's own profile rules (home currency, time zone, week start)
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
     frankfurter/     the daily exchange rates
+    pictures/        the photos of receipts, on disk or in S3
   delivery/http/     handlers, api.go (apiCodes), the embedded web app, security headers
 web/
   src/features/      overview, entries, budgets, recurring, categories, imports, settings
@@ -297,8 +319,8 @@ web/
 - **The overview** is a handful of `SUM … GROUP BY` queries over `(owner_id, date)`; nothing is precomputed.
 - **The recurring job** is a goroutine: at start-up, every hour, and on `POST /api/recurring/run` (sent by the app
   when it opens, a no-op when nothing is due).
-- **One process, one replica.** The only in-memory state is the accounts module's limiter and the exchange rates' minute
-  of rest.
+- **One process, one replica.** The only in-memory state is the accounts module's limiter, the exchange rates' minute
+  of rest and the count of photos sent.
 
 ### Stack
 - Go 1.26, `net/http` ServeMux patterns, `log/slog`, `math/big` for conversions.
@@ -375,6 +397,8 @@ groups, unrelated) are why the names are `space*`:
 | `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at | unique (space_id, user_id); index (user_id); a personal space has one row |
 | `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
+| `entries` | + receipt | JSON `{id, type, width, height}`, NULL for none; the file is outside the database |
+| `loose_receipts` | id, due_at, space_id, entry_id, receipt | the files to remove from `due_at` on, written by triggers; the last three only for a deleted entry, to put it back |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
 | `categories`, `budgets`, `recurring` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
 | `category_rules` | id, space_id, category_id, note, position | index (space_id, position); goes with its category. Not `space_rules`, which share costs |
@@ -430,7 +454,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET | `/healthz` | `200` once the database is open |
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`, `…/year`,
-`/api/spaces/{space}/entries[/{id}]`, `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipt` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes
@@ -446,7 +470,7 @@ another account than the one signed in, `409 other_account`.
 
 Error codes of kipitspend's own: `not_found`, `invalid_entry` (with `params.field`), `invalid_amount`,
 `unknown_currency`, `invalid_rate`, `category_kind_mismatch`, `category_archived`, `invalid_category`, `invalid_category_rule`, `name_taken`,
-`other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `unauthorized`.
+`other_is_required`, `invalid_order`, `invalid_limit`, `budget_category`, `invalid_recurring`, `invalid_time_zone`, `home_currency_locked`, `too_many_rows`, `invalid_picture`, `picture_too_big`, `picture_too_large`, `too_many_photos`, `unauthorized`.
 
 **AI agents (#58):** `/mcp` is an MCP server (`internal/delivery/mcp`, the official Go SDK, stateless) over the same use
 cases. The accounts module lets agents in with OAuth and serves its metadata under `/.well-known/`: kipitspend stores
