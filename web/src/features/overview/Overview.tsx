@@ -60,17 +60,12 @@ export function Overview() {
           failedLabel={t("errors.generic")}
           dismissLabel={t("install.dismiss")}
         />
-        {empty ? (
-          <FirstSteps />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <MonthPicker month={month} onChange={setMonth} />
-              <Period value="month" />
-            </div>
-            {o.data && <Month data={o.data} />}
-          </>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <MonthPicker month={month} onChange={setMonth} />
+          {/* With no entry these six months too: older ones are in the years. */}
+          <Period value="month" />
+        </div>
+        {empty ? <FirstSteps /> : o.data && <Month data={o.data} />}
       </PageBody>
     </>
   );
