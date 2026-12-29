@@ -24,6 +24,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/usecase/groups"
 	"github.com/kipit-labs/kipitspend/internal/usecase/imports"
 	"github.com/kipit-labs/kipitspend/internal/usecase/methods"
+	"github.com/kipit-labs/kipitspend/internal/usecase/receipts"
 	"github.com/kipit-labs/kipitspend/internal/usecase/recurring"
 	"github.com/kipit-labs/kipitspend/internal/usecase/spaces"
 	"github.com/kipit-labs/kipitspend/internal/usecase/users"
@@ -41,6 +42,7 @@ type Services struct {
 	// Categories and Entries are the money's.
 	Categories *categories.Service
 	Entries    *entries.Service
+	Receipts   *receipts.Service
 	Budgets    *budgets.Service
 	Recurring  *recurring.Service
 	Imports    *imports.Service
@@ -88,6 +90,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountAccounts(mux, s)
 	a.mountSpaces(mux, s.Spaces)
 	a.mountMoney(mux, s.Categories, s.Entries)
+	a.mountReceipts(mux, s.Receipts)
 	a.mountCategoryRules(mux, s.Categories)
 	a.mountBudgets(mux, s.Budgets)
 	a.mountRecurring(mux, s.Recurring)

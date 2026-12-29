@@ -1,0 +1,212 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"image"
+	"image/png"
+	"io/fs"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/kipit-labs/kipitspend/internal/config"
+	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/infrastructure/pictures/s3test"
+	"github.com/kipit-labs/kipitspend/internal/usecase/receipts"
+)
+
+// pngFile is a PNG of w × 3 with a text beside its picture: where it was taken.
+func pngFile(t *testing.T, w int) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, 3))); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	return s[:33] + "\x00\x00\x00\x10tEXtGPS\x0048.85N 2.29E\x00\x00\x00\x00" + s[33:]
+}
+
+// photos are the files of receipts on the disk, once those gone are swept.
+func (a *testApp) photos(t *testing.T) (names []string) {
+	t.Helper()
+	if err := a.sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	es, err := os.ReadDir(a.dataDir + "/receipts")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	for _, e := range es {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+type withReceipt struct {
+	ID      string
+	Receipt *domain.Receipt
+}
+
+// lunch adds an entry to c's personal space.
+func lunch(t *testing.T, c *client) (map[string]any, withReceipt) {
+	t.Helper()
+	body := map[string]any{"kind": "expense", "date": "2026-12-03", "amount": 1250, "currency": "EUR", "note": "Lunch",
+		"categoryId": byName(t, mustCategories(t, c), "expense", "Food")}
+	var e withReceipt
+	want(t, "lunch", c.do("POST", c.mine("/entries"), body, &e), http.StatusCreated)
+	return body, e
+}
+
+// Ana's receipt is hers alone, without what its file said beside the picture. Undo brings it back with its entry;
+// taken away, or replaced, its file goes.
+func TestJourneyReceipts(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana, bo := app.join(t, adm, "ana@kipitspend.test", "Ana"), app.join(t, adm, "bo@kipitspend.test", "Bo")
+	body, e := lunch(t, ana)
+	entry := ana.mine("/entries/") + e.ID
+	file := entry + "/receipt"
+	want(t, "none yet", ana.do("GET", file, nil, nil), http.StatusNotFound, "not_found")
+
+	var r domain.Receipt
+	want(t, "put", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
+	if r.ID == "" || r.Picture != (domain.Picture{Type: "image/png", Width: 4, Height: 3}) {
+		t.Fatalf("receipt %+v", r)
+	}
+	var page struct{ Entries []withReceipt }
+	want(t, "list", ana.do("GET", ana.mine("/entries"), nil, &page), http.StatusOK)
+	if len(page.Entries) != 1 || page.Entries[0].Receipt == nil || *page.Entries[0].Receipt != r {
+		t.Errorf("listed %+v", page.Entries)
+	}
+	got := ana.do("GET", file, nil, nil)
+	want(t, "its file", got, http.StatusOK)
+	for k, v := range map[string]string{"Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "ETag": `"` + r.ID + `"`,
+		"Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "private, no-cache"} {
+		if got.header.Get(k) != v {
+			t.Errorf("%s: %q, want %q", k, got.header.Get(k), v)
+		}
+	}
+	if _, err := png.Decode(bytes.NewReader(got.body)); err != nil || bytes.Contains(got.body, []byte("48.85N")) {
+		t.Errorf("file %q: %v", got.body, err)
+	}
+	if b, err := os.ReadFile(app.dataDir + "/receipts/" + r.ID); err != nil || bytes.Contains(b, []byte("48.85N")) {
+		t.Errorf("on the disk %q: %v", b, err)
+	}
+	for _, method := range []string{"GET", "PUT", "DELETE"} {
+		want(t, "bo's "+method, bo.do(method, file, pngFile(t, 4), nil), http.StatusNotFound, "not_found")
+		want(t, "signed out "+method, app.client(t).do(method, file, nil, nil), http.StatusUnauthorized)
+	}
+
+	want(t, "delete", ana.do("DELETE", entry, nil, nil), http.StatusNoContent)
+	want(t, "deleted", ana.do("GET", file, nil, nil), http.StatusNotFound)
+	var back withReceipt
+	want(t, "undo", ana.do("PUT", entry, body, &back), http.StatusOK)
+	if back.Receipt == nil || *back.Receipt != r || !slices.Equal(app.photos(t), []string{r.ID}) {
+		t.Errorf("back %+v, files %v", back.Receipt, app.photos(t))
+	}
+	want(t, "its file, back", ana.do("GET", file, nil, nil), http.StatusOK)
+
+	var second domain.Receipt
+	want(t, "replaced", ana.do("PUT", file, pngFile(t, 5), &second), http.StatusOK)
+	if got := app.photos(t); !slices.Equal(got, []string{second.ID}) {
+		t.Errorf("files %v, want the second's alone", got)
+	}
+	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
+	if got := app.photos(t); len(got) != 0 {
+		t.Errorf("files left: %v", got)
+	}
+}
+
+// What isn't a photo is refused with its reason, a large one's too, and leaves no file; so is one too many.
+func TestJourneyReceiptsRefused(t *testing.T) {
+	app := newTestApp(t)
+	ana := app.join(t, app.setUp(t), "ana@kipitspend.test", "Ana")
+	_, e := lunch(t, ana)
+	file, pic := ana.mine("/entries/")+e.ID+"/receipt", pngFile(t, 4)
+	for name, c := range map[string]struct{ body, code string }{
+		"SVG":             {`<svg xmlns="http://www.w3.org/2000/svg"/>`, "invalid_picture"},
+		"nothing":         {"", "invalid_picture"},
+		"5 MB of nothing": {strings.Repeat("x", 5<<20), "invalid_picture"},
+		"too big":         {pic[:33] + "\x00\xa0\x00\x00tEXt" + strings.Repeat("x", domain.MaxPictureBytes), "picture_too_big"},
+		"too wide":        {pngFile(t, domain.MaxPictureSide+1), "picture_too_large"},
+	} {
+		want(t, name, ana.do("PUT", file, c.body, nil), http.StatusBadRequest, c.code)
+	}
+	if es, _ := os.ReadDir(app.dataDir + "/receipts"); len(es) != 0 {
+		t.Errorf("%d files left", len(es))
+	}
+	for range receipts.MaxPhotos - 5 {
+		want(t, "within the limit", ana.do("PUT", file, pic, nil), http.StatusOK)
+	}
+	want(t, "one more", ana.do("PUT", file, pic, nil), http.StatusTooManyRequests, "too_many_photos")
+}
+
+// In a shared space every member sees a receipt, an editor changes it; a share link doesn't show it. It goes with the
+// space.
+func TestJourneySharedReceipts(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana, bo := app.join(t, adm, "ana@kipitspend.test", "Ana"), app.join(t, adm, "bo@kipitspend.test", "Bo")
+	var me struct{ ID string }
+	want(t, "bo", bo.do("GET", "/api/me", nil, &me), http.StatusOK)
+	var g groupJSON
+	want(t, "a flat", ana.do("POST", "/api/spaces", map[string]any{"name": "Home", "kind": "couple", "currency": "EUR",
+		"members": []map[string]any{{"userId": me.ID, "role": "viewer"}}}, &g), http.StatusCreated)
+	base := "/api/spaces/" + g.ID
+	var e withReceipt
+	want(t, "put in", ana.do("POST", base+"/ledger", map[string]any{"kind": "put_in", "date": "2027-01-15", "amount": 4000,
+		"memberId": g.Members[0].ID}, &e), http.StatusCreated)
+	file := base + "/entries/" + e.ID + "/receipt"
+	want(t, "ana's", ana.do("PUT", file, pngFile(t, 4), nil), http.StatusOK)
+	want(t, "bo sees it", bo.do("GET", file, nil, nil), http.StatusOK)
+	want(t, "bo changes it", bo.do("PUT", file, pngFile(t, 4), nil), http.StatusForbidden, "forbidden_role")
+	want(t, "bo takes it away", bo.do("DELETE", file, nil, nil), http.StatusForbidden, "forbidden_role")
+	want(t, "the admin", adm.do("GET", file, nil, nil), http.StatusNotFound)
+	want(t, "by ana's own space", ana.do("GET", ana.mine("/entries/")+e.ID+"/receipt", nil, nil), http.StatusNotFound)
+
+	var ledger struct{ Entries []withReceipt }
+	want(t, "ledger", bo.do("GET", base+"/ledger", nil, &ledger), http.StatusOK)
+	if len(ledger.Entries) != 1 || ledger.Entries[0].Receipt == nil {
+		t.Errorf("ledger %+v", ledger.Entries)
+	}
+	var l struct{ Token string }
+	want(t, "share", ana.do("POST", base+"/links", map[string]int{"days": 7}, &l), http.StatusCreated)
+	if r := app.client(t).do("GET", "/api/shared/"+l.Token, nil, nil); r.status != http.StatusOK || strings.Contains(r.String(), `"receipt":`) {
+		t.Errorf("the link shows %d %s", r.status, r)
+	}
+	want(t, "delete the flat", ana.do("DELETE", base, nil, nil), http.StatusNoContent)
+	want(t, "gone with it", ana.do("GET", file, nil, nil), http.StatusNotFound)
+}
+
+// With a bucket, a photo goes there, its members see it through kipitspend, and it leaves the bucket once taken away.
+// A bucket that is down fails the photo, not the entry; sent again once it is back, it goes through.
+func TestJourneyReceiptsInS3(t *testing.T) {
+	b := s3test.New(t)
+	app := newTestAppWith(t, func(c *config.Config) {
+		c.S3 = &config.S3{Endpoint: b.URL, Bucket: "pics", AccessKeyID: "id", SecretAccessKey: "secret", Region: "us-east-1"}
+	})
+	ana := app.setUp(t)
+	_, e := lunch(t, ana)
+	file := ana.mine("/entries/") + e.ID + "/receipt"
+	b.Down(true)
+	want(t, "to a bucket down", ana.do("PUT", file, pngFile(t, 4), nil), http.StatusInternalServerError)
+	want(t, "none kept", ana.do("GET", file, nil, nil), http.StatusNotFound)
+	b.Down(false)
+	var r domain.Receipt
+	want(t, "sent again", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
+	if got := b.Keys(); !slices.Equal(got, []string{"receipts/" + r.ID}) || len(app.photos(t)) != 0 {
+		t.Errorf("bucket %v, on the disk %v", got, app.photos(t))
+	}
+	got := ana.do("GET", file, nil, nil)
+	want(t, "its file", got, http.StatusOK)
+	if _, err := png.Decode(bytes.NewReader(got.body)); err != nil || got.header.Get("Content-Type") != "image/png" {
+		t.Errorf("file %q: %v", got.body, err)
+	}
+	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
+	if _ = app.photos(t); len(b.Keys()) != 0 {
+		t.Errorf("left in the bucket: %v", b.Keys())
+	}
+}
