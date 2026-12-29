@@ -15,7 +15,7 @@ import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { AddEntry } from "@/features/entries/AddEntry";
 import { useSendWaiting, useWaiting } from "@/features/entries/outbox";
-import { useCategories, useMethods } from "@/features/entries/queries";
+import { useCategories, useCategoryRules, useMethods } from "@/features/entries/queries";
 import { Waiting } from "@/features/entries/Waiting";
 import { useRequests } from "@/features/friends/requests";
 import { SocialProvider } from "@/features/friends/SocialProvider";
@@ -75,6 +75,7 @@ export function Layout() {
   useMethods();
   const [adding, setAdding] = useState(false);
   const { base, space, shared } = useCurrentSpace();
+  useCategoryRules(space?.id);
   const groups = navOf(base, useFriendsOn());
   const requests = useRequests();
   const nav: AppShellGroup[] = groups.map((g) => ({

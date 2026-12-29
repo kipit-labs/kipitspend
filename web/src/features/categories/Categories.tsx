@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
-import { SortableList } from "@kipit-labs/kipitidy/sortable-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kipit-labs/kipitidy/tabs";
 
 import { TopBar } from "@/features/layout/TopBar";
@@ -13,23 +12,26 @@ import { useCurrentSpace } from "@/features/groups/queries";
 import { categoriesQuery, useCategories } from "@/features/entries/queries";
 import { api, type Category, type Kind } from "@/lib/api";
 
+import { CategoryRules } from "./CategoryRules";
 import { CategorySheet } from "./CategorySheet";
+import { Sorted } from "./Sorted";
 
 /** The categories of each kind in the person's order, which is also the order of the chips in Add; archived ones
- * folded at the end. */
+ * folded at the end. And the rules that pick one from a note. */
 export function Categories() {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<Kind>("expense");
+  const [tab, setTab] = useState<Kind | "rules">("expense");
   const [editing, setEditing] = useState<Category | "new">();
   const all = useCategories().data ?? [];
   // A viewer of a shared space reads them only.
-  const edit = useCurrentSpace().canWrite ? setEditing : undefined;
+  const { space, canWrite } = useCurrentSpace();
+  const edit = canWrite ? setEditing : undefined;
   return (
     <>
       <TopBar
         crumbs={[{ label: t("nav.categories") }]}
         actions={
-          edit && (
+          edit && tab !== "rules" && (
             <Button onClick={() => setEditing("new")}>
               <Plus />
               {t("categories.new")}
@@ -38,10 +40,11 @@ export function Categories() {
         }
       />
       <PageBody>
-        <Tabs value={kind} onValueChange={(k) => setKind(k as Kind)}>
+        <Tabs value={tab} onValueChange={(k) => setTab(k as typeof tab)}>
           <TabsList>
             <TabsTrigger value="expense">{t("categories.kinds.expense")}</TabsTrigger>
             <TabsTrigger value="income">{t("categories.kinds.income")}</TabsTrigger>
+            <TabsTrigger value="rules">{t("categoryRules.title")}</TabsTrigger>
           </TabsList>
           {(["expense", "income"] as const).map((k) => (
             <TabsContent key={k} value={k} className="space-y-4 pt-2">
@@ -49,10 +52,13 @@ export function Categories() {
               <Archived list={all.filter((c) => c.kind === k && c.archived)} onEdit={edit} />
             </TabsContent>
           ))}
+          <TabsContent value="rules" className="pt-2">
+            {space && <CategoryRules space={space.id} canWrite={canWrite} />}
+          </TabsContent>
         </Tabs>
         <CategorySheet
           category={editing === "new" ? undefined : editing}
-          kind={kind}
+          kind={tab === "rules" ? "expense" : tab}
           open={!!editing}
           onOpenChange={(o) => !o && setEditing(undefined)}
         />
@@ -88,33 +94,17 @@ function Ordered({ list, kind, onEdit }: { list: Category[]; kind: Kind; onEdit?
       </ul>
     );
   return (
-    <SortableList
-      items={list}
-      getId={(c) => c.id}
-      itemLabel={(c) => c.name}
-      onReorder={(ids) => order.mutate(ids)}
-      label={t(`categories.kinds.${kind}`)}
-      handleLabel={(name) => t("categories.move", { name })}
-      messages={{
-        instructions: t("sortable.instructions"),
-        picked: (name, position, total) => t("sortable.picked", { name, position, total }),
-        moved: (name, position, total) => t("sortable.moved", { name, position, total }),
-        dropped: (name, position, total) => t("sortable.dropped", { name, position, total }),
-        cancelled: (name) => t("sortable.cancelled", { name }),
-      }}
-      className="divide-y rounded-xl border bg-card"
-      itemClassName="first:rounded-t-xl last:rounded-b-xl"
-      renderItem={(c, handle) => (
-        <div className="flex items-center gap-3 p-3">
-          {handle}
+    <Sorted items={list} name={(c) => c.name} label={t(`categories.kinds.${kind}`)} onReorder={(ids) => order.mutate(ids)}>
+      {(c) => (
+        <>
           <CategoryIcon category={c} />
           <span className="flex-1 truncate">{c.name}</span>
           <Button variant="ghost" size="icon-sm" aria-label={t("categories.edit", { name: c.name })} onClick={() => onEdit(c)}>
             <Pencil />
           </Button>
-        </div>
+        </>
       )}
-    />
+    </Sorted>
   );
 }
 

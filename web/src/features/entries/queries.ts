@@ -8,6 +8,12 @@ export const categoriesQuery = { queryKey: ["categories"], queryFn: api.categori
 /** The person's categories, archived ones too, by kind and their order. */
 export const useCategories = () => useQuery(categoriesQuery);
 
+export const categoryRulesQuery = (space = "") =>
+  queryOptions({ queryKey: ["category-rules", space], queryFn: () => api.categoryRules(space), enabled: !!space });
+
+/** A space's category rules, in the order they are tried. */
+export const useCategoryRules = (space?: string) => useQuery(categoryRulesQuery(space));
+
 export const methodsQuery = { queryKey: ["payment-methods"], queryFn: api.methods } as const;
 
 /** The person's payment methods, archived ones too, in their order. */
