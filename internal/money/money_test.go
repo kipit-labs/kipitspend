@@ -215,3 +215,18 @@ func TestFormatParseRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// A source's rate becomes one kipitspend takes, never through a float.
+func TestRoundRate(t *testing.T) {
+	for in, want := range map[string]string{"1.1958": "1.1958", "0.000011956": "0.000012", "1.1956e-05": "0.000012", "27822": "27822",
+		"1.50": "1.5", "100": "100"} {
+		if got, err := RoundRate(in); err != nil || got != want {
+			t.Errorf("%s: %q, %v; want %s", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "x", "0", "-1", "0.0000001", "2000000000"} {
+		if got, err := RoundRate(in); err == nil {
+			t.Errorf("%q taken as %q", in, got)
+		}
+	}
+}

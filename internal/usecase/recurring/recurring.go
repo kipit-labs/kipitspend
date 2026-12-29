@@ -2,6 +2,7 @@
 package recurring
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -79,12 +80,25 @@ func (s *Service) put(ctx context.Context, ac domain.Access, r domain.Recurring,
 		return domain.Recurring{}, invalid("unit")
 	}
 	kept := r.CategoryID
+	daily := false
+	if in.Rate == "" && in.Currency != ac.Space.Currency {
+		q, err := s.entries.Rate(ctx, ac.User.ID, in.Currency, ac.Space.Currency, in.Date)
+		// Without daily rates it needs one of its own: Check says so.
+		if err == nil && q.Date != "" {
+			in.Rate, daily = q.Rate, true
+		} else if err != nil && !domain.IsKind(err, domain.ErrNotFound) && !domain.IsKind(err, domain.ErrInvalid) {
+			return domain.Recurring{}, err
+		}
+	}
 	e, err := s.entries.Check(ctx, ac, in.Input, func() string { return kept })
 	if err != nil {
 		return domain.Recurring{}, err
 	}
 	r.Kind, r.Amount, r.Currency, r.Rate, r.CategoryID, r.MethodID, r.Note = e.Kind, e.Amount, e.Currency, e.Rate, e.CategoryID,
 		e.MethodID, e.Note
+	if daily {
+		r.Rate = ""
+	}
 	r.Every, r.Unit, r.NextDate = in.Every, in.Unit, e.Date
 	r.AnchorDay = dayOf(e.Date)
 	r.MemberID, r.For, r.RuleID = "", nil, ""
@@ -173,23 +187,20 @@ func (s *Service) RunOne(ctx context.Context, ac domain.Access, r domain.Recurri
 // make makes d's entries due by its today, and moves its next date.
 func (s *Service) make(ctx context.Context, d *domain.Due) ([]domain.Entry, error) {
 	today := s.today(d.TimeZone)
-	home, rate := d.Amount, d.Rate
-	if d.Currency == d.SpaceCurrency {
-		rate = ""
-	} else {
-		from, ok1 := money.Digits(d.Currency)
-		to, ok2 := money.Digits(d.SpaceCurrency)
-		var err error
-		if home, err = money.Convert(d.Amount, from, to, d.Rate); !ok1 || !ok2 || err != nil || home < 1 || home > money.MaxAmount {
-			return nil, errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
-		}
-	}
-	shares, err := share(*d, home)
+	convert, err := s.converter(ctx, *d, today)
 	if err != nil {
 		return nil, err
 	}
 	var made []domain.Entry
 	for len(made) < MaxRun && d.NextDate <= today {
+		home, rate, err := convert(d.NextDate)
+		if err != nil {
+			return made, err
+		}
+		shares, err := share(*d, home)
+		if err != nil {
+			return made, err
+		}
 		at := s.clock.Now()
 		e := domain.Entry{ID: ids.New(), Kind: d.Kind, Date: d.NextDate, Amount: d.Amount, Currency: d.Currency, Rate: rate,
 			HomeAmount: home, CategoryID: d.CategoryID, MethodID: d.MethodID, Note: d.Note, NoteKey: entries.NoteKey(d.Note), RecurringID: d.ID,
@@ -203,6 +214,35 @@ func (s *Service) make(ctx context.Context, d *domain.Due) ([]domain.Entry, erro
 		made = append(made, e)
 	}
 	return made, nil
+}
+
+// converter gives, for a date d makes an entry on by today, its amount in the space's currency and the rate: d's own, or
+// for one without the date's.
+func (s *Service) converter(ctx context.Context, d domain.Due, today string) (func(date string) (home int64, rate string, err error), error) {
+	if d.Currency == d.SpaceCurrency {
+		return func(string) (int64, string, error) { return d.Amount, "", nil }, nil
+	}
+	var daily map[string]entries.Rate
+	if d.Rate == "" {
+		var dates []string
+		for at := d.NextDate; len(dates) < MaxRun && at <= today; at = Next(at, d.Every, d.Unit, d.AnchorDay) {
+			dates = append(dates, at)
+		}
+		var err error
+		if daily, err = s.entries.Rates(ctx, d.CreatedBy, d.Currency, d.SpaceCurrency, dates); err != nil {
+			return nil, err
+		}
+	}
+	from, _ := money.Digits(d.Currency)
+	to, _ := money.Digits(d.SpaceCurrency)
+	return func(date string) (int64, string, error) {
+		rate := cmp.Or(d.Rate, daily[date].Rate)
+		home, err := money.Convert(d.Amount, from, to, rate)
+		if err != nil || home < 1 || home > money.MaxAmount {
+			return 0, "", errors.Join(errors.New("recurring "+d.ID+": no rate to the space's currency"), err)
+		}
+		return home, rate, nil
+	}, nil
 }
 
 // share is what each member owes of d's entries of amount, in a shared space (none in a personal one): by its rule or

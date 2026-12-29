@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -49,6 +50,8 @@ type Config struct {
 	AdminMFAOptional bool
 	// AuditRetention is how long the audit log is kept (KIPITSPEND_AUDIT_RETENTION_DAYS); accounts.KeepAudit for ever.
 	AuditRetention time.Duration
+	// RatesURL is the Frankfurter API the daily exchange rates come from (KIPITSPEND_RATES_URL); "" for none ("off").
+	RatesURL string
 	// Version is the running build (set by main, not the environment).
 	Version string
 }
@@ -80,6 +83,11 @@ func Load() (Config, error) {
 		LocalLoginOff:    env("KIPITSPEND_LOCAL_LOGIN", "true") == "false",
 		SecretKey:        env("KIPITSPEND_SECRET_KEY", ""),
 		AdminMFAOptional: env("KIPITSPEND_ADMIN_MFA", "true") == "false",
+	}
+	if c.RatesURL = strings.TrimRight(env("KIPITSPEND_RATES_URL", "https://api.frankfurter.dev/v2"), "/"); c.RatesURL == "off" {
+		c.RatesURL = ""
+	} else if u, err := url.Parse(c.RatesURL); err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
+		return c, errors.New("KIPITSPEND_RATES_URL must be the http(s) URL of a Frankfurter API, or off")
 	}
 	var err error
 	if c.SMTPPort, err = strconv.Atoi(env("KIPITSPEND_SMTP_PORT", "587")); err != nil {

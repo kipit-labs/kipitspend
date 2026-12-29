@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -69,7 +70,7 @@ func (f *fake) EntryKeys(_ context.Context, _, from, to string) ([]domain.EntryK
 	}
 	for _, e := range f.es {
 		if e.Date >= from && e.Date <= to {
-			out = append(out, domain.EntryKey{Date: e.Date, Kind: e.Kind, Amount: e.Amount, NoteKey: e.NoteKey})
+			out = append(out, domain.EntryKey{Date: e.Date, Kind: e.Kind, Amount: e.Amount, Currency: cmp.Or(e.Currency, "EUR"), NoteKey: e.NoteKey})
 		}
 	}
 	return out, nil
@@ -140,12 +141,63 @@ func TestCheck(t *testing.T) {
 		{Date: "2026-11-09", Kind: domain.Income, Amount: 1, Note: "coffee"},
 		{Date: "bad", Kind: domain.Expense, Amount: 1},
 	})
-	want := []Checked{{true, "food"}, {false, "food"}, {true, "shops"}, {false, "other"}, {false, "in-other"}, {false, "other"}}
+	want := []Checked{{Duplicate: true, CategoryID: "food"}, {CategoryID: "food"}, {Duplicate: true, CategoryID: "shops"}, {CategoryID: "other"},
+		{CategoryID: "in-other"}, {CategoryID: "other"}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("checked %+v, %v; want %+v", got, err, want)
 	}
 	if _, err := s.Check(ctx, me, make([]Row, MaxRows+1)); !errors.Is(err, ErrTooMany) {
 		t.Fatalf("too many: %v", err)
+	}
+}
+
+// rates is a source with one rate from January on, for any pair.
+type rates struct{}
+
+func (rates) Rates(_ context.Context, _, _, start, _ string) ([]domain.DayRate, error) {
+	if start < "2026-01-01" {
+		return nil, nil
+	}
+	return []domain.DayRate{{Of: "2026-01-01", Rate: "0.2"}}, nil
+}
+
+func (*fake) KeptRates(context.Context, string, string, string, string) ([]domain.DayRate, error) {
+	return nil, nil
+}
+func (*fake) KeepRates(context.Context, string, string, []domain.DayRate) error { return nil }
+func (*fake) LastRate(context.Context, string, string, string) (string, error) {
+	return "", domain.ErrNotFound
+}
+
+// Rows in another currency: the check tells their date's rate, the import takes it, or the file's own; the same amount
+// in another currency is no duplicate. A row no rate is known for, or in no currency, is named.
+func TestCurrencies(t *testing.T) {
+	s, f := newService()
+	s.entries.RatesFrom(rates{})
+	rows := []Row{
+		{Date: "2026-11-02", Kind: domain.Expense, Amount: 350, Note: "Coffee", CategoryID: "food", Currency: "PLN"},
+		{Date: "2026-11-02", Kind: domain.Expense, Amount: 1000, Note: "Books", CategoryID: "food", Currency: "PLN", Rate: "0.25"},
+		{Date: "2026-11-02", Kind: domain.Expense, Amount: 350, Note: "Coffee", CategoryID: "food", Currency: "EUR"},
+	}
+	got, err := s.Check(ctx, me, rows)
+	if err != nil || got[0].Duplicate || got[0].Rate != "0.2" || got[1].Rate != "0.25" || !got[2].Duplicate || got[2].Rate != "" {
+		t.Fatalf("checked %+v, %v", got, err)
+	}
+	had := len(f.es)
+	if n, skipped, err := s.Import(ctx, me, rows, "", ""); err != nil || n != 2 || skipped != 1 {
+		t.Fatalf("imported %d, %d, %v", n, skipped, err)
+	}
+	if a, b := f.es[had], f.es[had+1]; a.HomeAmount != 70 || a.Rate != "0.2" || a.Currency != "PLN" || b.HomeAmount != 250 || b.Rate != "0.25" {
+		t.Fatalf("stored %+v, %+v", a, b)
+	}
+	for want, bad := range map[*domain.Error]Row{
+		entries.ErrRate:           {Date: "2025-11-02", Kind: domain.Expense, Amount: 350, CategoryID: "food", Currency: "PLN"},
+		domain.ErrUnknownCurrency: {Date: "2026-11-02", Kind: domain.Expense, Amount: 350, CategoryID: "food", Currency: "ZZZ"},
+	} {
+		var ce *domain.Error
+		if _, _, err := s.Import(ctx, me, []Row{rows[1], bad}, "", ""); !errors.As(err, &ce) || ce.Code != want.Code || ce.Params["row"] != 2 {
+			t.Errorf("%s: %v", want.Code, err)
+		}
 	}
 }
 

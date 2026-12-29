@@ -14,7 +14,7 @@ var _ domain.ImportRepository = (*Store)(nil)
 
 func (s *Store) EntryKeys(ctx context.Context, space, from, to string) ([]domain.EntryKey, error) {
 	var out []domain.EntryKey
-	rows, err := s.db.NewSelect().Model((*entryRow)(nil)).Column("date", "kind", "amount", "note_key").
+	rows, err := s.db.NewSelect().Model((*entryRow)(nil)).Column("date", "kind", "amount", "currency", "note_key").
 		Where("space_id = ? AND date >= ? AND date <= ?", space, from, to).Rows(ctx)
 	if err != nil {
 		return nil, mapErr(err)
@@ -22,7 +22,7 @@ func (s *Store) EntryKeys(ctx context.Context, space, from, to string) ([]domain
 	defer rows.Close()
 	for rows.Next() {
 		var k domain.EntryKey
-		if err := rows.Scan(&k.Date, &k.Kind, &k.Amount, &k.NoteKey); err != nil {
+		if err := rows.Scan(&k.Date, &k.Kind, &k.Amount, &k.Currency, &k.NoteKey); err != nil {
 			return nil, err
 		}
 		out = append(out, k)

@@ -53,6 +53,22 @@ func TestCookieSecure(t *testing.T) {
 	}
 }
 
+// Daily rates come from Frankfurter's public API unless the hoster names their own, or none.
+func TestRatesURL(t *testing.T) {
+	for v, want := range map[string]string{"": "https://api.frankfurter.dev/v2", "off": "", "http://rates:8080/v2/": "http://rates:8080/v2"} {
+		t.Setenv("KIPITSPEND_RATES_URL", v)
+		if c, err := Load(); err != nil || c.RatesURL != want {
+			t.Errorf("%q: %q, %v", v, c.RatesURL, err)
+		}
+	}
+	for _, v := range []string{"false", "ftp://rates", "https://"} {
+		t.Setenv("KIPITSPEND_RATES_URL", v)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q was taken", v)
+		}
+	}
+}
+
 func TestSMTPPort(t *testing.T) {
 	if c, err := Load(); err != nil || c.SMTPPort != 587 || c.SMTPSecurity != "starttls" {
 		t.Errorf("defaults: %d %q %v", c.SMTPPort, c.SMTPSecurity, err)

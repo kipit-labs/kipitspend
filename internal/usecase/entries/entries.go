@@ -36,6 +36,7 @@ type Service struct {
 	budgets    domain.BudgetRepository
 	methods    domain.PaymentMethodRepository
 	clock      domain.Clock
+	source     domain.RateSource // nil: no rates but the ones people type
 }
 
 func NewService(entries domain.EntryRepository, categories domain.CategoryRepository, budgets domain.BudgetRepository,
@@ -94,6 +95,12 @@ func Plain(ac domain.Access) error {
 func (s *Service) put(ctx context.Context, ac domain.Access, id string, in Input, mayExist bool) (domain.Entry, error) {
 	if err := Plain(ac); err != nil {
 		return domain.Entry{}, err
+	}
+	if in.Rate == "" && in.Currency != ac.Space.Currency {
+		var err error
+		if in.Rate, err = s.missingRate(ctx, ac, id, in, mayExist); err != nil {
+			return domain.Entry{}, err
+		}
 	}
 	e, err := s.Check(ctx, ac, in, func() string {
 		if old, err := s.entries.GetEntry(ctx, ac.Space.ID, id); mayExist && err == nil {
@@ -238,11 +245,6 @@ func (s *Service) List(ctx context.Context, ac domain.Access, f domain.EntryFilt
 	}
 	p.Totals, err = s.entries.EntryTotals(ctx, ac.Space.ID, f)
 	return p, err
-}
-
-// LastRate is the rate the owner last used from one currency to another; ErrNotFound for none.
-func (s *Service) LastRate(ctx context.Context, owner, from, to string) (string, error) {
-	return s.entries.LastRate(ctx, owner, from, to)
 }
 
 // NoteKey is a note as compared: lowercased, its spaces collapsed.

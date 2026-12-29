@@ -58,7 +58,7 @@ type addIn struct {
 	Date       string      `json:"date" jsonschema:"YYYY-MM-DD, in the person's time zone"`
 	Amount     string      `json:"amount" jsonschema:"a decimal above zero, such as 12.30"`
 	Currency   string      `json:"currency,omitempty" jsonschema:"ISO 4217; the personal space's when left out"`
-	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency"`
+	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency; left out, its date's, when the server knows it"`
 	CategoryID string      `json:"categoryId" jsonschema:"one of get_space's, of the same kind"`
 	MethodID   string      `json:"methodId,omitempty" jsonschema:"the payment method, one of get_space's"`
 	Note       string      `json:"note,omitempty" jsonschema:"what it was, 200 characters at most"`

@@ -125,6 +125,23 @@ type EntryRepository interface {
 	// LastRate is the rate the owner last used from one currency to another; ErrNotFound for none.
 	LastRate(ctx context.Context, owner, from, to string) (string, error)
 	RememberRate(ctx context.Context, owner, from, to, rate string) error
+	// KeptRates are the source's rates kept for the days from start to end, and the latest kept before start; oldest first.
+	KeptRates(ctx context.Context, from, to, start, end string) ([]DayRate, error)
+	KeepRates(ctx context.Context, from, to string, rates []DayRate) error
+}
+
+// DayRate is the rate from one currency to another that holds on Date: the one of the day Of, Date itself or the last
+// day before that had one.
+type DayRate struct {
+	Date, Of, Rate string
+	FetchedAt      time.Time
+}
+
+// RateSource is where a day's exchange rates come from.
+type RateSource interface {
+	// Rates are the rates of the days from start to end (one per day that has its own, Date left out), after the one that
+	// holds on start; oldest first, none for a pair it doesn't know.
+	Rates(ctx context.Context, from, to, start, end string) ([]DayRate, error)
 }
 
 // ErrUnknownCurrency is a currency code money doesn't know.
