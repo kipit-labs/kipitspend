@@ -20,7 +20,9 @@ import {
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { add } from "@/features/entries/outbox";
-import { MadeBy, Segmented } from "@/features/entries/parts";
+import { ruleFor } from "@/features/categories/ruleFor";
+import { MadeBy, RuleHint, Segmented } from "@/features/entries/parts";
+import { useCategoryRules } from "@/features/entries/queries";
 import {
   api,
   type Group,
@@ -90,6 +92,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
   const mine = g.members.find((m) => m.userId === me.id);
   const categories = useGroupCategories(g.id).data ?? [];
   const rules = useGroupRules(g.id).data ?? [];
+  const categoryRules = useCategoryRules(g.id).data ?? [];
   const from: Partial<GroupEntry> | undefined = template
     ? { kind: "spent", date: template.nextDate, amount: template.amount, categoryId: template.categoryId, note: template.note, memberId: template.memberId, ruleId: template.ruleId }
     : (entry ?? start);
@@ -120,7 +123,9 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
   // Kept while the entry is tried again, so it is never added twice.
   const [key] = useState(() => ulid());
   const value = parseAmount(amount, places);
-  const category = categories.some((c) => c.id === categoryId) ? categoryId : (categories[0]?.id ?? "");
+  const picked = categories.some((c) => c.id === categoryId);
+  const categoryRule = picked ? undefined : ruleFor(categoryRules, categories, note);
+  const category = picked ? categoryId : (categoryRule?.categoryId ?? categories[0]?.id ?? "");
   const on = g.members.filter((m) => !off.includes(m.id));
   const rule = kind === "spent" ? rules.find((r) => r.id === (ruleId ?? (from?.id || template ? from?.ruleId : rules.find((x) => x.default)?.id))) : undefined;
   // A rule needs a member who paid: the person adding it, unless they pick another.
@@ -253,6 +258,7 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
             ))}
           </div>
         )}
+        {kind === "spent" && <RuleHint rule={categoryRule} />}
 
         <div className="grid grid-cols-2 gap-3">
           <DateField label={t(repeating ? (template ? "recurring.next" : "recurring.from") : "entry.date")} value={date} locale={i18n.language === "fr" ? fr : enGB} onChange={setDate} />

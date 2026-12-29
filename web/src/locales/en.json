@@ -146,6 +146,27 @@
     "save": "Save",
     "move": "Move {{name}}"
   },
+  "categoryRules": {
+    "title": "Rules",
+    "hint": "An entry whose note contains a rule's text goes to its category. The first rule that fits wins. A category you pick yourself is never changed.",
+    "none": "No rule yet.",
+    "note": "The note contains",
+    "category": "Category",
+    "add": "Add",
+    "remove": "Remove the rule {{note}}",
+    "archived": "archived, the rule waits",
+    "picked": "Category picked by the rule “{{note}}”",
+    "try": "Try on past entries",
+    "past": "Past entries",
+    "pastHint": "Nothing changes until you move them. Those already in a category other than “Other” are left unticked.",
+    "pastNone": "No past entry to move.",
+    "all": "All",
+    "moveThem_one": "Move {{count}} entry",
+    "moveThem_other": "Move {{count}} entries",
+    "moved_one": "{{count}} entry moved",
+    "moved_other": "{{count}} entries moved",
+    "close": "Close"
+  },
   "methods": {
     "title": "Payment methods",
     "hint": "The cards, accounts and cash you pay with, to pick on an entry.",

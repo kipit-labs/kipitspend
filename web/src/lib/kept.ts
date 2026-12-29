@@ -1,5 +1,5 @@
 // What the form for an entry needs, kept on the device to add one when the app is opened with no connection: who is
-// signed in, their spaces, categories, payment methods and rates, and the shared spaces opened here. No entry nor
+// signed in, their spaces, categories and their rules, payment methods and rates, and the shared spaces opened here. No entry nor
 // total: old figures would look live. Gone once signed out.
 import { dehydrate, hydrate, QueryClient, type DehydratedState, type QueryKey } from "@tanstack/react-query";
 
@@ -11,6 +11,7 @@ type Kept = { user: string; queries: DehydratedState["queries"] };
 
 const isKept = ([area, , part]: QueryKey) =>
   ["auth", "spaces", "categories", "payment-methods", "rate"].includes(String(area)) ||
+  (area === "category-rules" && part === undefined) ||
   (area === "groups" && (part === undefined || part === "categories" || part === "rules"));
 
 function read(): Kept | null {

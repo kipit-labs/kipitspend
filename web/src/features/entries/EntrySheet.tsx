@@ -29,11 +29,12 @@ import { useFocusBack } from "@/lib/focusBack";
 import { categoryIcon } from "@/lib/icons";
 import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
+import { ruleFor } from "@/features/categories/ruleFor";
 import { useSpaces } from "@/features/groups/queries";
 
-import { MadeBy, Segmented } from "./parts";
+import { MadeBy, RuleHint, Segmented } from "./parts";
 import { add, type Waiting } from "./outbox";
-import { rateQuery, refreshEntries, useCategories, useMethods } from "./queries";
+import { rateQuery, refreshEntries, useCategories, useCategoryRules, useMethods } from "./queries";
 
 const lastCategory = (kind: Kind) => `kipitspend.lastCategory.${kind}`;
 
@@ -97,6 +98,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
   const online = useOnline();
   const personal = useSpaces().data?.[0];
   const categories = useCategories().data ?? [];
+  const rules = useCategoryRules(personal?.id).data ?? [];
   const methods = useMethods().data ?? [];
   const from = entry ?? draft?.body ?? (template && { ...template, date: template.nextDate });
   const [v, setV] = useState<Form>(() => {
@@ -113,10 +115,12 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
   const every = /^\d{1,4}$/.test(v.every) && Number(v.every) >= 1 && Number(v.every) <= 1000 ? Number(v.every) : null;
   const [tried, setTried] = useState(false);
   const choices = categories.filter((c) => c.kind === v.kind && (!c.archived || c.id === editing?.categoryId));
-  // The last category used for the kind, else its first.
-  const categoryId = choices.some((c) => c.id === v.categoryId)
+  const picked = choices.some((c) => c.id === v.categoryId);
+  const rule = picked ? undefined : ruleFor(rules, choices, v.note);
+  // Until one is picked: the note's by the rules, the last one used for the kind, else its first.
+  const categoryId = picked
     ? v.categoryId
-    : (choices.find((c) => c.id === localStorage.getItem(lastCategory(v.kind))) ?? choices[0])?.id ?? "";
+    : rule?.categoryId ?? (choices.find((c) => c.id === localStorage.getItem(lastCategory(v.kind))) ?? choices[0])?.id ?? "";
   // Active methods, and the archived one the edited entry has: shown only when there is an active one.
   const methodChoices = methods.filter((m) => !m.archived || m.id === editing?.methodId);
 
@@ -181,7 +185,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       refreshEntries(qc);
       void qc.invalidateQueries({ queryKey: ["recurring"] });
       if (another) {
-        setV((v) => ({ ...v, amount: "", note: "" }));
+        setV((v) => ({ ...v, amount: "", note: "", categoryId: "" })); // the last one used, unless a rule says
         setTried(false);
         if (sent !== false) toast.success(t("entry.added"));
       } else close();
@@ -293,6 +297,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           );
         })}
       </div>
+      <RuleHint rule={rule} />
 
       <div className="grid grid-cols-2 gap-3">
         <DateField

@@ -65,6 +65,16 @@ export type Category = {
 export type CategoryInput = Pick<Category, "kind" | "name" | "icon" | "colour">;
 export type CategoryEdit = Partial<Pick<Category, "name" | "icon" | "colour" | "archived">>;
 
+/** Sends entries whose note has `note` in it to a category, which says of which kind. Not to mix with Rule, which shares
+ * an expense. */
+export type CategoryRule = { id: string; note: string; categoryId: string };
+
+/** An entry to move from a category to another. */
+export type CategoryMove = { entryId: string; from: string; to: string };
+
+/** A past entry the rules would move. */
+export type PastEntry = CategoryMove & Pick<EntryInput, "kind" | "date" | "amount" | "currency" | "note">;
+
 /** An entry as typed: amount in minor units of currency, rate (a decimal string) for another than the home one. */
 export type EntryInput = {
   kind: Kind;
@@ -302,6 +312,16 @@ export const api = {
   createCategory: (c: CategoryInput) => request<Category>(sp("/categories"), json("POST", c)),
   updateCategory: (id: string, c: CategoryEdit) => request<Category>(sp(`/categories/${id}`), json("PATCH", c)),
   orderCategories: (kind: Kind, ids: string[]) => request<void>(sp("/categories/order"), json("PUT", { kind, ids })),
+
+  /** A space's category rules, in the order they are tried. */
+  categoryRules: (id: string) => request<CategoryRule[]>(`/spaces/${id}/category-rules`),
+  addCategoryRule: (id: string, r: Omit<CategoryRule, "id">) => request<CategoryRule>(`/spaces/${id}/category-rules`, json("POST", r)),
+  orderCategoryRules: (id: string, ids: string[]) => request<void>(`/spaces/${id}/category-rules/order`, json("PUT", { ids })),
+  deleteCategoryRule: (id: string, rule: string) => request<void>(`/spaces/${id}/category-rules/${rule}`, { method: "DELETE" }),
+  /** The entries the rules would move, nothing changed: those in Other first. */
+  pastByRules: (id: string) => request<PastEntry[]>(`/spaces/${id}/category-rules/past`),
+  /** Moves those of moves the rules still say. */
+  moveByRules: (id: string, moves: CategoryMove[]) => request<{ moved: number }>(`/spaces/${id}/category-rules/past`, json("POST", { moves })),
 
   people: () => request<Person[]>("/people"),
   group: (id: string) => request<Group>(`/spaces/${id}`),
