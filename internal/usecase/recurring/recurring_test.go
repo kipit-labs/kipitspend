@@ -98,6 +98,72 @@ func (f *fake) MakeRecurring(_ context.Context, d domain.Due, e domain.Entry, sh
 	return true, nil
 }
 
+// LastRate is the person's "0.8" from CHF alone.
+func (f *fake) LastRate(_ context.Context, owner, from, _ string) (string, error) {
+	if owner == "me" && from == "CHF" {
+		return "0.8", nil
+	}
+	return "", domain.ErrNotFound
+}
+
+func (f *fake) KeptRates(context.Context, string, string, string, string) ([]domain.DayRate, error) {
+	return nil, nil
+}
+func (f *fake) KeepRates(context.Context, string, string, []domain.DayRate) error { return nil }
+
+// rates is a source with a rate on two days, for any pair; down, it doesn't answer.
+type rates struct{ down bool }
+
+func (r *rates) Rates(context.Context, string, string, string, string) ([]domain.DayRate, error) {
+	if r.down {
+		return nil, domain.ErrUnavailable
+	}
+	return []domain.DayRate{{Of: "2026-12-04", Rate: "0.9"}, {Of: "2026-12-14", Rate: "0.95"}}, nil
+}
+
+// A template without a rate of its own gives each entry its date's, the last one used while the source is down; none
+// at all, it waits for the next run. Without daily rates it can't be made; one with a rate keeps to it.
+func TestDailyRates(t *testing.T) {
+	s, f, _ := newService(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	in := rent("2026-12-05", 10, domain.Day)
+	in.Amount = 1000
+	in.Currency = "CHF"
+	if _, err := s.Create(ctx, me, in); !errors.Is(err, entries.ErrRate) {
+		t.Fatalf("no rate, no source: %v", err)
+	}
+	src := &rates{}
+	s.entries.RatesFrom(src)
+	r, err := s.Create(ctx, me, in)
+	if err != nil || r.Rate != "" {
+		t.Fatalf("created %+v, %v", r, err)
+	}
+	if made, err := s.Run(ctx, ""); made != 2 || err != nil || f.made[0].Rate != "0.9" || f.made[0].HomeAmount != 900 ||
+		f.made[1].Rate != "0.95" || f.made[1].HomeAmount != 950 {
+		t.Fatalf("made %d, %+v, %v", made, f.made, err)
+	}
+	usd := in
+	usd.Currency = "USD"
+	if _, err := s.Create(ctx, me, usd); err != nil {
+		t.Fatal(err)
+	}
+	fixed := in
+	fixed.Rate = "0.7"
+	if r, err := s.Create(ctx, me, fixed); err != nil || r.Rate != "0.7" {
+		t.Fatalf("its own rate: %+v, %v", r, err)
+	}
+	r.NextDate = "2026-12-05"
+	f.ts[r.ID] = r
+	f.made, src.down = nil, true
+	if made, err := s.Run(ctx, ""); made != 4 || err == nil {
+		t.Fatalf("source down: %d, %v", made, err)
+	}
+	for _, e := range f.made {
+		if want := map[bool]string{true: "0.8", false: "0.7"}[e.RecurringID == r.ID]; e.Rate != want || e.Currency != "CHF" {
+			t.Errorf("source down: %+v, want at %s", e, want)
+		}
+	}
+}
+
 func newService(now time.Time) (*Service, *fake, *clock) {
 	f := &fake{ts: map[string]domain.Recurring{}, home: "EUR"}
 	c := &clock{now}

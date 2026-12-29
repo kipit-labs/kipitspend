@@ -96,6 +96,11 @@ func (a *API) mountMoney(mux *http.ServeMux, cs *categories.Service, es *entries
 		a.reply(w, http.StatusNoContent, nil, es.Delete(r.Context(), ac, r.PathValue("id")))
 	}))
 	// The person's, across spaces.
+	mux.HandleFunc("GET /api/rates", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		rate, err := es.Rate(r.Context(), a.me(r).ID, q.Get("from"), q.Get("to"), q.Get("date"))
+		a.reply(w, http.StatusOK, rate, err)
+	})
 	mux.HandleFunc("GET /api/rates/last", func(w http.ResponseWriter, r *http.Request) {
 		rate, err := es.LastRate(r.Context(), a.me(r).ID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 		a.reply(w, http.StatusOK, map[string]string{"rate": rate}, err)

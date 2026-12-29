@@ -2,12 +2,13 @@ package domain
 
 import "context"
 
-// EntryKey is what tells an entry the same as an imported row: date, kind, amount, and the note's key.
+// EntryKey is what tells an entry the same as an imported row: date, kind, amount in its currency, and the note's key.
 type EntryKey struct {
-	Date    string
-	Kind    Kind
-	Amount  int64
-	NoteKey string
+	Date     string
+	Kind     Kind
+	Amount   int64
+	Currency string
+	NoteKey  string
 }
 
 // ImportRepository keeps what imports need. Every method takes the space but the mappings, the person's.

@@ -12,7 +12,8 @@ const (
 )
 
 // Recurring is a template that makes an entry every Every Units, from NextDate on, while not Paused. AnchorDay is the
-// day of the month a monthly one falls on, kept across short months.
+// day of the month a monthly one falls on, kept across short months. In another currency than the space's, its entries
+// take Rate, or for "" each its date's.
 type Recurring struct {
 	ID         string `json:"id"`
 	Kind       Kind   `json:"kind"`

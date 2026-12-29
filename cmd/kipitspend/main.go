@@ -29,6 +29,7 @@ import (
 	"github.com/kipit-labs/kipitspend/internal/delivery/mcp"
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/infrastructure/frankfurter"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/kipitid"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitspend/internal/usecase/budgets"
@@ -243,6 +244,10 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Categories: categories.NewService(st), Entries: entries.NewService(st, st, st, st, domain.SystemClock{}), Spaces: spaces.NewService(st),
 		Budgets: budgets.NewService(st, st), Methods: methods.NewService(st)}
+	if cfg.RatesURL != "" {
+		services.Entries.RatesFrom(frankfurter.New(cfg.RatesURL, log))
+		log.Info("daily exchange rates on: currency codes and dates are sent there", "url", cfg.RatesURL)
+	}
 	services.Groups = groups.NewService(groups.Repos{Groups: st, Entries: st, Links: st}, domain.SystemClock{}, puller != nil)
 	services.Recurring = recurring.NewService(st, services.Entries, services.Groups, domain.SystemClock{})
 	services.Imports = imports.NewService(st, services.Entries, services.Categories, services.Methods, domain.SystemClock{})

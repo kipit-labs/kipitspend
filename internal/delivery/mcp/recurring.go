@@ -63,7 +63,7 @@ type addRecurringIn struct {
 	Unit       domain.Unit `json:"unit" jsonschema:"day, week or month"`
 	Amount     string      `json:"amount" jsonschema:"a decimal above zero, such as 12.30"`
 	Currency   string      `json:"currency,omitempty" jsonschema:"ISO 4217; the space's when left out, the only one a shared space takes"`
-	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency"`
+	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency; left out, each entry takes its date's, when the server knows it"`
 	CategoryID string      `json:"categoryId" jsonschema:"one of get_space's, of the same kind"`
 	MethodID   string      `json:"methodId,omitempty" jsonschema:"in the personal space, the payment method, one of get_space's"`
 	Note       string      `json:"note,omitempty" jsonschema:"what it is, 200 characters at most"`

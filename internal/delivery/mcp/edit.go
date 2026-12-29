@@ -17,7 +17,7 @@ type updateIn struct {
 	Date       string      `json:"date,omitempty" jsonschema:"YYYY-MM-DD"`
 	Amount     string      `json:"amount,omitempty" jsonschema:"a decimal above zero, such as 12.30"`
 	Currency   string      `json:"currency,omitempty" jsonschema:"ISO 4217; the amount stays the same figure, in it"`
-	Rate       string      `json:"rate,omitempty" jsonschema:"needed with another currency than the space's: how much one unit of it is worth in the space's currency"`
+	Rate       string      `json:"rate,omitempty" jsonschema:"for another currency than the space's: how much one unit of it is worth in the space's currency; left out, its date's, when the server knows it"`
 	CategoryID string      `json:"categoryId,omitempty" jsonschema:"one of get_space's, of the same kind"`
 	MethodID   *string     `json:"methodId,omitempty" jsonschema:"the payment method, one of get_space's; empty for none"`
 	Note       *string     `json:"note,omitempty" jsonschema:"200 characters at most; empty for none"`

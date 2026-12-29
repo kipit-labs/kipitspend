@@ -106,6 +106,19 @@ func ParseRate(s string) (*big.Rat, error) {
 	return r, nil
 }
 
+// RoundRate is s, a rate as a source writes it (an exponent too), as ParseRate takes it: rounded to RateDecimals
+// decimals. shortcut: a currency worth very little loses digits (1 VND is 0.000036 EUR, up to 1.4 % off): take more
+// decimals here and in web/src/lib/money when that matters.
+func RoundRate(s string) (string, error) {
+	r, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return "", ErrRate
+	}
+	out := strings.TrimSuffix(strings.TrimRight(r.FloatString(RateDecimals), "0"), ".")
+	_, err := ParseRate(out)
+	return out, err
+}
+
 // Convert turns amount, minor units with from decimals, into minor units with to decimals at rate (one unit of the
 // first currency is rate units of the second), rounded half away from zero.
 func Convert(amount int64, from, to int, rate string) (int64, error) {

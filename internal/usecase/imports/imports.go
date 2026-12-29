@@ -3,9 +3,11 @@
 package imports
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
@@ -28,19 +30,24 @@ var (
 	ErrMapping = domain.Coded(domain.ErrInvalid, "invalid_mapping", "a mapping is 8 KiB at most, its header key 2 KiB")
 )
 
-// Row is a row of the file as the web app mapped it, in the home currency.
+// Row is a row of the file as the web app mapped it. Currency is "" for the home one; another has a Rate, "" for its
+// date's.
 type Row struct {
 	Date       string      `json:"date"`
 	Kind       domain.Kind `json:"kind"`
 	Amount     int64       `json:"amount"`
+	Currency   string      `json:"currency"`
+	Rate       string      `json:"rate"`
 	Note       string      `json:"note"`
 	CategoryID string      `json:"categoryId"`
 }
 
-// Checked is what the server says of a row: whether an entry has it already, and the category it guesses.
+// Checked is what the server says of a row: whether an entry has it already, the category it guesses, and in another
+// currency the rate it takes ("" for none known).
 type Checked struct {
 	Duplicate  bool   `json:"duplicate"`
 	CategoryID string `json:"categoryId"`
+	Rate       string `json:"rate,omitempty"`
 }
 
 type Service struct {
@@ -65,6 +72,10 @@ func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Ch
 	}
 	if len(rows) > MaxRows {
 		return nil, ErrTooMany
+	}
+	rows, err := s.withRates(ctx, ac, rows)
+	if err != nil {
+		return nil, err
 	}
 	dups, err := s.duplicates(ctx, ac.Space.ID, rows)
 	if err != nil {
@@ -94,7 +105,7 @@ func (s *Service) Check(ctx context.Context, ac domain.Access, rows []Row) ([]Ch
 	}
 	out := make([]Checked, len(rows))
 	for i, r := range rows {
-		out[i] = Checked{Duplicate: dups[i], CategoryID: other[r.Kind]}
+		out[i] = Checked{Duplicate: dups[i], CategoryID: other[r.Kind], Rate: r.Rate}
 		if c, ok := guess[string(r.Kind)+"\x00"+matchKey(r.Note)]; ok {
 			out[i].CategoryID = c
 		}
@@ -114,6 +125,9 @@ func (s *Service) Import(ctx context.Context, ac domain.Access, rows []Row, head
 	if len(mapping) > MaxMapping || len(headerKey) > MaxHeaderKey {
 		return 0, 0, ErrMapping
 	}
+	if rows, err = s.withRates(ctx, ac, rows); err != nil {
+		return 0, 0, err
+	}
 	dups, err := s.duplicates(ctx, ac.Space.ID, rows)
 	if err != nil {
 		return 0, 0, err
@@ -121,8 +135,8 @@ func (s *Service) Import(ctx context.Context, ac domain.Access, rows []Row, head
 	at := s.clock.Now()
 	var add []domain.Entry
 	for i, r := range rows {
-		e, err := s.entries.Check(ctx, ac, entries.Input{Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: ac.Space.Currency,
-			CategoryID: r.CategoryID, Note: r.Note}, func() string { return "" })
+		e, err := s.entries.Check(ctx, ac, entries.Input{Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency,
+			Rate: r.Rate, CategoryID: r.CategoryID, Note: r.Note}, func() string { return "" })
 		if err != nil {
 			return 0, 0, atRow(err, i+1)
 		}
@@ -139,6 +153,35 @@ func (s *Service) Import(ctx context.Context, ac domain.Access, rows []Row, head
 		err = s.repo.SetMapping(ctx, ac.User.ID, headerKey, mapping)
 	}
 	return len(add), len(rows) - len(add), err
+}
+
+// withRates is rows with their currency said, the home one's too, and in another the rate to suggest where they have none
+// and one is known.
+func (s *Service) withRates(ctx context.Context, ac domain.Access, rows []Row) ([]Row, error) {
+	rows = slices.Clone(rows)
+	dates := map[string][]string{} // by currency
+	for i := range rows {
+		r := &rows[i]
+		r.Currency = cmp.Or(r.Currency, ac.Space.Currency)
+		if _, err := time.Parse(time.DateOnly, r.Date); err == nil && r.Rate == "" && r.Currency != ac.Space.Currency {
+			dates[r.Currency] = append(dates[r.Currency], r.Date)
+		}
+	}
+	for currency, days := range dates {
+		rates, err := s.entries.Rates(ctx, ac.User.ID, currency, ac.Space.Currency, days)
+		if domain.IsKind(err, domain.ErrInvalid) { // not a currency: the import names its row
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			if r := &rows[i]; r.Currency == currency && r.Rate == "" {
+				r.Rate = rates[r.Date].Rate
+			}
+		}
+	}
+	return rows, nil
 }
 
 // duplicates tells which rows the space's entries have already, counted: two identical rows in the file against one
@@ -168,7 +211,7 @@ func (s *Service) duplicates(ctx context.Context, space string, rows []Row) ([]b
 		have[k]++
 	}
 	for i, r := range rows {
-		k := domain.EntryKey{Date: r.Date, Kind: r.Kind, Amount: r.Amount, NoteKey: matchKey(r.Note)}
+		k := domain.EntryKey{Date: r.Date, Kind: r.Kind, Amount: r.Amount, Currency: r.Currency, NoteKey: matchKey(r.Note)}
 		if have[k] > 0 {
 			have[k]--
 			out[i] = true

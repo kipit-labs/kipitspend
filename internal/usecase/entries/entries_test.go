@@ -3,6 +3,7 @@ package entries
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -28,7 +29,8 @@ type fakeRepo struct {
 	cs      map[string]domain.Category
 	es      map[string]domain.Entry
 	rates   map[string]string
-	list    []domain.Entry // what ListEntries answers
+	kept    map[string]domain.DayRate // the source's, by pair and date
+	list    []domain.Entry            // what ListEntries answers
 	months  []domain.MonthTotals
 	filters []domain.EntryFilter
 	keys    map[string]string
@@ -102,6 +104,26 @@ func (f *fakeRepo) ListBudgets(context.Context, string) ([]domain.Budget, error)
 
 func (f *fakeRepo) SetBudget(context.Context, string, domain.Budget) error { return nil }
 
+func (f *fakeRepo) KeptRates(_ context.Context, from, to, start, end string) ([]domain.DayRate, error) {
+	var before, in []domain.DayRate
+	for _, k := range slices.Sorted(maps.Keys(f.kept)) {
+		d, ok := strings.CutPrefix(k, from+to)
+		if ok && d < start {
+			before = []domain.DayRate{f.kept[k]}
+		} else if ok && d <= end {
+			in = append(in, f.kept[k])
+		}
+	}
+	return append(before, in...), nil
+}
+
+func (f *fakeRepo) KeepRates(_ context.Context, from, to string, rates []domain.DayRate) error {
+	for _, r := range rates {
+		f.kept[from+to+r.Date] = r
+	}
+	return nil
+}
+
 func (f *fakeRepo) LastRate(_ context.Context, _, from, to string) (string, error) {
 	if r, ok := f.rates[from+to]; ok {
 		return r, nil
@@ -125,7 +147,7 @@ var (
 
 func newService() (*Service, *fakeRepo) {
 	f := &fakeRepo{cs: map[string]domain.Category{"food": food, "salary": salary, "old": old},
-		es: map[string]domain.Entry{}, rates: map[string]string{}, keys: map[string]string{}}
+		es: map[string]domain.Entry{}, rates: map[string]string{}, kept: map[string]domain.DayRate{}, keys: map[string]string{}}
 	return NewService(f, f, f, f, clock{now}), f
 }
 
