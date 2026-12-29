@@ -71,7 +71,7 @@ function See({ src, children }: { src: string | Blob; children: ReactNode }) {
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent closeLabel={t("receipt.close")} aria-describedby={undefined} className="w-auto max-w-[calc(100%-1rem)] p-2 sm:max-w-[calc(100%-2rem)]">
+      <DialogContent closeLabel={t("receipt.close")} aria-describedby={undefined} className="w-max max-w-[calc(100%-1rem)] p-2 sm:max-w-[calc(100%-2rem)]">
         <DialogTitle className="pt-1 pr-10 pl-1 leading-6">{t("receipt.photo")}</DialogTitle>
         <Picture src={src} className="mx-auto h-auto max-h-[calc(90svh-4rem)] w-auto max-w-full rounded-md" />
       </DialogContent>
