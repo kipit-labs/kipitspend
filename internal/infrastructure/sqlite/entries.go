@@ -32,14 +32,16 @@ type entryRow struct {
 	ToMemberID string `bun:",nullzero"`
 	RuleID     string `bun:",nullzero"`
 	CreatedBy  string `bun:",nullzero"`
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Receipt is written by SetReceipt alone, or put back with a deleted entry.
+	Receipt   *domain.Receipt
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
 		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, MethodID: r.MethodID,
-		MemberID: r.MemberID, RuleID: r.RuleID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		MemberID: r.MemberID, RuleID: r.RuleID, Receipt: r.Receipt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func newEntryRow(space string, e domain.Entry) entryRow {
@@ -60,15 +62,22 @@ func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (dom
 		if err := useKey(ctx, tx, space, e.Key, e.ID); err != nil {
 			return err
 		}
-		// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry; one put
-		// back gets it again, when the space still has it.
-		return tx.NewInsert().Model(&r).
-			Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).On("CONFLICT (id) DO UPDATE").
+		// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry and its
+		// receipt; one put back gets them again, when the space still has the one and the other's file is still there.
+		err := tx.NewInsert().Model(&r).
+			Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).
+			Value("receipt", "(SELECT receipt FROM loose_receipts WHERE entry_id = ? AND space_id = ? AND due_at > ?)", e.ID, space, now()).
+			On("CONFLICT (id) DO UPDATE").
 			Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 			Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
 			Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
 			Set("updated_at = excluded.updated_at").
-			Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id").Scan(ctx)
+			Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id, receipt").Scan(ctx)
+		if err != nil || r.Receipt == nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM loose_receipts WHERE id = ?", r.Receipt.ID)
+		return err
 	})
 	return r.domain(), mapErr(err)
 }
