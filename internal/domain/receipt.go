@@ -46,6 +46,9 @@ type PictureStore interface {
 	Remove(ctx context.Context, id string) error
 }
 
+// MaxReceiptText is how many characters of a receipt's text are kept, at most.
+const MaxReceiptText = 20_000
+
 // ReceiptRepository keeps each entry's receipt, and which files no entry holds, for them to be removed: those of
 // entries that went, whatever deleted them (the database's own triggers write them), and those being sent, until
 // their entry has them. A deleted entry's waits ten minutes: PutEntry puts it back with the entry (Undo).
@@ -55,6 +58,11 @@ type ReceiptRepository interface {
 	// SetReceipt gives r, noted by AddLooseReceipt, to the space's entry, or takes its receipt away when nil. The
 	// file of the one it had is to go.
 	SetReceipt(ctx context.Context, space, entry string, r *Receipt) error
+	// ReceiptText is what was read on the receipt of the space's entry, "" for nothing; ErrNotFound without the entry.
+	ReceiptText(ctx context.Context, space, entry string) (string, error)
+	// SetReceiptText keeps what was read on the receipt of id, with its key to search in (ReceiptKey): ErrNotFound when it
+	// isn't the space's entry's. It goes with the receipt's file.
+	SetReceiptText(ctx context.Context, space, entry, id, text, key string) error
 	// AddLooseReceipt notes the file id before it is written: SetReceipt takes the note away, else the file is to go
 	// from due on.
 	AddLooseReceipt(ctx context.Context, id string, due time.Time) error

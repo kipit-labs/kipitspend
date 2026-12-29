@@ -120,6 +120,45 @@ func TestJourneyReceipts(t *testing.T) {
 	}
 }
 
+// What her device read on Ana's receipt is hers to read and search; AI agents don't find it, and it goes with the photo.
+func TestJourneyReceiptText(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	ana, bo := app.join(t, adm, "ana@kipitspend.test", "Ana"), app.join(t, adm, "bo@kipitspend.test", "Bo")
+	_, e := lunch(t, ana)
+	file := ana.mine("/entries/") + e.ID + "/receipt"
+	text := file + "/text"
+	var got struct{ Text string }
+	want(t, "none yet", ana.do("GET", text, nil, &got), http.StatusOK)
+	var r domain.Receipt
+	want(t, "photo", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
+	body := map[string]string{"id": r.ID, "text": "GOMU\nCheesecake citron 15,80"}
+	want(t, "text", ana.do("PUT", text, body, nil), http.StatusNoContent)
+	want(t, "read back", ana.do("GET", text, nil, &got), http.StatusOK)
+	if got.Text != body["text"] {
+		t.Errorf("text %q", got.Text)
+	}
+	want(t, "bo reads it", bo.do("GET", text, nil, nil), http.StatusNotFound, "not_found")
+	want(t, "bo writes it", bo.do("PUT", text, body, nil), http.StatusNotFound, "not_found")
+	want(t, "another photo's", ana.do("PUT", text, map[string]string{"id": "old", "text": "x"}, nil), http.StatusNotFound, "not_found")
+	want(t, "too long", ana.do("PUT", text, map[string]string{"id": r.ID, "text": strings.Repeat("x", domain.MaxReceiptText+1)}, nil),
+		http.StatusBadRequest, "invalid_receipt_text")
+
+	found := func(who *client, q string) int {
+		t.Helper()
+		var page struct{ Entries []withReceipt }
+		want(t, "search", who.do("GET", who.mine("/entries?q=")+q, nil, &page), http.StatusOK)
+		return len(page.Entries)
+	}
+	if n := [...]int{found(ana, "CHEESECAKE"), found(ana, "lunch"), found(ana, "tiramisu"), found(bo, "cheesecake")}; n != [...]int{1, 1, 0, 0} {
+		t.Errorf("found %v", n)
+	}
+	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
+	if found(ana, "cheesecake") != 0 {
+		t.Error("found by the text of a photo taken away")
+	}
+}
+
 // What isn't a photo is refused with its reason, a large one's too, and leaves no file; so is one too many.
 func TestJourneyReceiptsRefused(t *testing.T) {
 	app := newTestApp(t)
@@ -162,6 +201,8 @@ func TestJourneySharedReceipts(t *testing.T) {
 	file := base + "/entries/" + e.ID + "/receipt"
 	want(t, "ana's", ana.do("PUT", file, pngFile(t, 4), nil), http.StatusOK)
 	want(t, "bo sees it", bo.do("GET", file, nil, nil), http.StatusOK)
+	want(t, "bo reads its text", bo.do("GET", file+"/text", nil, nil), http.StatusOK)
+	want(t, "bo writes its text", bo.do("PUT", file+"/text", map[string]string{"id": "x", "text": "x"}, nil), http.StatusForbidden, "forbidden_role")
 	want(t, "bo changes it", bo.do("PUT", file, pngFile(t, 4), nil), http.StatusForbidden, "forbidden_role")
 	want(t, "bo takes it away", bo.do("DELETE", file, nil, nil), http.StatusForbidden, "forbidden_role")
 	want(t, "the admin", adm.do("GET", file, nil, nil), http.StatusNotFound)

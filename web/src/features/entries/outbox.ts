@@ -28,6 +28,8 @@ export type ToSend = {
   title: string;
   /** Its receipt's photo is kept too, in photos.ts. */
   photo?: boolean;
+  /** What was read on it. */
+  text?: string;
   /** Its id at the server, once only its photo waits. */
   added?: string;
 } & ({ to: "entries"; body: EntryInput } | { to: "ledger"; body: GroupEntryInput });
@@ -104,7 +106,8 @@ async function send(w: ToSend, home: string, photo?: Blob) {
   w.added ??= await sendEntry(w, home);
   if (!photo) return;
   try {
-    await api.putReceipt(w.space.id, w.added, photo);
+    const { id } = await api.putReceipt(w.space.id, w.added, photo);
+    if (w.text) await api.putReceiptText(w.space.id, w.added, id, w.text);
   } catch (err) {
     if (!final(err)) throw err;
     toast.error(i18n.t("receipt.notAdded"), { description: errorMessage(err) });

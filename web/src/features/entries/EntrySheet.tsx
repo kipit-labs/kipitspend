@@ -111,7 +111,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       : { ...blank, kind: "expense", amount: "", currency: home, rate: null, categoryId: "", methodId: "", date: today(), note: "" };
   });
   const editing = entry ?? template;
-  const [photo, setPhoto] = useState<Photo>(draft?.picked);
+  const [photo, setPhoto] = useState<Photo>({ file: draft?.picked, text: draft?.text });
   const adding = !editing && !v.repeat;
   // Kept while the entry is tried again, so it is never added twice.
   const [key, setKey] = useState(() => draft?.id ?? ulid());
@@ -173,11 +173,11 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       if (template) return api.putRecurring(template.id, { ...e, every: every!, unit: v.unit });
       if (entry) {
         await api.putEntry(entry.id, e);
-        return saveReceipt(personal!.id, entry.id, photo);
+        return saveReceipt(personal!.id, entry.id, photo, entry.receipt);
       }
       if (adding) {
         const title = e.note.trim() || choices.find((c) => c.id === e.categoryId)!.name;
-        return add({ id: key, by: me.id, space: { id: personal!.id, name: "", currency: home }, title, to: "entries", body: e }, home, photo);
+        return add({ id: key, by: me.id, space: { id: personal!.id, name: "", currency: home }, title, to: "entries", body: e, text: photo.text }, home, photo.file);
       }
       await api.createRecurring({ ...e, every: every!, unit: v.unit });
       // Its first entries, when due by today.
@@ -192,7 +192,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
       void qc.invalidateQueries({ queryKey: ["recurring"] });
       if (another) {
         setV((v) => ({ ...v, amount: "", note: "", categoryId: "" })); // the last one used, unless a rule says
-        setPhoto(undefined);
+        setPhoto({});
         setTried(false);
         if (sent !== false) toast.success(t("entry.added"));
       } else close();

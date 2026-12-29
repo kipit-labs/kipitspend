@@ -25,6 +25,8 @@ func (c *clock) Now() time.Time { return c.t }
 type fake struct {
 	clock    *clock
 	lunch    *domain.Receipt
+	text     string
+	key      string
 	loose    map[string]time.Time
 	files    map[string]string
 	err      error // the notes'
@@ -48,6 +50,19 @@ func (f *fake) SetReceipt(ctx context.Context, space, entry string, r *domain.Re
 	if f.lunch = r; r != nil {
 		delete(f.loose, r.ID)
 	}
+	return nil
+}
+
+func (f *fake) ReceiptText(ctx context.Context, space, entry string) (string, error) {
+	_, err := f.Receipt(ctx, space, entry)
+	return f.text, err
+}
+
+func (f *fake) SetReceiptText(ctx context.Context, space, entry, id, text, key string) error {
+	if r, err := f.Receipt(ctx, space, entry); err != nil || r == nil || r.ID != id {
+		return domain.ErrNotFound
+	}
+	f.text, f.key = text, key
 	return nil
 }
 
@@ -156,6 +171,21 @@ func TestSet(t *testing.T) {
 	is(t, "delete", s.Delete(ctx, in("ana", domain.Editor), "lunch"), nil)
 	_, _, err = s.Open(ctx, in("ana", domain.Viewer), "lunch")
 	is(t, "open once taken away", err, domain.ErrNotFound)
+}
+
+func TestText(t *testing.T) {
+	s, f := newFake()
+	f.lunch = &domain.Receipt{ID: "r"}
+	editor := in("ana", domain.Editor)
+	is(t, "set", s.SetText(ctx, editor, "lunch", "r", "CAFÉ\n Total  3,00"), nil)
+	if got, err := s.Text(ctx, in("ana", domain.Viewer), "lunch"); err != nil || got != "CAFÉ\n Total  3,00" || f.key != "cafe total 3,00" {
+		t.Errorf("text %q, key %q, %v", got, f.key, err)
+	}
+	is(t, "a viewer's", s.SetText(ctx, in("ana", domain.Viewer), "lunch", "r", "x"), domain.ErrRole)
+	is(t, "of another photo", s.SetText(ctx, editor, "lunch", "old", "x"), domain.ErrNotFound)
+	is(t, "from another space", s.SetText(ctx, in("bo", domain.Owner), "lunch", "r", "x"), domain.ErrNotFound)
+	is(t, "as long as it may be", s.SetText(ctx, editor, "lunch", "r", strings.Repeat("é", domain.MaxReceiptText)), nil)
+	is(t, "longer", s.SetText(ctx, editor, "lunch", "r", strings.Repeat("é", domain.MaxReceiptText+1)), ErrText)
 }
 
 func TestLimit(t *testing.T) {

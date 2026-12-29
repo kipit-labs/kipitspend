@@ -194,3 +194,78 @@ func TestReceiptsGo(t *testing.T) {
 		})
 	}
 }
+
+// What was read on a receipt is found by the person's search alone, comes back with Undo, and goes with its photo's file,
+// or at once with its space.
+func TestReceiptText(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	ana, e := newLunch(t, s, "ana@b.c", "sub-ana")
+	bo, _ := newLunch(t, s, "bo@b.c", "sub-bo")
+	read := func(want string) {
+		t.Helper()
+		if got, err := s.ReceiptText(ctx, ana.ID, e.ID); err != nil || got != want {
+			t.Errorf("text %q, %v, want %q", got, err, want)
+		}
+	}
+	kept := func(want int) {
+		t.Helper()
+		if n, err := s.db.NewSelect().Table("receipt_texts").Count(ctx); err != nil || n != want {
+			t.Errorf("%d texts kept, %v, want %d", n, err, want)
+		}
+	}
+	found := func(space, q string, inReceipts bool) int {
+		t.Helper()
+		f := domain.EntryFilter{Query: q, InReceipts: inReceipts}
+		es, err := s.ListEntries(ctx, space, f, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sum, err := s.EntryTotals(ctx, space, f); err != nil || sum.Expense != int64(len(es))*1000 {
+			t.Errorf("%q: totals %+v of %d, %v", q, sum, len(es), err)
+		}
+		return len(es)
+	}
+	set := func(space, id, text string) error {
+		return s.SetReceiptText(ctx, space, e.ID, id, text, domain.ReceiptKey(text))
+	}
+	read("")
+	r := attach(t, s, ana.ID, e.ID)
+	read("")
+	if err := errors.Join(set(ana.ID, r.ID, "Old"), set(ana.ID, r.ID, "Cheesecake 100% citron\nTotal 7,90")); err != nil {
+		t.Fatal(err)
+	}
+	read("Cheesecake 100% citron\nTotal 7,90")
+	if got := [...]int{found(ana.ID, "cheesecake", true), found(ana.ID, "100% citron total", true), found(ana.ID, "citrón", true), found(ana.ID, "100_", true),
+		found(ana.ID, "cheesecake", false), found(bo.ID, "cheesecake", true)}; got != [...]int{1, 1, 1, 0, 0, 0} {
+		t.Errorf("found %v", got)
+	}
+	_, other := s.ReceiptText(ctx, bo.ID, e.ID)
+	for name, err := range map[string]error{"read from another space": other, "set from there": set(bo.ID, r.ID, "x"), "another photo's": set(ana.ID, "old", "x")} {
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	if err := s.DeleteEntry(ctx, ana.ID, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PutEntry(ctx, ana.ID, e); err != nil {
+		t.Fatal(err)
+	}
+	read("Cheesecake 100% citron\nTotal 7,90")
+
+	second := attach(t, s, ana.ID, e.ID)
+	read("")
+	if found(ana.ID, "cheesecake", true) != 0 {
+		t.Error("found by the text of the photo replaced")
+	}
+	if err := s.ForgetLooseReceipts(ctx, due(t, s, 0)); err != nil {
+		t.Fatal(err)
+	}
+	kept(0)
+	if err := errors.Join(set(ana.ID, second.ID, "Again"), s.DeleteUser(ctx, ana.ID)); err != nil {
+		t.Fatal(err)
+	}
+	kept(0)
+}

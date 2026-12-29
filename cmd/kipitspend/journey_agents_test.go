@@ -21,6 +21,7 @@ import (
 	"github.com/kipit-labs/kipitid/client/clienttest"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
+	"github.com/kipit-labs/kipitspend/internal/domain"
 )
 
 const (
@@ -251,6 +252,16 @@ func TestJourneyAgent(t *testing.T) {
 	c.call("search_entries", map[string]any{"month": "2026-11", "kind": "expense"}, &found)
 	if len(found.Entries) != 2 || found.Entries[0].Note != "Ramen" || found.Expense != "21.30" || found.Income != "0.00" {
 		t.Fatalf("found %+v", found)
+	}
+	// Agents aren't told of receipts: what is read on one finds its entry for Ana, not for them.
+	file := ana.mine("/entries/") + e.ID + "/receipt"
+	var r domain.Receipt
+	want(t, "a receipt", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
+	want(t, "its text", ana.do("PUT", file+"/text", map[string]string{"id": r.ID, "text": "Card 4242"}, nil), http.StatusNoContent)
+	want(t, "ana's search", ana.do("GET", ana.mine("/entries?q=4242"), nil, &page), http.StatusOK)
+	c.call("search_entries", map[string]any{"query": "4242"}, &found)
+	if len(page.Entries) != 1 || len(found.Entries) != 0 {
+		t.Fatalf("by a receipt's text: ana %+v, her agent %+v", page, found)
 	}
 	var month struct {
 		Currency            string

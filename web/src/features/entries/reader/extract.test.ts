@@ -44,7 +44,22 @@ test("a currency without decimals", () => {
 test("nothing clear is nothing", () => {
   expect(total(2, "PAIN | 2,10", "LAIT | 1,05")).toBeNull();
   expect(total(2, "MENU | 9,50", "OFFERT | -9,50", "TOTAL TTC | 0,00€")).toBeNull();
-  expect(extract([], 2, TODAY)).toEqual({ total: null, date: null });
+  expect(extract([], 2, TODAY)).toEqual({ total: null, date: null, text: "" });
+});
+
+test("all that was read, as it is laid out", () => {
+  expect(extract(ticket("CAFÉ", "TOTAL | 3,00"), 2, TODAY).text).toBe("CAFÉ\nTOTAL  3,00");
+  // Tilted by a line from one side to the other: each price is level with the next article.
+  const tilted = ["PAIN | 2,10", "LAIT | 1,05", "OEUFS | 3,20", "TOTAL | 6,35"];
+  const slid = ticket(...tilted).map((row) => row.map((i) => ({ ...i, box: { ...i.box, y: i.box.y - i.box.x * 0.09 } })));
+  expect(extract(slid, 2, TODAY).text).toBe("PAIN  2,10\nLAIT  1,05\nOEUFS  3,20\nTOTAL  6,35");
+});
+
+test("rows of a curved page, tilted at the top and level at the bottom", () => {
+  const names = ["PAIN", "LAIT", "OEUFS", "RIZ", "POMMES", "SEL", "SUCRE", "BEURRE", "THON", "CAFE"];
+  const flat = ticket(...names.map((n, i) => `${n} | 1 | ${i + 1},50`));
+  const curved = flat.map((row, n) => row.map((i) => ({ ...i, box: { ...i.box, y: i.box.y - (i.box.x * 0.06 * (9 - n)) / 9 } })));
+  expect(extract(curved, 2, TODAY).text.split("\n")).toEqual(names.map((n, i) => `${n}  1  ${i + 1},50`));
 });
 
 test("dates as receipts write them", () => {

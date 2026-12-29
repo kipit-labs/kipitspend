@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
@@ -25,7 +26,10 @@ const (
 	sweepBatch = 500
 )
 
-var ErrTooMany = domain.Coded(domain.ErrLimited, "too_many_photos", "30 photos per 10 minutes at most: try again later")
+var (
+	ErrTooMany = domain.Coded(domain.ErrLimited, "too_many_photos", "30 photos per 10 minutes at most: try again later")
+	ErrText    = domain.Coded(domain.ErrInvalid, "invalid_receipt_text", "a receipt's text is 20000 characters at most")
+)
 
 type Service struct {
 	repo  domain.ReceiptRepository
@@ -87,6 +91,22 @@ func (s *Service) Open(ctx context.Context, ac domain.Access, entry string) (dom
 	}
 	f, err := s.files.Open(ctx, r.ID)
 	return *r, f, err
+}
+
+// Text is what was read on the receipt of the entry of ac's space, for any member; "" for nothing.
+func (s *Service) Text(ctx context.Context, ac domain.Access, entry string) (string, error) {
+	return s.repo.ReceiptText(ctx, ac.Space.ID, entry)
+}
+
+// SetText keeps what was read on the entry's receipt of id: ErrNotFound when it has another by now.
+func (s *Service) SetText(ctx context.Context, ac domain.Access, entry, id, text string) error {
+	if err := ac.Can(domain.Editor); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(text) > domain.MaxReceiptText {
+		return ErrText
+	}
+	return s.repo.SetReceiptText(ctx, ac.Space.ID, entry, id, text, domain.ReceiptKey(text))
 }
 
 // Delete takes the entry's receipt away, if it has one.

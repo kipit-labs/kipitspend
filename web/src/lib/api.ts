@@ -303,6 +303,11 @@ export const api = {
   /** Gives an entry of either kind of space its receipt, in place of the one it has. */
   putReceipt: (space: string, entry: string, photo: Blob) =>
     request<Receipt>(`/spaces/${space}/entries/${entry}/receipt`, { method: "PUT", body: photo, signal: AbortSignal.timeout(60_000) }),
+  /** What was read on the receipt, "" for nothing. */
+  receiptText: async (space: string, entry: string) => (await request<{ text: string }>(`/spaces/${space}/entries/${entry}/receipt/text`)).text,
+  /** Keeps what was read on the photo of id, to search in; at most 20000 characters (domain.MaxReceiptText). */
+  putReceiptText: (space: string, entry: string, id: string, text: string) =>
+    request<void>(`/spaces/${space}/entries/${entry}/receipt/text`, json("PUT", { id, text: [...text].slice(0, 20_000).join("") })),
   deleteReceipt: (space: string, entry: string) => request<void>(`/spaces/${space}/entries/${entry}/receipt`, { method: "DELETE" }),
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),

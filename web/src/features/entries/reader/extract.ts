@@ -4,8 +4,8 @@ import { parseAmount } from "@/lib/money";
 
 /** A text and where it is on the photo. */
 export type Item = { text: string; box: { x: number; y: number; width: number; height: number } };
-/** total is in minor units. */
-export type Found = { total: number | null; date: string | null };
+/** total is in minor units; text is all that was read, a line a row. */
+export type Found = { total: number | null; date: string | null; text: string };
 
 /** Without accents nor capitals, and with the digits read inside words made letters again. */
 const plain = (s: string) =>
@@ -109,5 +109,55 @@ function date(rows: Item[][], today: string): string | null {
   return found.sort((a, b) => b.score - a.score)[0]?.d ?? null;
 }
 
+/** What was read as it is laid out, a line a row. Rows are put together again: a tilted photo slides the prices a line up or
+ * down from what they are the price of, and a curved page more at one end than at the other. */
+function layout(all: Item[]): string {
+  const line = all.map((i) => i.box.height).sort((a, b) => a - b)[all.length >> 1];
+  // A column of figures or letters read as one text belongs to no row.
+  const tall = (i: Item) => i.box.height > Math.max(line * 2.5, i.box.width * 1.5);
+  const items = all.filter((i) => !tall(i));
+  const across = (i: Item) => i.box.x + i.box.width / 2;
+  const top = Math.min(...items.map(mid));
+  const half = (Math.max(...items.map(mid)) - top) / 2 || 1;
+  const centre = items.reduce((sum, i) => sum + across(i), 0) / items.length;
+  /** How far down a text is once the page is flat: tilts are those of its top, middle and bottom. */
+  const level = (i: Item, tilts: number[]) => {
+    const at = (mid(i) - top) / half;
+    const k = at < 1 ? 0 : 1;
+    return mid(i) - (tilts[k] + (tilts[k + 1] - tilts[k]) * (at - k)) * (across(i) - centre);
+  };
+  // The tilts that put the most texts level with others; of equal ones, the slightest. Roughly from top to bottom first.
+  let best = { tilts: [0, 0, 0], score: 0 };
+  const attempt = (tilts: number[]) => {
+    const ys = items.map((i) => level(i, tilts)).sort((a, b) => a - b);
+    let score = 0;
+    ys.forEach((y, i) => {
+      for (let j = i + 1; j < ys.length && ys[j] - y < line * 0.4; j++) score += 1 - (ys[j] - y) / (line * 0.4);
+    });
+    if (score > best.score + 0.01) best = { tilts, score };
+  };
+  const steps = Array.from({ length: 61 }, (_, n) => (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 0.005);
+  const rough = steps.filter((_, n) => n % 4 === 0 || n % 4 === 3); // every other one, either way
+  for (const s of rough) for (const e of rough) attempt([s, (s + e) / 2, e]);
+  for (let round = 0; round < 3; round++) for (const k of [0, 1, 2]) for (const s of steps) attempt(best.tilts.map((t, n) => (n === k ? s : t)));
+
+  const rows: Item[][] = [];
+  let last = -Infinity;
+  for (const i of [...items].sort((a, b) => level(a, best.tilts) - level(b, best.tilts))) {
+    const y = level(i, best.tilts);
+    // Two texts one above the other are two rows, however close.
+    const under = rows.at(-1)?.some((o) => Math.min(o.box.x + o.box.width, i.box.x + i.box.width) - Math.max(o.box.x, i.box.x) > Math.min(o.box.width, i.box.width) / 2);
+    if (under || y - last > line * 0.5) rows.push([]);
+    rows.at(-1)!.push(i);
+    last = y;
+  }
+  const texts = rows.map((row) => row.sort((a, b) => a.box.x - b.box.x).map((i) => i.text).join("  "));
+  return [...texts, ...all.filter(tall).map((i) => i.text)].join("\n");
+}
+
 /** rows are the texts read, by line; places the decimals of the currency; today the last day it can be of. */
-export const extract = (rows: Item[][], places: number, today: string): Found => ({ total: total(rows, places), date: date(rows, today) });
+export const extract = (rows: Item[][], places: number, today: string): Found => ({
+  total: total(rows, places),
+  date: date(rows, today),
+  text: layout(rows.flat()),
+});

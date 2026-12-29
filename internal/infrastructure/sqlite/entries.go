@@ -119,7 +119,13 @@ func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQ
 		q = q.Where("e.recurring_id = ?", f.RecurringID)
 	}
 	if f.Query != "" {
-		q = q.Where(`e.note_key LIKE ? ESCAPE '\'`, "%"+likeEscape.Replace(f.Query)+"%")
+		like := func(s string) string { return "%" + likeEscape.Replace(s) + "%" }
+		if f.InReceipts {
+			q = q.Where(`(e.note_key LIKE ?0 ESCAPE '\' OR EXISTS (SELECT 1 FROM receipt_texts t
+				WHERE t.receipt_id = e.receipt ->> 'id' AND t.text_key LIKE ?1 ESCAPE '\'))`, like(f.Query), like(domain.ReceiptKey(f.Query)))
+		} else {
+			q = q.Where(`e.note_key LIKE ? ESCAPE '\'`, like(f.Query))
+		}
 	}
 	return q
 }
