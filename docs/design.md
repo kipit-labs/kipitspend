@@ -606,7 +606,6 @@ One PR stack per phase.
 - **Changing the home currency with entries:** refused in v1. Later, convert the history with one rate, or keep each
   month in the currency it had?
 - **Phase 2 guests** — decided (2026-12-18): a read-only share link to the whole group, 1 to 365 days, revocable.
-- **Where the first install runs** — the homelab with ArgoCD like kipitchat, or a kipitiny server.
 - **Phase 2 pots** — decided (2026-12-18): one pot model for couples and friends (no per-expense splits); parts are
   weights, equal by default; each expense has For (all by default, some members switched off), like Tricount, so
   friends on a trip note who paid each time and close with the payments; what you put in counts as one expense of yours, not your share of the pot's categories.
