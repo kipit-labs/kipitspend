@@ -65,7 +65,7 @@ func (s *Store) BlocksBetween(ctx context.Context, a, b string) (aBlocked, bBloc
 func (s *Store) ListBlocks(ctx context.Context, blockerID string) ([]social.Person, error) {
 	out := []social.Person{}
 	err := s.db.NewSelect().TableExpr("blocks AS b").Join("JOIN users AS u ON u.id = b.blocked_id").
-		Column("u.id", "u.name", "u.picture").Where("b.blocker_id = ?", blockerID).
+		Column("u.id", "u.name", "u.picture", "u.avatar_id").Where("b.blocker_id = ?", blockerID).
 		OrderExpr("b.created_at DESC, u.id").Scan(ctx, &out)
 	return out, mapErr(err)
 }

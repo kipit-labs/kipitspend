@@ -39,7 +39,7 @@ func (r friendshipRow) social() social.Friendship {
 // GetPerson is public for everyone: visibility is about a person's posts, and kipitspend's people have none.
 func (s *Store) GetPerson(ctx context.Context, id string) (social.Person, social.Visibility, error) {
 	u, err := s.GetUser(ctx, id)
-	return social.Person{ID: u.ID, Name: u.Name, Picture: u.Picture}, social.VisibilityPublic, err
+	return social.Person{ID: u.ID, Name: u.Name, Picture: u.Picture, AvatarID: u.AvatarID}, social.VisibilityPublic, err
 }
 
 func (s *Store) GetFriendship(ctx context.Context, a, b string) (social.Friendship, error) {
@@ -90,7 +90,7 @@ func (s *Store) ListFriends(ctx context.Context, userID string) ([]domain.Person
 	out := []domain.Person{}
 	err := noBlock(s.db.NewSelect().TableExpr("friendships AS f"), userID).
 		Join("JOIN users AS u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END", userID).
-		Column("u.id", "u.name", "u.picture").
+		Column("u.id", "u.name", "u.picture", "u.avatar_id").
 		Where("? IN (f.user_a, f.user_b) AND f.accepted_at IS NOT NULL", userID).
 		Where("u.banned_at IS NULL AND u.kipitid_banned = 0").
 		OrderExpr("u.name COLLATE NOCASE, u.id").Scan(ctx, &out)
@@ -100,13 +100,14 @@ func (s *Store) ListFriends(ctx context.Context, userID string) ([]domain.Person
 func (s *Store) ListConnections(ctx context.Context, userID string) ([]social.Connection, error) {
 	var rows []struct {
 		friendshipRow
-		ID      string `bun:"id"`
-		Name    string `bun:"name"`
-		Picture string `bun:"picture"`
+		ID       string `bun:"id"`
+		Name     string `bun:"name"`
+		Picture  string `bun:"picture"`
+		AvatarID string `bun:"avatar_id"`
 	}
 	err := s.db.NewSelect().TableExpr("friendships AS f").
 		Join("JOIN users AS u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END", userID).
-		ColumnExpr("f.*, u.id, u.name, u.picture").
+		ColumnExpr("f.*, u.id, u.name, u.picture, u.avatar_id").
 		Where("? IN (f.user_a, f.user_b)", userID).
 		Where("f.accepted_at IS NOT NULL OR f.requested_by = ? OR NOT EXISTS (SELECT 1 FROM blocks AS b WHERE b.blocker_id = ? AND b.blocked_id = f.requested_by)",
 			userID, userID).
@@ -116,7 +117,8 @@ func (s *Store) ListConnections(ctx context.Context, userID string) ([]social.Co
 	}
 	out := make([]social.Connection, len(rows))
 	for i, r := range rows {
-		c := social.Connection{Person: social.Person{ID: r.ID, Name: r.Name, Picture: r.Picture}, Relation: r.social().RelationFor(userID), Since: r.CreatedAt}
+		c := social.Connection{Person: social.Person{ID: r.ID, Name: r.Name, Picture: r.Picture, AvatarID: r.AvatarID},
+			Relation: r.social().RelationFor(userID), Since: r.CreatedAt}
 		if r.AcceptedAt != nil {
 			c.Since = *r.AcceptedAt
 		}

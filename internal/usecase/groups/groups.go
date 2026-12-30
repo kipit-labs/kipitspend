@@ -280,7 +280,7 @@ func (s *Service) UpdateMember(ctx context.Context, ac domain.Access, id string,
 		if err != nil {
 			return domain.Member{}, err
 		}
-		m.UserID, m.Name, m.Picture, m.Role = p.ID, p.Name, p.Picture, domain.Editor
+		m.UserID, m.Name, m.Picture, m.AvatarID, m.Role = p.ID, p.Name, p.Picture, p.AvatarID, domain.Editor
 	}
 	if c.Role != nil {
 		if m.UserID == "" || !slices.Contains(domain.Roles, *c.Role) {
@@ -342,7 +342,7 @@ func (s *Service) member(ctx context.Context, user string, in MemberInput) (doma
 		if err != nil {
 			return domain.Member{}, err
 		}
-		m.Name, m.Picture = p.Name, p.Picture
+		m.Name, m.Picture, m.AvatarID = p.Name, p.Picture, p.AvatarID
 		if m.Role == "" {
 			m.Role = domain.Editor
 		}

@@ -138,8 +138,8 @@ func TestHandOverFriendships(t *testing.T) {
 	if list, err := s.ListBlocks(ctx, ana); err != nil || len(list) != 1 {
 		t.Errorf("ana blocked %+v, %v", list, err)
 	}
-	if u, err := s.GetUser(ctx, ana); err != nil || u.Picture != "p1" {
-		t.Errorf("ana's picture = %q, %v", u.Picture, err)
+	if u, err := s.GetUser(ctx, ana); err != nil || u.Picture != "p1" || u.AvatarID != "sub-ana" {
+		t.Errorf("ana's picture = %q, avatar %q, %v", u.Picture, u.AvatarID, err)
 	}
 }
 
@@ -163,8 +163,8 @@ func TestLeaveUserKeepsFriendships(t *testing.T) {
 	if blocked, _, err := s.BlocksBetween(ctx, cy.ID, ana.ID); err != nil || !blocked {
 		t.Errorf("cy's block = %v, %v", blocked, err)
 	}
-	if u, err := s.GetUser(ctx, ana.ID); err != nil || u.Picture != "p1" {
-		t.Errorf("picture = %q, %v", u.Picture, err)
+	if u, err := s.GetUser(ctx, ana.ID); err != nil || u.Picture != "p1" || u.AvatarID != "sub-ana" {
+		t.Errorf("picture = %q, avatar %q, %v", u.Picture, u.AvatarID, err)
 	}
 	if err := s.People(idp).DeleteUser(ctx, "sub-ana"); err != nil {
 		t.Fatal(err)

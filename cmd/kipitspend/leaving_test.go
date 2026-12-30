@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -162,7 +163,10 @@ func (l *leaving) share(ana, bo *client) {
 	l.link = link.Token
 }
 
-// reads is all c is shown of their money, and of the flat.
+// avatarIDs are the members' ids at kipitid, which go when the app leaves it.
+var avatarIDs = regexp.MustCompile(`,"avatarId":"[^"]*"`)
+
+// reads is all c is shown of their money, and of the flat, but for avatarIDs.
 func (l *leaving) reads(c *client) map[string]string {
 	l.t.Helper()
 	paths := []string{"/api/spaces", "/api/payment-methods", l.flat, l.flat + "/ledger", l.flat + "/ledger?month=2026-11", l.flat + "/categories",
@@ -176,7 +180,7 @@ func (l *leaving) reads(c *client) map[string]string {
 		if r.status != http.StatusOK && r.code() != "forbidden_role" {
 			l.t.Fatalf("%s: %d %s", p, r.status, r)
 		}
-		out[p] = r.String()
+		out[p] = avatarIDs.ReplaceAllString(r.String(), "")
 	}
 	return out
 }

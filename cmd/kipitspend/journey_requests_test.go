@@ -45,7 +45,7 @@ func TestJourneyFriendRequests(t *testing.T) {
 
 	r := ana.do("GET", "/api/social/people/"+w.idOf("sub-bo"), nil, nil)
 	want(t, "bo's link", r, http.StatusOK)
-	if got, all := r.String(), `{"user":{"id":"`+w.idOf("sub-bo")+`","name":"Bo"},"visibility":"private","relation":"none","canView":false}`+"\n"; got != all {
+	if got, all := r.String(), `{"user":{"id":"`+w.idOf("sub-bo")+`","name":"Bo","avatarId":"sub-bo"},"visibility":"private","relation":"none","canView":false}`+"\n"; got != all {
 		t.Errorf("bo's link shows %s", got)
 	}
 	want(t, "nobody's link", ana.do("GET", "/api/social/people/01JNOBODY", nil, nil), http.StatusNotFound, "not_found")

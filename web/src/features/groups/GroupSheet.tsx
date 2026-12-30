@@ -46,7 +46,7 @@ export function GroupSheet({ open, onOpenChange }: { open: boolean; onOpenChange
 }
 
 /** A member as typed: a person or a guest, by their name, and their part as typed. */
-type Row = MemberInput & { key: string; name: string; picture?: string; weight: number };
+type Row = MemberInput & { key: string; name: string; picture?: string; avatarId?: string; weight: number };
 
 function Fields({ close }: { close: () => void }) {
   const { t, i18n } = useTranslation();
@@ -185,7 +185,7 @@ function Fields({ close }: { close: () => void }) {
           </ul>
           <AddPerson
             taken={[me.id, ...rows.map((r) => r.userId)]}
-            onAdd={(p) => setRows([...rows, { key: p.id, userId: p.id, name: p.name, picture: p.picture, weight: 1 }])}
+            onAdd={(p) => setRows([...rows, { key: p.id, userId: p.id, name: p.name, picture: p.picture, avatarId: p.avatarId, weight: 1 }])}
           />
           <div className="flex items-start gap-2">
             <FloatingInput

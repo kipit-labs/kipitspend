@@ -111,8 +111,8 @@ func (l *leaving) checkRows(before, after map[string][]string) {
 	if got := edited(after["identities"], " issuer=left:", " issuer="); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const ban = `banned_at=\S.*? ban_reason=|kipitid_banned=\d`
-	if got, was := edited(after["users"], ban, ""), edited(before["users"], ban, ""); !slices.Equal(got, was) {
+	const kipitids = `banned_at=\S.*? ban_reason=|kipitid_banned=\d|avatar_id=\S*`
+	if got, was := edited(after["users"], kipitids, ""), edited(before["users"], kipitids, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
 	}
 	if n := len(after["audit_events"]) - len(before["audit_events"]); n != 2 {

@@ -47,8 +47,8 @@ func TestSyncAfterLeaving(t *testing.T) {
 		}
 	}
 	// Kipitid's pictures are gone with it; a block holds.
-	if u, err := s.GetUser(ctx, bo.ID); err != nil || u.Picture != "" {
-		t.Errorf("bo's picture = %q, %v", u.Picture, err)
+	if u, err := s.GetUser(ctx, bo.ID); err != nil || u.Picture != "" || u.AvatarID != "" {
+		t.Errorf("bo's picture = %q, avatar %q, %v", u.Picture, u.AvatarID, err)
 	}
 	if blocked, _, err := s.BlocksBetween(ctx, ana.ID, cy.ID); err != nil || !blocked {
 		t.Errorf("ana's block of cy = %v, %v", blocked, err)

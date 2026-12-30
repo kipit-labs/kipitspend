@@ -31,6 +31,7 @@ type userRow struct {
 	SessionsRevokedAt *time.Time
 	KipitidBanned     bool
 	Picture           string
+	AvatarID          string
 	MFA               bool       `bun:"mfa,scanonly"`
 	LastSignInAt      *time.Time `bun:"last_sign_in_at,scanonly"`
 	// HomeCurrency is their personal space's currency, read with them; SetHomeCurrency writes it.
@@ -50,7 +51,7 @@ func newUserRow(u domain.User) userRow {
 	return userRow{ID: u.ID, Email: u.Email, EmailVerifiedAt: tsp(u.EmailVerifiedAt), Name: u.Name, Username: u.Username,
 		PasswordHash: u.PasswordHash, Language: u.Language, BannedAt: tsp(u.BannedAt), BanReason: u.BanReason, CreatedAt: u.CreatedAt,
 		TOTPSecret: u.TOTPSecret, LinkOwed: u.LinkOwed, SessionsRevokedAt: tsp(u.SessionsRevokedAt), KipitidBanned: u.KipitidBanned,
-		Picture: u.Picture}
+		Picture: u.Picture, AvatarID: u.AvatarID}
 }
 
 // domain lists groups as an empty list rather than nil, for the JSON.
@@ -63,7 +64,7 @@ func (r userRow) domain() domain.User {
 		Username: r.Username, PasswordHash: r.PasswordHash, Groups: groups, Language: r.Language, BannedAt: r.BannedAt,
 		BanReason: r.BanReason, CreatedAt: r.CreatedAt, TOTPSecret: r.TOTPSecret, MFA: r.MFA, LastSignInAt: r.LastSignInAt,
 		LinkOwed: r.LinkOwed}, SessionsRevokedAt: r.SessionsRevokedAt, KipitidBanned: r.KipitidBanned, Picture: r.Picture,
-		HomeCurrency: r.HomeCurrency, TimeZone: r.TimeZone}
+		AvatarID: r.AvatarID, HomeCurrency: r.HomeCurrency, TimeZone: r.TimeZone}
 }
 
 type sessionRow struct {

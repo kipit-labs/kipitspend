@@ -35,7 +35,8 @@ func TestBlockedPeople(t *testing.T) {
 		add := func(ask func(c *client, g groupJSON, other string) response) func(viewer, other string) string {
 			return func(viewer, other string) string {
 				r := ask(by[viewer], space[viewer], other)
-				return strconv.Itoa(r.status) + r.String()
+				// The id at kipitid is another id of theirs: the suite compares two people's answers but for their ids.
+				return strconv.Itoa(r.status) + strings.ReplaceAll(r.String(), subject[other], other)
 			}
 		}
 		return socialtest.BlockedFixture{
@@ -131,7 +132,7 @@ func TestJourneyBlockInASharedSpace(t *testing.T) {
 	want(t, "bo, off kipitid", alone.do("POST", "/api/spaces", trip(map[string]any{"userId": g.Members[1].UserID}), nil), http.StatusBadRequest, "invalid_member")
 }
 
-// Everyone signed in sees people's pictures, served by kipitspend; a share link and a server alone show none.
+// Everyone signed in sees people's pictures, served by kipitspend, and their id at kipitid, to draw their avatar from; a share link and a server alone show none.
 func TestJourneyPictures(t *testing.T) {
 	w := connected(t)
 	ana := w.signIn("sub-ana", "Ana")
@@ -146,7 +147,7 @@ func TestJourneyPictures(t *testing.T) {
 		return strings.Replace(strings.TrimPrefix(socialhttp.PictureRoute, "GET "), "{id}", id, 1) + "?v=" + version
 	}
 	bo := w.idOf("sub-bo")
-	type withPicture struct{ Picture string }
+	type withPicture struct{ Picture, AvatarID string }
 	var mine withPicture
 	want(t, "me", ana.do("GET", "/api/me", nil, &mine), http.StatusOK)
 	var people []withPicture
@@ -156,7 +157,7 @@ func TestJourneyPictures(t *testing.T) {
 		Members []withPicture
 	}
 	want(t, "a space", ana.do("POST", "/api/spaces", trip(map[string]any{"userId": bo}, map[string]any{"name": "Sam"}), &g), http.StatusCreated)
-	if want := []withPicture{{"a1"}, {"p1"}, {""}}; mine.Picture != "a1" || !slices.Equal(people, want[1:2]) || !slices.Equal(g.Members, want) {
+	if want := []withPicture{{"a1", "sub-ana"}, {"p1", "sub-bo"}, {}}; mine != want[0] || !slices.Equal(people, want[1:2]) || !slices.Equal(g.Members, want) {
 		t.Errorf("pictures: mine %v, people %v, members %v", mine, people, g.Members)
 	}
 	r := ana.do("GET", route(bo, "p1"), nil, nil)
@@ -169,7 +170,8 @@ func TestJourneyPictures(t *testing.T) {
 
 	var link struct{ Token string }
 	want(t, "a link", ana.do("POST", "/api/spaces/"+g.ID+"/links", map[string]any{"days": 1}, &link), http.StatusCreated)
-	if r := w.app.client(t).do("GET", "/api/shared/"+link.Token, nil, nil); r.status != http.StatusOK || strings.Contains(r.String(), "picture") {
+	if r := w.app.client(t).do("GET", "/api/shared/"+link.Token, nil, nil); r.status != http.StatusOK || strings.Contains(r.String(), "picture") ||
+		strings.Contains(r.String(), "avatarId") || strings.Contains(r.String(), "sub-") {
 		t.Errorf("shared: %d %s", r.status, r)
 	}
 
