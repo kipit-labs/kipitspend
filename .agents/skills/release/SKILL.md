@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a kipitspend release — bump `VERSION` in a `chore(release): X.Y.Z` PR and merge it (the release workflow tags and publishes the image). Use when the user says "release", "cut a release", "deploy", or invokes /release [version|major|minor|patch].
+description: Cut a kipitspend release — bump `VERSION` in a `chore(release): X.Y.Z` PR and merge it (the release workflow tags and publishes the image). Use when the user says "release", "cut a release", or invokes /release [version|major|minor|patch].
 argument-hint: "[patch|minor|major|X.Y.Z]"
 disable-model-invocation: true
 ---
@@ -44,8 +44,4 @@ tag. Tags are bare semver, no `v` prefix.
    --exit-status`; on failure stop and show `gh run view <id> --log-failed`). Check the image is pullable:
    `docker manifest inspect ghcr.io/kipit-labs/kipitspend:X.Y.Z`.
 
-6. **Deploy.** Where kipitspend runs isn't decided yet (`docs/design.md`, Open questions): ask the user, and don't
-   touch any deploy until they say where. Once it is decided, write the steps here.
-
-7. **Report**: version, GitHub release URL, image tag, and what was deployed where (or that the deploy waits on the
-   user).
+6. **Report**: version, GitHub release URL and image tag.
