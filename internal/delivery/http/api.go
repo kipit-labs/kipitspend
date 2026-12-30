@@ -57,6 +57,8 @@ type Services struct {
 	Social socialhttp.Service
 	// Picture is a person's picture of that version, from kipitid: nil when not connected to it.
 	Picture func(ctx context.Context, id, version string) ([]byte, error)
+	// Theme is the look to take from kipitid, zero for kipitspend's own: nil when not connected to it.
+	Theme func() client.Theme
 	// MCP serves AI agents their tools, once the accounts module let them in.
 	MCP http.Handler
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
@@ -71,12 +73,13 @@ type API struct {
 	limiter  accountshttp.Limiter // forged sign-in callbacks, per network
 	oidc     *client.Client       // nil: no provider
 	kipitid  bool
+	theme    func() client.Theme // nil: not connected to kipitid
 	handler  http.Handler
 	spaces   *spaces.Service
 }
 
 func New(s Services, cfg config.Config, log *slog.Logger) *API {
-	a := &API{accounts: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, spaces: s.Spaces}
+	a := &API{accounts: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, theme: s.Theme, spaces: s.Spaces}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	if cfg.OIDCIssuer != "" {

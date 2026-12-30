@@ -1,4 +1,5 @@
 import type { Account, AuthState as AccountsState } from "@kipit-labs/accounts";
+import type { AppTheme } from "@kipit-labs/kipitidy/app-theme";
 import { hashKey, onlineManager, type QueryKey } from "@tanstack/react-query";
 
 import type { Bracket } from "./money";
@@ -44,8 +45,8 @@ export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.rep
 export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string; /** The version of their picture at kipitid. */ picture?: string; /** Their id at kipitid, to draw their avatar from. */ avatarId?: string };
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
- * kipitid. */
-export type AuthState = AccountsState<User> & { oidc?: string; account?: string };
+ * kipitid, theme the look kipitid's admin has kipitspend take, unset for its own. */
+export type AuthState = AccountsState<User> & { oidc?: string; account?: string; theme?: AppTheme };
 
 export type Kind = "expense" | "income";
 
