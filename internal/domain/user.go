@@ -18,6 +18,8 @@ type User struct {
 	KipitidBanned     bool       `json:"-"`
 	// Picture is the version of their picture at kipitid, which serves it; "" for none.
 	Picture string `json:"picture,omitempty"`
+	// AvatarID is their id at kipitid, which their generated avatar is drawn from in every app; "" for none.
+	AvatarID string `json:"avatarId,omitempty"`
 	// HomeCurrency is the ISO 4217 code totals are in.
 	HomeCurrency string `json:"homeCurrency"`
 	// TimeZone is the IANA zone the user's today is in, "" until the app tells it.

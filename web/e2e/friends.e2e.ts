@@ -4,7 +4,7 @@ import { expect, home, mainNav, navTo, openSwitcher, test } from "./fixtures";
 
 // Connected to kipitid, only friends can be added to a space. The provider here (e2e/oidc.mjs) keeps no friends: the
 // API's answers stand in for a kipitid's; cmd/kipitspend's journeys test the server's side.
-type People = { id: string; name: string }[] | "loading";
+type People = { id: string; name: string; avatarId?: string }[] | "loading";
 
 test.use({ serviceWorkers: "block" }); // it would answer the requests page.route changes
 test.afterEach(async ({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
@@ -160,4 +160,20 @@ test("friends: a member's picture shows beside their name, the generated avatar 
   }
   await page.getByRole("option", { name: "Bo", exact: true }).click();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bo" }).locator("img")).toBeVisible();
+});
+
+test("friends: a generated avatar is drawn from the person's id at kipitid, the same in every app", async ({ page, account: _ }) => {
+  await connected(page, () => [
+    { id: "bo", name: "Bo", avatarId: "sub-1" },
+    { id: "cy", name: "Cy", avatarId: "sub-1" },
+    { id: "di", name: "Di" },
+  ]);
+  const dialog = await newSpace(page);
+  await dialog.getByLabel("Add a friend").click();
+  const face = (name: string) => page.getByRole("option", { name, exact: true }).locator("svg").first().innerHTML();
+  const bo = await face("Bo");
+  expect(await face("Cy")).toBe(bo);
+  expect(await face("Di")).not.toBe(bo);
+  await page.getByRole("option", { name: "Bo", exact: true }).click();
+  expect(await dialog.getByRole("listitem").filter({ hasText: "Bo" }).locator("svg").first().innerHTML()).toBe(bo);
 });

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"strings"
 	"testing"
@@ -235,5 +236,28 @@ func TestKipitidDatabaseNeedsKipitid(t *testing.T) {
 		if _, err := wire(t.Context(), cfg, w.app.st, quiet); err == nil || !strings.Contains(err.Error(), "kipitid") {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// People synced before kipitspend kept their id at kipitid get it at start: kipitid's sync brings only those who change.
+func TestAvatarsFilledAtStart(t *testing.T) {
+	w := connected(t)
+	ana := w.signIn("sub-ana", "Ana")
+	w.pull()
+	db, err := sql.Open("sqlite", w.app.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.ExecContext(t.Context(), "UPDATE users SET avatar_id = ''"); err != nil {
+		t.Fatal(err)
+	}
+	var u struct{ AvatarID string }
+	if want(t, "me", ana.do("GET", "/api/me", nil, &u), http.StatusOK); u.AvatarID != "" {
+		t.Fatalf("avatar id = %q", u.AvatarID)
+	}
+	w.app.restarted(t, withOIDC(w.k.Provider, false))
+	if want(t, "me", ana.do("GET", "/api/me", nil, &u), http.StatusOK); u.AvatarID != "sub-ana" {
+		t.Errorf("avatar id = %q", u.AvatarID)
 	}
 }

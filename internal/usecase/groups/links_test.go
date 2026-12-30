@@ -70,6 +70,7 @@ func TestShareLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.es[0].RecurringID = "r"
+	w.g.Members[0].Picture, w.g.Members[0].AvatarID = "p1", "sub-ana"
 	v, err := s.Shared(ctx, l.Token, "")
 	if err != nil || v.Group.Name != "Home" || len(v.Entries) != 1 || v.Summary.In != 500 || !v.ExpiresAt.Equal(l.ExpiresAt) {
 		t.Fatalf("shared %+v, %v", v, err)
@@ -81,8 +82,8 @@ func TestShareLinks(t *testing.T) {
 		t.Fatal("a bad month read")
 	}
 	for _, m := range v.Group.Members {
-		if m.UserID != "" {
-			t.Fatalf("an account id shows: %+v", m)
+		if m.UserID != "" || m.Picture != "" || m.AvatarID != "" {
+			t.Fatalf("who someone is shows: %+v", m)
 		}
 	}
 	if v.Entries[0].CreatedBy != "" || v.Entries[0].RecurringID != "" {

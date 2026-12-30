@@ -33,21 +33,24 @@ type Group struct {
 }
 
 // Member is a person of this instance (UserID) with a Role, or a guest (UserID "", no role), with their part: a
-// Weight among the members'. Name is the person's current name, or the guest's; Picture the person's (User.Picture).
+// Weight among the members'. Name is the person's current name, or the guest's; Picture and AvatarID
+// the person's (User).
 type Member struct {
-	ID      string `json:"id"`
-	UserID  string `json:"userId,omitempty"`
-	Name    string `json:"name"`
-	Picture string `json:"picture,omitempty"`
-	Role    Role   `json:"role,omitempty"`
-	Weight  int64  `json:"weight"`
+	ID       string `json:"id"`
+	UserID   string `json:"userId,omitempty"`
+	Name     string `json:"name"`
+	Picture  string `json:"picture,omitempty"`
+	AvatarID string `json:"avatarId,omitempty"`
+	Role     Role   `json:"role,omitempty"`
+	Weight   int64  `json:"weight"`
 }
 
 // Person is someone of this instance who can be made a member.
 type Person struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Picture string `json:"picture,omitempty"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Picture  string `json:"picture,omitempty"`
+	AvatarID string `json:"avatarId,omitempty"`
 }
 
 // GroupRepository keeps the shared spaces (a group is one). Every method takes the person asking, user: a space they

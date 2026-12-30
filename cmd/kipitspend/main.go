@@ -245,6 +245,11 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	if err := acc.InitAuth(ctx); err != nil {
 		return wired{}, err
 	}
+	if puller != nil { // the provider is kipitid
+		if err := st.People(cfg.OIDCIssuer).FillAvatars(ctx); err != nil {
+			return wired{}, err
+		}
+	}
 	disk := pictures.Dir(cfg.ReceiptsPath())
 	var photos domain.PictureStore = disk
 	if s := cfg.S3; s != nil {

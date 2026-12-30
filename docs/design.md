@@ -351,7 +351,8 @@ web/
   the blocks made there; lifting one takes connecting again.
 - Pictures are kipitid's: `users.picture` is the version of a person's, and kipitspend serves it to anyone signed in
   (`socialhttp`'s `ServePicture`). Without one, or without kipitid, the avatar is the generated one, a guest's always; a
-  share link carries no picture.
+  share link carries no picture. The avatar is drawn from `users.avatar_id`, the person's id at kipitid, for the same
+  one in every app; only kipitid's ids go there, never another provider's, and no share link carries it.
 - React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file (the overview's bars are plain CSS: no chart library), `@kipit-labs/accounts`, TanStack Query, react-router, react-i18next with
   `en.json` + `fr.json`, `lucide-react`.
 - PWA as kipitchat: manifest and icons, a hand-written service worker (`web/public/sw.js`): pages network first else

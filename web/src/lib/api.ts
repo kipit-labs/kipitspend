@@ -41,7 +41,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.replace(/^\/api/, ""), init);
 
 /** The account of the accounts module, with the currency its totals are in. */
-export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string; /** The version of their picture at kipitid. */ picture?: string };
+export type User = Account & { homeCurrency: string; /** IANA, "" until the app tells it. */ timeZone: string; /** The version of their picture at kipitid. */ picture?: string; /** Their id at kipitid, to draw their avatar from. */ avatarId?: string };
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
  * kipitid. */
@@ -163,7 +163,7 @@ const orNull = <T>(answer: Promise<T>): Promise<T | null> =>
   });
 
 /** Someone of this instance who can be made a member of a group. */
-export type Person = { id: string; name: string; picture?: string };
+export type Person = { id: string; name: string; picture?: string; avatarId?: string };
 
 /** Where a person's picture is, kipitid's served by the API; undefined without one, for the generated avatar. */
 export const pictureOf = (p: { id: string; picture?: string }) =>
@@ -177,7 +177,7 @@ export type Role = "owner" | "editor" | "viewer";
 export const ROLES: Role[] = ["owner", "editor", "viewer"];
 
 /** A person of this instance (userId) with their role, or a guest; their part is weight among the members'. */
-export type Member = { id: string; userId?: string; name: string; picture?: string; role?: Role; weight: number };
+export type Member = { id: string; userId?: string; name: string; picture?: string; avatarId?: string; role?: Role; weight: number };
 
 /** A common pot its members put money into and spend from, in currency. */
 export type Group = {
