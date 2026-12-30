@@ -26,6 +26,7 @@ import { SharedGroup } from "./features/groups/SharedGroup";
 import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
 import { Schedule } from "./features/recurring/Schedule";
+import { Theme } from "./features/layout/Theme";
 import { Me } from "./features/me/Me";
 import { Overview } from "./features/overview/Overview";
 import { Year } from "./features/overview/Year";
@@ -112,6 +113,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
+        <Theme />
         <TooltipProvider>
           <RouterProvider router={router} />
           <Toaster position="top-center" />

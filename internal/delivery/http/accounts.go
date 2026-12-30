@@ -47,15 +47,19 @@ func (a *API) mountAccounts(mux *http.ServeMux, s Services) {
 }
 
 // state adds to the module's the provider people sign in at (its issuer URL: the sign-in page names its host),
-// connected to kipitid, kipitid's account page, which links back here.
+// connected to kipitid, kipitid's account page, which links back here, and the theme kipitid has kipitspend wear.
 func (a *API) state(_ context.Context, st accounts.State[domain.User]) any {
 	out := struct {
 		accounts.State[domain.User]
-		OIDC    string `json:"oidc,omitempty"`
-		Account string `json:"account,omitempty"`
+		OIDC    string       `json:"oidc,omitempty"`
+		Account string       `json:"account,omitempty"`
+		Theme   client.Theme `json:"theme,omitzero"`
 	}{State: st, OIDC: a.cfg.OIDCIssuer}
 	if a.kipitid {
 		out.Account = strings.TrimSuffix(a.cfg.OIDCIssuer, "/") + "/account?" + url.Values{"from": {a.cfg.OIDCClientID}}.Encode()
+	}
+	if a.theme != nil {
+		out.Theme = a.theme()
 	}
 	return out
 }

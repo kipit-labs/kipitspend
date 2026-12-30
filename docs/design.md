@@ -349,6 +349,8 @@ web/
   or not: everyone's profile says it is private, so a block doesn't show. Alone there are no friends and no blocking:
   everyone is listed then, so someone missing from the list would know, and a space can be left. Leaving kipitid keeps
   the blocks made there; lifting one takes connecting again.
+- Theme: kipitspend has no setting of its own. The one kipitid's admin has it take (`Puller.Theme`, kept in memory) is in
+  `/api/auth/state`, and kipitidy's `themeCSS` puts it over `index.css`. The signed-out home page and the icons stay lime.
 - Pictures are kipitid's: `users.picture` is the version of a person's, and kipitspend serves it to anyone signed in
   (`socialhttp`'s `ServePicture`). Without one, or without kipitid, the avatar is the generated one, a guest's always; a
   share link carries no picture. The avatar is drawn from `users.avatar_id`, the person's id at kipitid, for the same

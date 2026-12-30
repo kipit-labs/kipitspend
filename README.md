@@ -194,6 +194,10 @@ People's kipitid pictures show too (kipitid 0.10.0 or later, for blocks as well)
 blocks nor pictures, so no Friends page, and lists everyone. The first start of a version that knows friends brings them
 from kipitid on its own; until that is done, the form says they are loading.
 
+kipitspend can wear kipitid's theme (0.12.0 or later): "Use this server's theme" on kipitspend, in Admin › Apps at
+kipitid, gives it the colours, corners, font and density set there, within 5 minutes and at the next page load. Off, or
+alone, it has its own.
+
 Once kipitid's sync wrote its database, kipitspend starts connected to kipitid only, until it leaves it.
 
 ### Leaving kipitid

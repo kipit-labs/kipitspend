@@ -73,3 +73,28 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await expect(page.getByRole("heading", { name: "Activité", level: 1 })).toBeFocused();
   await expect(page).toHaveTitle("Activité · kipitspend");
 });
+
+// The theme kipitid's admin has kipitspend take reaches every page, in both themes; the tests' provider isn't a kipitid
+// with one, so the state says it here.
+test.describe("with kipitid's theme", () => {
+  // No service worker: it would answer the request page.route changes.
+  test.use({ serviceWorkers: "block" });
+
+  test("the app wears it, signed out too", async ({ page }) => {
+    const button = page.getByRole("button", { name: "Sign in", exact: true });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/login");
+    await expect(button).toHaveCSS("background-color", "rgb(63, 98, 18)"); // kipitspend's own lime
+    await page.route("**/api/auth/state", async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), theme: { accent: "#4c6a92", accentDark: "#88c0d0", radius: "none" } } });
+    });
+    await page.reload();
+    await expect(button).toHaveCSS("background-color", "rgb(76, 106, 146)");
+    await expect(button).toHaveCSS("border-radius", "0px");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(button).toHaveCSS("background-color", "rgb(136, 192, 208)");
+    await expect(button).toHaveCSS("color", "rgb(22, 22, 26)");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+});
