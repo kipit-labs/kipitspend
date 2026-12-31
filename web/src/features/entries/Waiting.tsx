@@ -63,7 +63,7 @@ export function Waiting({ space }: { space?: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate">{w.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {[formatDate(w.body.date, i18n.language), w.space.name].filter(Boolean).join(" · ")}
+                    {[formatDate(w.body.date, i18n.language), w.space.name].filter(Boolean).join("\u2003")}
                   </p>
                   <p className={cls("text-sm", w.error ? "text-destructive" : "text-muted-foreground")}>{status(w)}</p>
                   {w.error && (

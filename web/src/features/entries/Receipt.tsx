@@ -95,7 +95,7 @@ function Reading({ src, form, kept, onRead }: { src: string | Blob; kept: boolea
   const inForm = ({ total, date, text }: Found) => ({ text, amount: total === null ? undefined : formatInput(total, places, i18n.language), date: date ?? undefined });
   const read = useMutation({ meta: { error: false }, networkMode: "always", mutationFn: () => readReceipt(src, places, today()) });
   const found = read.data;
-  const what = found && [found.total !== null && formatMoney(found.total, form.currency, i18n.language), found.date && formatDate(found.date, i18n.language)].filter(Boolean).join(" · ");
+  const what = found && [found.total !== null && formatMoney(found.total, form.currency, i18n.language), found.date && formatDate(found.date, i18n.language)].filter(Boolean).join("\u2003");
   const same = found && (found.total === null || parseAmount(form.amount, places) === found.total) && (found.date === null || form.date === found.date);
   return (
     <div className="flex min-h-12 items-center gap-2 border-t px-3 py-1.5 text-sm">

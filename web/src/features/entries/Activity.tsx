@@ -175,7 +175,7 @@ function ByDay({ entries, categories, methods, onEdit }: ListProps) {
               {list.map((e) => {
                 const c = categories.get(e.categoryId);
                 // Under the label: the category when the note is the label, then the method.
-                const more = [e.note && c?.name, e.methodId && methods.get(e.methodId)?.name].filter(Boolean).join(" · ");
+                const more = [e.note && c?.name, e.methodId && methods.get(e.methodId)?.name].filter(Boolean).join("\u2003");
                 return (
                   <li key={e.id}>
                     <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left">

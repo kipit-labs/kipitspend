@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@kipit-labs/kipitidy/badge";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
@@ -50,7 +51,7 @@ export function CategoryRules({ space, canWrite }: { space: string; canWrite: bo
           <span className="font-medium">{r.note}</span>
           <span className="block text-sm text-muted-foreground">
             {c?.name}
-            {c?.archived && ` · ${t("categoryRules.archived")}`}
+            {c?.archived && <Badge variant="outline" className="ml-2">{t("categoryRules.archived")}</Badge>}
           </span>
         </span>
         {canWrite && (

@@ -106,7 +106,7 @@ test("groups: settings, then leaving", async ({ page, account: _ }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Our flat", level: 1 })).toBeVisible();
   await page.getByRole("radio", { name: "Members" }).click();
-  await expect(page.getByText("Ben · 75%")).toBeVisible();
+  await expect(page.getByText("Ben 75%")).toBeVisible();
 
   await page.getByRole("button", { name: "Space settings" }).click();
   await dialog.getByRole("button", { name: "Leave" }).click();
@@ -135,7 +135,7 @@ test("groups: a rule shares an expense by brackets", async ({ page, account: _, 
   await dialog.getByRole("checkbox", { name: "Preselected for new expenses" }).click();
   await dialog.getByRole("button", { name: "Save the rule" }).click();
   const rules = dialog.getByRole("list", { name: "Rules" });
-  await expect(rules).toContainText("50% up to €25.00 · 100% above");
+  await expect(rules).toContainText("50% up to €25.00, 100% above");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
 

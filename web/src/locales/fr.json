@@ -329,7 +329,7 @@
       "month_other": "Tous les {{count}} mois"
     },
     "paused": "En pause",
-    "nextOn": "prochaine le {{date}}",
+    "nextOn": "Prochaine le {{date}}",
     "active": "{{name}} active",
     "monthly": "Par mois, environ",
     "dailyRateNow": "Soit {{amount}} aujourd'hui. Chaque opération prend le taux de sa date, sauf si vous en saisissez un pour toutes.",

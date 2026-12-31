@@ -25,7 +25,7 @@ test("import: columns, check, duplicates, guesses, export", async ({ page, accou
   await page.getByRole("button", { name: "Next" }).click();
 
   await expect(page.getByRole("heading", { name: "Check" })).toBeVisible();
-  await expect(page.getByText("2 new · 0 already there")).toBeVisible();
+  await expect(page.getByText("2 new 0 already there")).toBeVisible();
   await expect(page.getByText("+€1,800.00")).toBeVisible();
   await page.getByRole("combobox", { name: "Category, line 2" }).click();
   await page.getByRole("option", { name: "Food" }).click();
@@ -34,7 +34,7 @@ test("import: columns, check, duplicates, guesses, export", async ({ page, accou
 
   await page.getByRole("button", { name: "Import another file" }).click();
   await pick(page, "bank.csv", header + "02/11/2026;CB 1234 BAKERY;-3,50\n05/11/2026;SALARY;1 800,00\n");
-  await expect(page.getByText("0 new · 2 already there")).toBeVisible();
+  await expect(page.getByText("0 new 2 already there")).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("combobox", { name: "Dates are" })).toHaveText("Day first (02/11/2026)");
   await page.getByRole("button", { name: "Next" }).click();

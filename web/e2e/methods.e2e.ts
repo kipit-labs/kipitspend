@@ -23,7 +23,7 @@ test("payment methods: add, use on an entry, rename, archive", async ({ page, ac
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   // A cell on desktop, after the category on phones.
-  await expect(page.getByText(/^(Food · )?Card$/).filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByText(/^(Food\s)?Card$/).filter({ visible: true })).toHaveCount(1);
 
   await navTo(page, "Settings");
   await page.getByRole("button", { name: "Rename Cash" }).click();

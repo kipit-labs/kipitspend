@@ -56,7 +56,7 @@ export function Check({
         </h2>
         {checked.isSuccess && (
           <p className="text-sm text-muted-foreground">
-            {t("import.count", { count: rows.length - dups })} · {t("import.duplicates", { count: dups })}
+            {t("import.count", { count: rows.length - dups })}&emsp;{t("import.duplicates", { count: dups })}
           </p>
         )}
       </div>
