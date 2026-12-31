@@ -6,7 +6,7 @@ import { expect, home, mainNav, navTo, test } from "./fixtures";
 // pages and the space switcher under More. Each page names the tab and takes the focus to its heading.
 test("the shell leads to every page in both layouts", async ({ page, account: _, phone }) => {
   await expect(home(page)).toBeVisible();
-  await expect(page).toHaveTitle("Overview · kipitspend");
+  await expect(page).toHaveTitle("Overview");
   const tabs = mainNav(page).getByRole("link");
   if (phone) {
     await expect(tabs).toHaveText(["Overview", "Activity", "Budgets"]);
@@ -18,7 +18,7 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
   for (const name of ["Activity", "Budgets", "Recurring", "Categories", "Import and export"]) {
     await navTo(page, name);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeFocused();
-    await expect(page).toHaveTitle(`${name} · kipitspend`);
+    await expect(page).toHaveTitle(`${name}`);
     if (!phone) await expect(mainNav(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
   }
   await navTo(page, "Settings");
@@ -68,10 +68,10 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Aperçu", level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle("Aperçu · kipitspend");
+  await expect(page).toHaveTitle("Aperçu");
   await page.getByRole("navigation", { name: "Principal", exact: true }).getByRole("link", { name: "Activité", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Activité", level: 1 })).toBeFocused();
-  await expect(page).toHaveTitle("Activité · kipitspend");
+  await expect(page).toHaveTitle("Activité");
 });
 
 // The theme kipitid's admin has kipitspend take reaches every page, in both themes; the tests' provider isn't a kipitid
