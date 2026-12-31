@@ -8,6 +8,7 @@ import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { DateField } from "@kipit-labs/kipitidy/date-field";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
+import { MetaItem } from "@kipit-labs/kipitidy/meta";
 import {
   ResponsiveSheet,
   ResponsiveSheetContent,
@@ -26,7 +27,7 @@ import { ulid } from "@/lib/ulid";
 import { formatDate, today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { useFocusBack } from "@/lib/focusBack";
-import { categoryIcon } from "@/lib/icons";
+import { categoryIcon, methodIcon } from "@/lib/icons";
 import { convert, digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { cls } from "@/lib/cls";
 import { ruleFor } from "@/features/categories/ruleFor";
@@ -327,7 +328,7 @@ function Fields({ entry, template, draft, repeat, close }: Omit<SheetProps, "tri
           label={t("entry.method")}
           value={v.methodId || "none"}
           onValueChange={(m) => setV({ ...v, methodId: m === "none" ? "" : m })}
-          options={[{ value: "none", label: t("entry.noMethod") }, ...methodChoices.map((m) => ({ value: m.id, label: m.name }))]}
+          options={[{ value: "none", label: t("entry.noMethod") }, ...methodChoices.map((m) => ({ value: m.id, label: <MetaItem icon={methodIcon(m.icon)} className="gap-2 [&>svg]:size-4">{m.name}</MetaItem> }))]}
         />
       )}
 

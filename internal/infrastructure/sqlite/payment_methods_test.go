@@ -15,7 +15,7 @@ func TestPaymentMethods(t *testing.T) {
 	ctx := context.Background()
 	s := newStore(t)
 	a, b := newOwner(t, s, "a@b.c"), newOwner(t, s, "b@b.c")
-	card, err := s.CreateMethod(ctx, a.ID, domain.PaymentMethod{Name: "Carte"})
+	card, err := s.CreateMethod(ctx, a.ID, domain.PaymentMethod{Name: "Carte", Icon: "credit-card"})
 	if err != nil || card.ID == "" || card.Position != 0 {
 		t.Fatalf("created %+v, %v", card, err)
 	}
@@ -33,7 +33,7 @@ func TestPaymentMethods(t *testing.T) {
 	if _, err := s.GetMethod(ctx, b.ID, card.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("b reads a's: %v", err)
 	}
-	card.Name, card.Archived = "Visa", true
+	card.Name, card.Icon, card.Archived = "Visa", "wallet", true
 	if err := s.UpdateMethod(ctx, b.ID, card); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("b edits a's: %v", err)
 	}

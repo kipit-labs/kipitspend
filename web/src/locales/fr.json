@@ -227,7 +227,7 @@
     "name": "Nouveau moyen de paiement",
     "newName": "Nouveau nom pour {{name}}",
     "add": "Ajouter",
-    "rename": "Renommer {{name}}",
+    "edit": "Modifier {{name}}",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "archive": "Archiver {{name}}",
@@ -237,6 +237,10 @@
     "archived_other": "{{count}} archivés"
   },
   "icons": {
+    "credit-card": "Carte",
+    "banknote": "Espèces",
+    "wallet": "Portefeuille",
+    "ticket": "Titre-restaurant",
     "utensils": "Couverts",
     "coffee": "Café",
     "shopping-cart": "Caddie",

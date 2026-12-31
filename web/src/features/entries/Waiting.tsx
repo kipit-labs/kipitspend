@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { focusHeading } from "@kipit-labs/kipitidy/page-focus";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 
 import { ApiError } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -62,9 +63,10 @@ export function Waiting({ space }: { space?: string }) {
               <li key={w.id} className="flex items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate">{w.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {[formatDate(w.body.date, i18n.language), w.space.name].filter(Boolean).join("\u2003")}
-                  </p>
+                  <Meta>
+                    <MetaItem>{formatDate(w.body.date, i18n.language)}</MetaItem>
+                    {w.space.name && <MetaItem>{w.space.name}</MetaItem>}
+                  </Meta>
                   <p className={cls("text-sm", w.error ? "text-destructive" : "text-muted-foreground")}>{status(w)}</p>
                   {w.error && (
                     <div className="mt-2 flex gap-2">

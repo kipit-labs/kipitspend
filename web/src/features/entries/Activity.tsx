@@ -7,6 +7,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
@@ -14,6 +15,7 @@ import { TopBar } from "@/features/layout/TopBar";
 import { api, keepInSpace, type Category, type Entry, type Kind, type PaymentMethod, type Totals } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, thisMonth } from "@/lib/dates";
+import { methodIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
 import { AddEntry } from "./AddEntry";
@@ -126,6 +128,7 @@ function EntryTable({ entries, categories, methods, onEdit }: ListProps) {
       <TableBody>
         {entries.map((e) => {
           const c = categories.get(e.categoryId);
+          const method = methods.get(e.methodId ?? "");
           return (
             <TableRow key={e.id}>
               <TableCell className="text-muted-foreground">{formatDate(e.date, i18n.language)}</TableCell>
@@ -142,7 +145,7 @@ function EntryTable({ entries, categories, methods, onEdit }: ListProps) {
                   {c?.name}
                 </span>
               </TableCell>
-              <TableCell className="text-muted-foreground">{e.methodId && methods.get(e.methodId)?.name}</TableCell>
+              <TableCell className="text-muted-foreground">{method && <MetaItem icon={methodIcon(method.icon)}>{method.name}</MetaItem>}</TableCell>
               <TableCell className="text-right">
                 <AmountWithHome entry={e} />
               </TableCell>
@@ -175,7 +178,8 @@ function ByDay({ entries, categories, methods, onEdit }: ListProps) {
               {list.map((e) => {
                 const c = categories.get(e.categoryId);
                 // Under the label: the category when the note is the label, then the method.
-                const more = [e.note && c?.name, e.methodId && methods.get(e.methodId)?.name].filter(Boolean).join("\u2003");
+                const category = e.note && c?.name;
+                const method = methods.get(e.methodId ?? "");
                 return (
                   <li key={e.id}>
                     <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 p-3 text-left">
@@ -186,7 +190,12 @@ function ByDay({ entries, categories, methods, onEdit }: ListProps) {
                           <RecurringMark entry={e} />
                           <ReceiptMark entry={e} />
                         </span>
-                        {more && <span className="block truncate text-xs text-muted-foreground">{more}</span>}
+                        {(category || method) && (
+                          <Meta>
+                            {category && <MetaItem>{category}</MetaItem>}
+                            {method && <MetaItem icon={methodIcon(method.icon)}>{method.name}</MetaItem>}
+                          </Meta>
+                        )}
                       </span>
                       <AmountWithHome entry={e} />
                     </button>

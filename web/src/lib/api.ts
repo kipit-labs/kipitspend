@@ -106,7 +106,7 @@ export type Entry = EntryInput & {
 };
 
 /** How a person pays: a card, cash, an account. Archived, it leaves the choices but stays on its entries. */
-export type PaymentMethod = { id: string; name: string; position: number; archived: boolean };
+export type PaymentMethod = { id: string; name: string; icon: string; position: number; archived: boolean };
 
 export type Unit = "day" | "week" | "month";
 
@@ -380,7 +380,7 @@ export const api = {
   shared: (token: string, month: string) => request<SharedGroup>(`/shared/${encodeURIComponent(token)}?month=${month}`),
 
   methods: () => request<PaymentMethod[]>("/payment-methods"),
-  createMethod: (name: string) => request<PaymentMethod>("/payment-methods", json("POST", { name })),
-  updateMethod: (id: string, m: Partial<Pick<PaymentMethod, "name" | "archived">>) =>
+  createMethod: (m: Pick<PaymentMethod, "name" | "icon">) => request<PaymentMethod>("/payment-methods", json("POST", m)),
+  updateMethod: (id: string, m: Partial<Pick<PaymentMethod, "name" | "icon" | "archived">>) =>
     request<PaymentMethod>(`/payment-methods/${id}`, json("PATCH", m)),
 };

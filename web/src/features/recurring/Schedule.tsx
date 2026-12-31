@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 
 import { TopBar } from "@/features/layout/TopBar";
@@ -70,11 +71,10 @@ export function Schedule() {
           <CategoryIcon category={category} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{name}</p>
-            <p className="text-sm text-muted-foreground">
-              {t(`recurring.everyN.${r.unit}`, { count: r.every })}
-              {"\u2003"}
-              <span className="inline-block">{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</span>
-            </p>
+            <Meta className="text-sm">
+              <MetaItem>{t(`recurring.everyN.${r.unit}`, { count: r.every })}</MetaItem>
+              <MetaItem>{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</MetaItem>
+            </Meta>
           </div>
           <Amount entry={r} />
         </div>

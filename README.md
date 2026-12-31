@@ -309,8 +309,8 @@ catalogs.
 | POST | `/api/spaces/{space}/imports` | session | `{rows, headerKey?, mapping?}`: stores the rows that aren't duplicates, all or none (a bad row: its code with `params.row`), keeps the mapping. `{imported, skipped}`. |
 | GET | `/api/imports/mappings/{key}` | session | The mapping kept for a header line. |
 | GET | `/api/spaces/{space}/export.csv` | session | Every entry: date, kind, amount, currency, home amount, rate, category, note, method. |
-| GET POST | `/api/payment-methods` | session | Your methods; `{name}` adds one. |
-| PATCH | `/api/payment-methods/{id}` | session | `{name?, archived?}`. |
+| GET POST | `/api/payment-methods` | session | Your methods; `{name, icon?}` adds one: `credit-card` (unless told), `banknote`, `landmark`, `smartphone`, `wallet` or `ticket`. |
+| PATCH | `/api/payment-methods/{id}` | session | `{name?, icon?, archived?}`. |
 | GET | `/api/people` | session | Who you can make a member of a shared space: `{id, name}`. Connected to kipitid, your friends (`friends_loading` until its first sync is done); otherwise everyone. |
 | GET | `/api/social/connections` | session | Connected to kipitid only, as the rest of `/api/social` but the pictures: `{friends, incoming, outgoing}`, each `{id, name, picture?}`. |
 | GET | `/api/social/people/{id}` | session | Someone by the id in their link: `{user: {id, name, picture?}, relation}`; `visibility` and `canView` are the shared module's and say the same of everyone. |

@@ -1,12 +1,13 @@
 import { expect, navTo, test } from "./fixtures";
 
-// A person names how they pay in Settings, picks Card on an entry from Add and sees it in Activity; then renames Cash
+// A person names how they pay in Settings, with an icon for each, picks Card on an entry from Add and sees it in Activity; then changes Cash
 // and archives it.
 test("payment methods: add, use on an entry, rename, archive", async ({ page, account: _ }) => {
   await navTo(page, "Settings");
   await expect(page.getByRole("heading", { name: "Payment methods" })).toBeVisible();
   for (const name of ["Card", "Cash"]) {
     await page.getByLabel("New payment method").fill(name);
+    await page.getByRole("radiogroup", { name: "Icon" }).getByRole("radio", { name }).click();
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByRole("button", { name: `Archive ${name}` })).toBeVisible();
   }
@@ -26,9 +27,15 @@ test("payment methods: add, use on an entry, rename, archive", async ({ page, ac
   await expect(page.getByText(/^(Food\s)?Card$/).filter({ visible: true })).toHaveCount(1);
 
   await navTo(page, "Settings");
-  await page.getByRole("button", { name: "Rename Cash" }).click();
+  await page.getByRole("button", { name: "Edit Cash" }).click();
+  const row = page.getByRole("listitem").filter({ has: page.getByLabel("New name for Cash") });
+  await expect(row.getByRole("radio", { name: "Cash" })).toBeChecked();
+  await row.getByRole("radio", { name: "Wallet" }).click();
   await page.getByLabel("New name for Cash").fill("Coins");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Coins" }).click();
+  await expect(page.getByRole("radio", { name: "Wallet", checked: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Archive Coins" }).click();
   await expect(page.getByText("1 archived")).toBeVisible();
   await expect(page.getByRole("button", { name: "Archive Coins" })).toBeHidden();
