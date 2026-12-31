@@ -641,7 +641,8 @@
     "starting": "Getting the demo ready…",
     "failed": "The demo couldn't start: {{error}}",
     "unsupported": "this browser window doesn't allow service workers. Try outside private browsing.",
-    "stuck": "this browser is stuck on an earlier visit. Quit it, open it again and come back."
+    "stuck": "this browser is stuck on an earlier visit. Quit it, open it again and come back.",
+    "noPasskey": "Not in the demo: a passkey would stay on your device once this account is gone."
   },
   "home": {
     "meta": {
