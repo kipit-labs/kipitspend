@@ -22,7 +22,7 @@ const (
 	public access = iota
 	member        // any signed-in user
 	admin
-	// agent is MCP: for an agent's token alone, a session is no way in.
+	// agent is MCP, for an agent's token alone, or a route for another app's pass: a session is no way in.
 	agent
 	// A route of a space: any member of it may call it, and in a shared space, with this role at least.
 	viewer
@@ -149,6 +149,9 @@ var ownRoutes = map[string]access{
 	"POST /api/spaces/{space}/links":                    owner,
 	"DELETE /api/spaces/{space}/links/{link}":           owner,
 	"GET /api/shared/{token}":                           public,
+	"GET /api/world/v1/app":                             public,
+	"GET /api/world/v1/spaces/{kipitid}/money":          agent,
+	"POST /api/world/v1/spaces/{kipitid}/expenses":      agent,
 }
 
 // The social module's routes are all listed, so one it adds can't go unchecked.
@@ -170,7 +173,7 @@ func split(route string) (method, path string) {
 
 func path(pattern string) string {
 	return strings.NewReplacer("{id}", "01JDZ0000000000000000000ZZ", "{sid}", "01JDZ0000000000000000000ZX", "{group}", "admin",
-		"{user}", "01JDZ0000000000000000000ZY", "{space}", "01JDZ0000000000000000000ZW", "{code}", "NOSUCHCODE").Replace(pattern)
+		"{user}", "01JDZ0000000000000000000ZY", "{space}", "01JDZ0000000000000000000ZW", "{code}", "NOSUCHCODE", "{kipitid}", "nope").Replace(pattern)
 }
 
 // Signed out, only public routes answer; members are refused admin routes. Connected to kipitid and

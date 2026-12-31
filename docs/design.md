@@ -315,6 +315,16 @@ Connected, a shared space can be kipitid's: `spaces.kipitid_space` is its id the
   goes. A space missing from a snapshot is kept. One nobody here is in any more keeps its money while kipitid has it.
 - Deleting an account here doesn't take the person out of kipitid's spaces: they are in them when they sign in again.
 
+### Answering other kipit apps
+`/api/world/v1/` (`internal/delivery/http/world.go`) is for other apps' servers, apart from the app's own API, which can go on
+changing. kipitid's pass is the only credential: checked by `client.VerifyPass`, then the person is the account of its
+subject, refused when banned, and the space is found by its id at kipitid among theirs. From there `groups.Service` answers
+under the same rules as the pages. A pass to read adds nothing. Looking at a space not used here yet leaves it waiting.
+
+- It says what a card and a short form need (`groups.Money`), no entry, email or user id.
+- `AddExpense` shares as the form does at first: everyone, by the default rule. The rest is done in kipitspend.
+- A write is logged with the calling app's client id; the entry is the person's.
+
 ## Architecture
 
 Same layers and rules as kipitchat (see `AGENTS.md`): dependencies point inward, enforced by depguard.

@@ -124,6 +124,13 @@ does.
 | `update_entry` | write | Changes an entry of your personal space. |
 | `update_shared_entry` | write | Changes an entry of a shared space. |
 
+## Other kipit apps
+
+Connected to kipitid, a kipit app such as kipitogether can show a shared space's money and add an expense to it, once an
+admin lets it at kipitid (Sign-in › Manage apps › "Use other apps": *See*, or *See and change*). It asks with a pass,
+signed by kipitid for one person, kipitspend and 5 minutes, and gets no more than that person could see or do here: a space they
+aren't in is `404`, a viewer adds nothing, someone banned is refused. The log says which app added an expense.
+
 ## Configuration
 
 Environment variables, all optional:
@@ -298,6 +305,9 @@ catalogs.
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, changing the email, second factors, passkeys, sessions, invites, members, the audit log. |
 | PATCH | `/api/me` | session | The module's `{name?, language?}`, plus `homeCurrency` (only before the first entry: `home_currency_locked`) and `timeZone` (IANA). |
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
+| GET | `/api/world/v1/app` | none | Connected to kipitid only, as the rest of `/api/world/v1`: `{"app": "kipitspend"}`, for a kipit app that knows this one by its client id alone. |
+| GET | `/api/world/v1/spaces/{kipitid}/money` | [pass](#other-kipit-apps) | A shared space by its id at kipitid: `{space, currency, budget, spent, canAdd, members, categories}`; `space` is its id here, a member `{id, name, me?, balance}`, a category `{id, name}`. |
+| POST | `/api/world/v1/spaces/{kipitid}/expenses` | pass, to write | `{date, amount, categoryId, note?, paidBy?, key?}` → `201`: an expense for everyone, by the space's default rule if it has one, paid by the person unless `paidBy` names another member. |
 | GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`) and `waiting` for one made in another kipit app and not used here yet; POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
 | GET | `/api/spaces/{space}/year` | session | `?year=YYYY`: the year's income and spending, by month and by category, each with `before`, the year before's; `comparedTo` is the last day counted of that one, today's while the year runs. |

@@ -27,3 +27,9 @@ func (s *Service) Access(ctx context.Context, me domain.User, id string) (domain
 	sp, err := s.repo.GetSpace(ctx, me.ID, id)
 	return domain.Access{Space: sp, User: me}, err
 }
+
+// AccessKipitid is Access for kipitid's id of the space.
+func (s *Service) AccessKipitid(ctx context.Context, me domain.User, kipitid string) (domain.Access, error) {
+	sp, err := s.repo.GetKipitidSpace(ctx, me.ID, kipitid)
+	return domain.Access{Space: sp, User: me}, err
+}

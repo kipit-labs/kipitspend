@@ -61,6 +61,9 @@ type Services struct {
 	Theme func() client.Theme
 	// MCP serves AI agents their tools, once the accounts module let them in.
 	MCP http.Handler
+	// Person is the account of kipitid's subject here, for its passes (world.go): nil when not connected to it, and the
+	// routes that take them aren't served.
+	Person func(ctx context.Context, subject string) (domain.User, error)
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
 	Kipitid bool
 }
@@ -100,6 +103,9 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountImports(mux, s.Imports)
 	a.mountMethods(mux, s.Methods)
 	a.mountGroups(mux, s.Groups)
+	if s.Person != nil {
+		a.mountWorld(mux, s)
+	}
 	so := socialhttp.Options{Picture: s.Picture,
 		CurrentUser: func(r *http.Request) (string, bool) { id := a.me(r).ID; return id, id != "" },
 		WriteError:  func(w http.ResponseWriter, _ *http.Request, err error) { a.fail(w, err) }}
