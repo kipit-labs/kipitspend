@@ -72,8 +72,8 @@ export function Schedule() {
             <p className="truncate font-medium">{name}</p>
             <p className="text-sm text-muted-foreground">
               {t(`recurring.everyN.${r.unit}`, { count: r.every })}
-              {" · "}
-              {r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}
+              {"\u2003"}
+              <span className="inline-block">{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</span>
             </p>
           </div>
           <Amount entry={r} />

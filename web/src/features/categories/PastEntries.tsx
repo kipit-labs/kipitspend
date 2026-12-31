@@ -63,7 +63,7 @@ export function PastEntries({ space, onClose }: { space: string; onClose: () => 
                 <CheckboxField
                   className="min-w-0 flex-1"
                   label={<span className="min-w-0 break-words">{p.note}</span>}
-                  description={`${formatDate(p.date, i18n.language)} · ${cats.get(p.from)?.name} → ${cats.get(p.to)?.name}`}
+                  description={`${formatDate(p.date, i18n.language)}\u2003${cats.get(p.from)?.name} → ${cats.get(p.to)?.name}`}
                   checked={on(p)}
                   onCheckedChange={(v) => setTicked({ ...ticked, [p.entryId]: v })}
                 />

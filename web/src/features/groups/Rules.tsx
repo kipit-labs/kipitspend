@@ -81,7 +81,7 @@ export function Rules({ group: g }: { group: Group }) {
   );
 }
 
-/** A rule's brackets as a sentence: "50 % up to €25.00 · 100 % above". */
+/** A rule's brackets as a sentence: "50 % up to €25.00, 100 % above". */
 export function RuleText({ brackets, currency }: { brackets: Bracket[]; currency: string }) {
   const { t, i18n } = useTranslation();
   return brackets
@@ -90,7 +90,7 @@ export function RuleText({ brackets, currency }: { brackets: Bracket[]; currency
       if (b.upTo) return t("rules.upTo", { percent: p, amount: formatMoney(b.upTo, currency, i18n.language) });
       return i ? t("rules.above", { percent: p }) : p;
     })
-    .join(" · ");
+    .join(", ");
 }
 
 /** Edits a rule: its name, its brackets (each up to an amount, the last one with no limit) and whether it's

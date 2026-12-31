@@ -98,8 +98,8 @@ function Row({ template: r, category, canWrite, to }: { template: Template; cate
         <span className="block truncate">{name}</span>
         <span className="block text-xs text-muted-foreground">
           {t(`recurring.everyN.${r.unit}`, { count: r.every })}
-          {" · "}
-          {r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}
+          {"\u2003"}
+          <span className="inline-block">{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</span>
         </span>
       </Link>
       <span className={cls("font-medium whitespace-nowrap tabular-nums", r.kind === "income" && "text-primary")}>

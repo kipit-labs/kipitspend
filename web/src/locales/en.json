@@ -314,7 +314,7 @@
       "month_other": "Every {{count}} months"
     },
     "paused": "Paused",
-    "nextOn": "next {{date}}",
+    "nextOn": "Next {{date}}",
     "active": "{{name}} active",
     "monthly": "A month, about",
     "dailyRateNow": "Now {{amount}}. Each entry takes its date's rate, unless you type one for all.",

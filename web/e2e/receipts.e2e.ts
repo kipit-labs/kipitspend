@@ -145,7 +145,7 @@ test("receipts: the total and date are read from the photo", async ({ page, acco
   await expect(said).toContainText("Filled in from the receipt", { timeout: 30_000 });
   expect(sent, "the photo stays on the device").toEqual([]);
   await expect(dialog(page).getByLabel("Amount")).toHaveValue("99.54");
-  await expect(said).toContainText("€99.54 · Sep 1, 2026");
+  await expect(said).toContainText("€99.54 Sep 1, 2026");
 
   await dialog(page).getByLabel("Amount").fill("90");
   await expect(said).toContainText("On the receipt, not in the form");

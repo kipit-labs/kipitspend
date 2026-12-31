@@ -63,7 +63,7 @@ export function SharedGroup() {
           <ul aria-label={t("rules.title")} className="space-y-1 text-sm text-muted-foreground">
             {rules.map((r) => (
               <li key={r.id}>
-                <span className="font-medium text-foreground">{r.name}</span> · <RuleText brackets={r.brackets} currency={g.currency} />
+                <span className="font-medium text-foreground">{r.name}</span>&emsp;<RuleText brackets={r.brackets} currency={g.currency} />
               </li>
             ))}
           </ul>

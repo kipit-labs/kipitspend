@@ -172,7 +172,7 @@ export function Activity({ group: g, entries, summary: s, categories: cs, rules,
                             <RecurringMark entry={e} to={onEdit ? undefined : `/spaces/${g.id}`} />
                             <ReceiptMark entry={e} space={onEdit ? undefined : g.id} />
                           </span>
-                          <span className="block truncate text-sm text-muted-foreground">{detail.filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-sm text-muted-foreground">{detail.filter(Boolean).join("\u2003")}</span>
                         </span>
                         <span className={cls("font-medium whitespace-nowrap tabular-nums", e.kind === "put_in" && "text-primary")}>
                           {e.kind === "spent" ? "−" : e.kind === "put_in" ? "+" : ""}
