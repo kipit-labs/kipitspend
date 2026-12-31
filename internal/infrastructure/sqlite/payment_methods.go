@@ -20,18 +20,19 @@ type methodRow struct {
 	OwnerID   string
 	Name      string
 	NameKey   string
+	Icon      string
 	Position  int
 	Archived  bool
 	CreatedAt time.Time
 }
 
 func newMethodRow(owner string, m domain.PaymentMethod) methodRow {
-	return methodRow{ID: m.ID, OwnerID: owner, Name: m.Name, NameKey: strings.ToLower(m.Name), Position: m.Position,
+	return methodRow{ID: m.ID, OwnerID: owner, Name: m.Name, NameKey: strings.ToLower(m.Name), Icon: m.Icon, Position: m.Position,
 		Archived: m.Archived, CreatedAt: now()}
 }
 
 func (r methodRow) domain() domain.PaymentMethod {
-	return domain.PaymentMethod{ID: r.ID, Name: r.Name, Position: r.Position, Archived: r.Archived}
+	return domain.PaymentMethod{ID: r.ID, Name: r.Name, Icon: r.Icon, Position: r.Position, Archived: r.Archived}
 }
 
 func (s *Store) ListMethods(ctx context.Context, owner string) ([]domain.PaymentMethod, error) {
@@ -63,6 +64,6 @@ func (s *Store) CreateMethod(ctx context.Context, owner string, m domain.Payment
 
 func (s *Store) UpdateMethod(ctx context.Context, owner string, m domain.PaymentMethod) error {
 	r := newMethodRow(owner, m)
-	return affected(s.db.NewUpdate().Model(&r).Column("name", "name_key", "archived").
+	return affected(s.db.NewUpdate().Model(&r).Column("name", "name_key", "icon", "archived").
 		Where("id = ? AND owner_id = ?", m.ID, owner).Exec(ctx))
 }

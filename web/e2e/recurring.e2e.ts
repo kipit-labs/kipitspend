@@ -20,11 +20,12 @@ test("recurring: repeat from Add, pause, edit, delete", async ({ page, account: 
   await expect(page.getByRole("img", { name: "Recurring" }).filter({ visible: true })).toHaveCount(1);
 
   await navTo(page, "Recurring");
-  await expect(page.getByText(/^Every month\sNext /)).toBeVisible();
+  await expect(page.getByText("Every month", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Next /)).toBeVisible();
   await page.getByRole("switch", { name: "Rent active" }).click();
-  await expect(page.getByText("Every month Paused")).toBeVisible();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   await page.getByRole("switch", { name: "Rent active" }).click();
-  await expect(page.getByText(/^Every month\sNext /)).toBeVisible();
+  await expect(page.getByText(/^Next /)).toBeVisible();
 
   await page.getByRole("link", { name: /^Rent/ }).click();
   await expect(page.getByRole("heading", { name: "Rent", level: 1 })).toBeVisible();
@@ -46,7 +47,7 @@ test("recurring: repeat from Add, pause, edit, delete", async ({ page, account: 
   await dialog.getByRole("combobox", { name: "Period" }).click();
   await page.getByRole("option", { name: "weeks" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Every 2 weeks\sNext /)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Every 2 weeks" }).getByText(/^Next /)).toBeVisible();
   // −1000 a month, +1400 × 52 / 24.
   await expect(page.getByText("+€2,033.33")).toBeVisible();
   // The overview lists what comes next.

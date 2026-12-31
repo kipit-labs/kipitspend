@@ -312,7 +312,7 @@ internal/
     recurring/       templates and the due-entry job
     imports/         mappings, duplicates, category guess, export
     receipts/        the photos of receipts: who sees and changes them, the sweep of those no entry holds
-    methods/         payment methods: add, rename, archive
+    methods/         payment methods: add, rename, icon, archive
     users/           kipitspend's own profile rules (home currency, time zone, week start)
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
@@ -383,7 +383,7 @@ SQLite STRICT tables, TEXT ULID ids, UTC TEXT times, dates as `YYYY-MM-DD` TEXT,
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
 | `friendships` | user_a, user_b, requested_by, created_at, accepted_at | one row per pair, the lower id first; written by kipitid's sync; NULL `accepted_at`: a request. Kept when the app leaves kipitid, unused there |
 | `blocks` | blocker_id, blocked_id, created_at | one row per person blocking another; written by kipitid's sync, or here for an account not linked to it; still holds once the app left kipitid |
-| `payment_methods` | id, owner_id, name, name_key, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
+| `payment_methods` | id, owner_id, name, name_key, icon, position, archived, created_at | unique (owner_id, name_key); archived, never deleted: entries keep theirs |
 | `categories` | id, owner_id, kind (expense\|income), name, icon, colour, position, archived, is_other | unique (owner_id, kind, lower(name)) |
 | `entries` | id, owner_id, kind, date, amount, currency, rate, home_amount, category_id, note, note_key, method_id, recurring_id, group_id, paid_by, created_at, updated_at | index (owner_id, date); `note_key` is the normalized note (duplicates, guesses); unique (recurring_id, date); `group_id` and `paid_by` stay NULL in phase 1 |
 | `budgets` | id, owner_id, category_id (NULL = overall), month_limit | unique (owner_id, category_id) |

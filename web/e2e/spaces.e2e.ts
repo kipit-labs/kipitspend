@@ -23,7 +23,8 @@ test("spaces: a shared space's recurring, overview and budgets", async ({ page, 
   await expect(page.getByRole("list", { name: "Activity" }).getByText("Rent")).toBeVisible();
 
   await navTo(page, "Recurring");
-  await expect(page.getByText(/^Every month\sNext /)).toBeVisible();
+  await expect(page.getByText("Every month", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Next /)).toBeVisible();
   await page.getByRole("link", { name: /^Rent/ }).click();
   // The entry it made opens as the ledger has it, and leads back.
   await page.getByRole("button", { name: /−€900\.00$/ }).click();

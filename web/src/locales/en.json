@@ -220,7 +220,7 @@
     "name": "New payment method",
     "newName": "New name for {{name}}",
     "add": "Add",
-    "rename": "Rename {{name}}",
+    "edit": "Edit {{name}}",
     "save": "Save",
     "cancel": "Cancel",
     "archive": "Archive {{name}}",
@@ -229,6 +229,10 @@
     "archived_other": "{{count}} archived"
   },
   "icons": {
+    "credit-card": "Card",
+    "banknote": "Cash",
+    "wallet": "Wallet",
+    "ticket": "Voucher",
     "utensils": "Cutlery",
     "coffee": "Coffee",
     "shopping-cart": "Shopping cart",

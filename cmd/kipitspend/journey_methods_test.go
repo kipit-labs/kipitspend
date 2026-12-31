@@ -15,18 +15,20 @@ func TestJourneyMethods(t *testing.T) {
 	ana := app.join(t, adm, "ana@kipitspend.test", "Ana")
 
 	type method struct {
-		ID, Name string
-		Position int
-		Archived bool
+		ID, Name, Icon string
+		Position       int
+		Archived       bool
 	}
 	var card, cash method
 	want(t, "card", ana.do("POST", "/api/payment-methods", map[string]string{"name": " Card "}, &card), http.StatusCreated)
-	want(t, "cash", ana.do("POST", "/api/payment-methods", map[string]string{"name": "Cash"}, &cash), http.StatusCreated)
-	if card.Name != "Card" || cash.Position != 1 {
+	want(t, "cash", ana.do("POST", "/api/payment-methods", map[string]string{"name": "Cash", "icon": "banknote"}, &cash), http.StatusCreated)
+	if card.Name != "Card" || card.Icon != "credit-card" || cash.Icon != "banknote" || cash.Position != 1 {
 		t.Fatalf("created %+v %+v", card, cash)
 	}
 	want(t, "same name", ana.do("POST", "/api/payment-methods", map[string]string{"name": "CASH"}, nil), http.StatusConflict, "name_taken")
 	want(t, "no name", ana.do("POST", "/api/payment-methods", map[string]string{"name": " "}, nil), http.StatusBadRequest, "invalid_method")
+
+	want(t, "unknown icon", ana.do("POST", "/api/payment-methods", map[string]string{"name": "Gold", "icon": "gold"}, nil), http.StatusBadRequest, "invalid_method")
 
 	food := byName(t, mustCategories(t, ana), "expense", "Food")
 	in := map[string]any{"kind": "expense", "date": time.Now().UTC().Format(time.DateOnly), "amount": 900, "currency": "EUR",
@@ -69,10 +71,10 @@ func TestJourneyMethods(t *testing.T) {
 	}
 
 	want(t, "archive", ana.do("PATCH", "/api/payment-methods/"+card.ID, map[string]bool{"archived": true}, &card), http.StatusOK)
-	want(t, "rename", ana.do("PATCH", "/api/payment-methods/"+cash.ID, map[string]string{"name": "Coins"}, &cash), http.StatusOK)
+	want(t, "rename", ana.do("PATCH", "/api/payment-methods/"+cash.ID, map[string]string{"name": "Coins", "icon": "wallet"}, &cash), http.StatusOK)
 	want(t, "rename onto", ana.do("PATCH", "/api/payment-methods/"+cash.ID, map[string]string{"name": "card"}, nil), http.StatusConflict, "name_taken")
 	want(t, "list", ana.do("GET", "/api/payment-methods", nil, &list), http.StatusOK)
-	if len(list) != 2 || !list[0].Archived || list[0].Name != "Card" || list[1].Name != "Coins" || list[1].Archived {
+	if len(list) != 2 || !list[0].Archived || list[0].Name != "Card" || list[1].Name != "Coins" || list[1].Icon != "wallet" || list[1].Archived {
 		t.Fatalf("methods %+v", list)
 	}
 	ana.do("GET", ana.mine("/entries?q=lunch"), nil, &page)

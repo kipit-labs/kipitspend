@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
@@ -96,11 +97,10 @@ function Row({ template: r, category, canWrite, to }: { template: Template; cate
       <CategoryIcon category={category} />
       <Link to={to} className="min-w-0 flex-1">
         <span className="block truncate">{name}</span>
-        <span className="block text-xs text-muted-foreground">
-          {t(`recurring.everyN.${r.unit}`, { count: r.every })}
-          {"\u2003"}
-          <span className="inline-block">{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</span>
-        </span>
+        <Meta>
+          <MetaItem>{t(`recurring.everyN.${r.unit}`, { count: r.every })}</MetaItem>
+          <MetaItem>{r.paused ? t("recurring.paused") : t("recurring.nextOn", { date: formatDate(r.nextDate, i18n.language) })}</MetaItem>
+        </Meta>
       </Link>
       <span className={cls("font-medium whitespace-nowrap tabular-nums", r.kind === "income" && "text-primary")}>
         {r.kind === "income" ? "+" : "−"}

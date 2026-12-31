@@ -6,6 +6,7 @@ import "context"
 type PaymentMethod struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	Icon     string `json:"icon"` // a lucide icon's name
 	Position int    `json:"position"`
 	Archived bool   `json:"archived"`
 }
@@ -17,6 +18,6 @@ type PaymentMethodRepository interface {
 	GetMethod(ctx context.Context, owner, id string) (PaymentMethod, error)
 	// CreateMethod adds m last and returns it; ErrConflict for a name the owner has.
 	CreateMethod(ctx context.Context, owner string, m PaymentMethod) (PaymentMethod, error)
-	// UpdateMethod saves m's name and archived; ErrConflict for a name the owner has.
+	// UpdateMethod saves m's name, icon and archived; ErrConflict for a name the owner has.
 	UpdateMethod(ctx context.Context, owner string, m PaymentMethod) error
 }

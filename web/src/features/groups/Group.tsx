@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { StatCard } from "@kipit-labs/kipitidy/stat-card";
 
@@ -20,6 +21,7 @@ import { formatMoney } from "@/lib/money";
 import { AddGroupEntry } from "./AddGroupEntry";
 import { GroupSettings } from "./GroupSettings";
 import { GroupEntrySheet } from "./GroupEntrySheet";
+import { MemberAvatar } from "./MemberAvatar";
 import { Standing } from "./Standing";
 import { Members } from "./Members";
 import { kindIcon, membersById, useGroup, useGroupCategories, useGroupEntries, useGroupRules, useRole } from "./queries";
@@ -110,6 +112,12 @@ export function Activity({ group: g, entries, summary: s, categories: cs, rules,
   const fmt = (n: number) => formatMoney(n, g.currency, i18n.language);
   const mine = me ? g.members.findIndex((m) => m.userId === me) : -1;
   const name = (id?: string) => (!id ? t("groupEntry.pot") : g.members[mine]?.id === id ? t("groups.you") : (members.get(id)?.name ?? ""));
+  const who = (id: string, text: string) => (
+    <>
+      <MemberAvatar member={members.get(id) ?? { id }} className="size-4" />
+      {text}
+    </>
+  );
   const days = new Map<string, GroupEntry[]>();
   for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e]);
   return (
@@ -144,9 +152,9 @@ export function Activity({ group: g, entries, summary: s, categories: cs, rules,
                     e.kind === "spent" ? e.note || c?.name || t("groupEntry.kinds.spent") : e.note || t(`groupEntry.kinds.${e.kind}`);
                   const detail =
                     e.kind === "spent"
-                      ? [c?.name, e.memberId ? t("groupEntry.paidBy", { name: name(e.memberId) }) : t("groupEntry.fromPot"), e.ruleId && ruleName.get(e.ruleId)]
+                      ? [c?.name, e.memberId ? who(e.memberId, t("groupEntry.paidBy", { name: name(e.memberId) })) : t("groupEntry.fromPot"), e.ruleId && ruleName.get(e.ruleId)]
                       : e.kind === "put_in"
-                        ? [name(e.memberId)]
+                        ? [e.memberId ? who(e.memberId, name(e.memberId)) : name()]
                         : [`${name(e.memberId)} → ${name(e.toMemberId)}`];
                   const Row = onEdit ? "button" : "div";
                   return (
@@ -172,7 +180,11 @@ export function Activity({ group: g, entries, summary: s, categories: cs, rules,
                             <RecurringMark entry={e} to={onEdit ? undefined : `/spaces/${g.id}`} />
                             <ReceiptMark entry={e} space={onEdit ? undefined : g.id} />
                           </span>
-                          <span className="block truncate text-sm text-muted-foreground">{detail.filter(Boolean).join("\u2003")}</span>
+                          <Meta className="text-sm">
+                            {detail.filter(Boolean).map((d, i) => (
+                              <MetaItem key={i}>{d}</MetaItem>
+                            ))}
+                          </Meta>
                         </span>
                         <span className={cls("font-medium whitespace-nowrap tabular-nums", e.kind === "put_in" && "text-primary")}>
                           {e.kind === "spent" ? "−" : e.kind === "put_in" ? "+" : ""}
