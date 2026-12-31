@@ -336,7 +336,7 @@ web/
 
 ### Stack
 - Go 1.26, `net/http` ServeMux patterns, `log/slog`, `math/big` for conversions.
-- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
+- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations. The website's demo, the server built for the browser, takes `github.com/ncruces/go-sqlite3` instead (`driver_js.go`): modernc's doesn't build there.
 - Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
   `kipitid/client`. Who can be added to a shared space
   is decided in one place, `groups.Service.People`: friends when connected to kipitid, whose sync brings them,

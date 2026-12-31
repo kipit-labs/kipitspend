@@ -635,6 +635,13 @@
     "editor": "Editor",
     "viewer": "Viewer"
   },
+  "demo": {
+    "banner": "Demo with made-up money. It all runs in this tab, and reloading starts it over.",
+    "install": "Install kipitspend",
+    "starting": "Starting the demo: about 10 MB to download…",
+    "failed": "The demo couldn't start: {{error}}",
+    "unsupported": "this browser window doesn't allow service workers. Try outside private browsing."
+  },
   "home": {
     "meta": {
       "title": "kipitspend: where the money went, and who owes whom",

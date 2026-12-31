@@ -1,6 +1,8 @@
 .git
 **/node_modules
 web/dist
+web/pages
+web/src/demo/gen
 bin
 data
 .env

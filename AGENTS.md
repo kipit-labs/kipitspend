@@ -62,6 +62,10 @@ Design doc: `docs/design.md` — read before architectural changes. Roadmap in "
 - Sign-up is invite-only unless the hoster sets `KIPITSPEND_REGISTRATION_ENABLED`. The first account always needs the
   setup token.
 
+- The website's demo is this server built for WebAssembly (`cmd/kipitspend/demo_js.go`, `web/src/demo`): everything `wire()`
+  reaches must build with `GOOS=js GOARCH=wasm` (`make demo`). Never fake a route for it: its made-up money goes in
+  through the API (`web/src/demo/seed.ts`).
+
 ## Testing
 The tests are the safety net that lets agents change code: a change is done when `make cover`, `make e2e` and
 `make lint` pass, run, not assumed. Five layers, each one required for what it covers:
@@ -94,6 +98,6 @@ The tests are the safety net that lets agents change code: a change is done when
   retried away (`retries: 0`).
 
 ## Commands
-`make dev-api` / `make dev-web` / `make test` / `make cover` / `make e2e` / `make lint` / `make build` / `make docker`.
+`make dev-api` / `make dev-web` / `make demo` / `make e2e-demo` / `make test` / `make cover` / `make e2e` / `make lint` / `make build` / `make docker`.
 `go:embed` needs `web/dist`; make targets stub it via `ui-stub`. Run oxlint with `--threads 1` if it runs out of
 memory.

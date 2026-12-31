@@ -658,6 +658,13 @@
     "editor": "Éditeur",
     "viewer": "Lecteur"
   },
+  "demo": {
+    "banner": "Démo avec de l'argent inventé. Tout tourne dans cet onglet, et recharger la page repart de zéro.",
+    "install": "Installer kipitspend",
+    "starting": "La démo démarre : environ 10 Mo à télécharger…",
+    "failed": "La démo n'a pas pu démarrer : {{error}}",
+    "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée."
+  },
   "home": {
     "meta": {
       "title": "kipitspend : où passe l'argent, et qui doit combien à qui",

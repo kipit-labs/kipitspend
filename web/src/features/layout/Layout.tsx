@@ -13,6 +13,7 @@ import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
 import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
+import { DemoBanner } from "@/demo/DemoBanner";
 import { AddEntry } from "@/features/entries/AddEntry";
 import { useSendWaiting, useWaiting } from "@/features/entries/outbox";
 import { useCategories, useCategoryRules, useMethods } from "@/features/entries/queries";
@@ -113,6 +114,7 @@ export function Layout() {
       }
       footer={<UserMenu />}
     >
+      {import.meta.env.MODE === "demo" && <DemoBanner />}
       {/* Kept on screen so the change is read out; what the app showed stays, said to be maybe out of date. */}
       <p role="status" className="shrink-0 bg-muted text-center text-sm">
         {!online && <span className="block px-4 py-1.5">{t("errors.offlineStale")}</span>}
