@@ -80,7 +80,7 @@ test("friends: requests, by link, remove, block", async ({ page, account: _ }) =
   await connected(page, () => (relations.get(page)![BO] === "friends" ? [{ id: BO, name: "Bo" }] : []));
   await expect(mainNav(page).getByRole("link", { name: "Friends (1 request)" })).toBeVisible();
   await mainNav(page).getByRole("link", { name: /^Friends/ }).click();
-  await expect(page).toHaveTitle("Friends · kipitspend");
+  await expect(page).toHaveTitle("Friends");
   await page.getByRole("list", { name: "Friend requests" }).getByRole("button", { name: "Accept" }).click();
   await expect(page.getByRole("list", { name: "1 friend" }).getByRole("paragraph")).toHaveText("Bo");
   await expect(mainNav(page).getByRole("link", { name: "Friends", exact: true })).toBeVisible();
