@@ -64,10 +64,21 @@ test("closing a shared space's forms gives the focus back too", async ({ page, a
   const { members } = await (await page.request.get(`/api/spaces/${id}`)).json();
   await make(page, `/api/spaces/${id}/ledger`, { kind: "put_in", date, amount: 10000, note: "", memberId: members[0].id });
   await page.goto(`/spaces/${id}`);
-  await closes(page, page.getByRole("button", { name: "Space settings" }));
   await closes(page, page.getByRole("list", { name: "Activity" }).getByRole("button"));
-  await page.getByRole("radio", { name: "Members" }).click();
+  await page.getByRole("radio", { name: "Balances" }).click();
   await closes(page, page.getByRole("list", { name: "Closing" }).getByRole("button", { name: "Record" }));
+  await navTo(page, "Members");
+  await closes(page, page.getByRole("button", { name: "Add someone" }));
+  // Opened from a row's menu, a form gives it back to the menu's button.
+  const actions = page.getByRole("button", { name: "Actions for Ben" });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Change their part" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+  await navTo(page, "Settings");
+  await closes(page, page.getByRole("button", { name: "Change: Budget" }));
+  await closes(page, page.getByRole("button", { name: "Add a rule" }));
   await page.goto(`/spaces/${id}/recurring`);
   await closes(page, page.getByRole("button", { name: "New recurring entry" }));
 });

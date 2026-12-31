@@ -1,8 +1,7 @@
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Settings, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Wallet } from "lucide-react";
 import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
-import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { PageBody } from "@kipit-labs/kipitidy/top-bar";
@@ -19,14 +18,13 @@ import { categoryIcon } from "@/lib/icons";
 import { formatMoney } from "@/lib/money";
 
 import { AddGroupEntry } from "./AddGroupEntry";
-import { GroupSettings } from "./GroupSettings";
 import { GroupEntrySheet } from "./GroupEntrySheet";
 import { MemberAvatar } from "./MemberAvatar";
 import { Standing } from "./Standing";
 import { Members } from "./Members";
 import { kindIcon, membersById, useGroup, useGroupCategories, useGroupEntries, useGroupRules, useRole } from "./queries";
 
-type Tab = "activity" | "members";
+type Tab = "activity" | "balances";
 
 /** A shared space: what came in and went out, and its members. A viewer reads it; an editor adds and edits. */
 export function Group() {
@@ -41,7 +39,6 @@ export function Group() {
   const rules = useGroupRules(id).data ?? [];
   const [tab, setTab] = useState<Tab>("activity");
   const [sheet, setSheet] = useState<{ entry?: GroupEntry; start?: Partial<GroupEntryInput> }>();
-  const [settings, setSettings] = useState(false);
   const { canWrite } = useRole(g?.members);
   if (!g || !data) return <TopBar crumbs={[{ label: "" }]} />;
   return (
@@ -58,14 +55,7 @@ export function Group() {
           },
         ]}
         title={g.name}
-        actions={
-          <>
-            <Button variant="outline" size="icon" aria-label={t("groups.settings")} onClick={() => setSettings(true)}>
-              <Settings />
-            </Button>
-            {canWrite && <AddGroupEntry group={g} />}
-          </>
-        }
+        actions={canWrite && <AddGroupEntry group={g} />}
       />
       <PageBody>
         {g.closedAt && <p className="text-sm text-muted-foreground">{t("groups.isClosed")}</p>}
@@ -74,7 +64,7 @@ export function Group() {
           <Segmented
             label={t("groups.view")}
             value={tab}
-            options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
+            options={(["activity", "balances"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
             onChange={setTab}
           />
         </div>
@@ -84,7 +74,6 @@ export function Group() {
           <Members group={g} summary={data.summary} month={g.monthly ? month : undefined} entries={data.entries.length} me={me} onRecord={canWrite ? (start) => setSheet({ start }) : undefined} />
         )}
         {canWrite && <AddGroupEntry group={g} floating />}
-        <GroupSettings group={g} open={settings} onOpenChange={setSettings} />
         <GroupEntrySheet group={g} entry={sheet?.entry} start={sheet?.start} open={!!sheet} onOpenChange={(o) => !o && setSheet(undefined)} />
       </PageBody>
     </>

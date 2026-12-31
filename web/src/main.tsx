@@ -16,13 +16,15 @@ import { App } from "./App";
 import { ApiError, queryKeyHash } from "./lib/api";
 import { errorMessage } from "./lib/errors";
 import { keep } from "./lib/kept";
-import { AdminAudit, AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
+import { AdminAudit, AdminLayout, AdminMembers } from "./features/admin/Admin";
 import { Budgets } from "./features/budgets/Budgets";
 import { Categories } from "./features/categories/Categories";
 import { Activity } from "./features/entries/Activity";
 import { Friends } from "./features/friends/Friends";
 import { Group } from "./features/groups/Group";
 import { SharedGroup } from "./features/groups/SharedGroup";
+import { SpaceMembers } from "./features/groups/SpaceMembers";
+import { SpaceSettings } from "./features/groups/SpaceSettings";
 import { Import } from "./features/imports/Import";
 import { Recurring } from "./features/recurring/Recurring";
 import { Schedule } from "./features/recurring/Schedule";
@@ -79,6 +81,8 @@ const router = createBrowserRouter([
       { path: "spaces/:space/recurring", element: <Recurring /> },
       { path: "spaces/:space/recurring/:id", element: <Schedule /> },
       { path: "spaces/:space/categories", element: <Categories /> },
+      { path: "spaces/:space/members", element: <SpaceMembers /> },
+      { path: "spaces/:space/settings", element: <SpaceSettings /> },
       { path: "recurring", element: <Recurring /> },
       { path: "recurring/:id", element: <Schedule /> },
       { path: "categories", element: <Categories /> },
@@ -90,7 +94,7 @@ const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { index: true, element: <AdminMembers /> },
-          { path: "invites", element: <AdminInvites /> },
+          { path: "invites", element: <Navigate to="/admin" replace /> },
           { path: "audit", element: <AdminAudit /> },
         ],
       },

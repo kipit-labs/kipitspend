@@ -18,11 +18,13 @@
     "categories": "Catégories",
     "friends": "Amis",
     "import": "Import et export",
-    "settings": "Réglages",
-    "admin": "Membres et invitations",
+    "admin": "Admin",
     "user": "{{name}}, menu du compte",
     "account": "Compte",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "space": "Cet espace",
+    "people": "Personnes",
+    "audit": "Journal d'audit"
   },
   "install": {
     "title": "Installer kipitspend",
@@ -538,7 +540,7 @@
     "view": "Vue",
     "tabs": {
       "activity": "Activité",
-      "members": "Membres"
+      "balances": "Soldes"
     },
     "left": "Reste dans la cagnotte",
     "in": "Mis",
@@ -558,8 +560,6 @@
     "nothingToClose": "Rien à payer.",
     "pays": "{{from}} paie {{amount}} à {{to}}",
     "potPays": "La cagnotte rend {{amount}} à {{to}}",
-    "settings": "Réglages de l'espace",
-    "closeIt": "Clos : plus rien ne s'ajoute",
     "leave": "Quitter",
     "leaveTitle": "Quitter {{name}} ?",
     "leaveHint": "Vous restez comme invité, sous votre nom. S'il ne reste personne, l'espace disparaît.",
@@ -612,8 +612,7 @@
     "title": "Règles",
     "hint": "Ce que doivent ceux pour qui est une dépense, par tranches de son montant : p. ex. 50 % jusqu'à 25, 100 % au-delà. Le reste est pour qui a payé.",
     "add": "Ajouter une règle",
-    "edit": "Modifier {{name}}",
-    "delete": "Supprimer {{name}}",
+    "edit": "Modifier la règle",
     "isDefault": "présélectionnée",
     "name": "Nom de la règle",
     "brackets": "Tranches",
@@ -627,21 +626,25 @@
     "save": "Enregistrer la règle",
     "percent": "{{value}} %",
     "upTo": "{{percent}} jusqu'à {{amount}}",
-    "above": "{{percent}} au-delà"
+    "above": "{{percent}} au-delà",
+    "none": "Aucune règle : chaque dépense se partage selon les parts des membres.",
+    "summary": "Qui doit quoi, selon le montant d'une dépense."
   },
   "shareLinks": {
     "title": "Liens de partage",
-    "hint": "Un lien permet à des personnes sans compte, votre famille comme invités, de lire ce groupe : son argent et ses membres, sans rien changer.",
-    "until": "Jusqu'au {{date}}",
+    "hint": "Toute personne qui a un lien peut lire cet espace, sans compte et sans rien changer.",
+    "until": "Valable jusqu'au {{date}}",
     "by": "Créé par {{name}}",
-    "revoke": "Révoquer le lien jusqu'au {{date}}",
+    "revoke": "Révoquer",
     "link": "Le lien",
     "once": "Copiez-le maintenant : il ne s'affichera plus.",
     "lasts": "Durée",
     "days_one": "{{count}} jour",
     "days_many": "{{count}} jours",
     "days_other": "{{count}} jours",
-    "make": "Créer un lien"
+    "make": "Créer un lien",
+    "revokeOf": "Révoquer le lien valable jusqu'au {{date}}",
+    "none": "Aucun lien."
   },
   "shared": {
     "until": "Partagé en lecture seule jusqu'au {{date}}",
@@ -762,5 +765,27 @@
       "closed": "Un montant et une catégorie suffisent. Vos comptes sont là où vous les avez laissés."
     },
     "source": "Code source sur GitHub"
+  },
+  "space": {
+    "space": "Espace",
+    "members": "Membres",
+    "settings": "Réglages",
+    "membersHint": "Une part est ce que chacun prend dans les dépenses communes.",
+    "nameYou": "{{name}} (vous)",
+    "part_one": "{{count}} part sur {{total}}",
+    "part_many": "{{count}} parts sur {{total}}",
+    "part_other": "{{count}} parts sur {{total}}",
+    "guestPart": "Invité, {{part}}",
+    "addSomeone": "Ajouter quelqu'un",
+    "addHint": "Une personne avec un compte voit l'espace ; un invité n'y est qu'un nom.",
+    "actionsFor": "Actions pour {{name}}",
+    "changePart": "Changer la part",
+    "remove": "Retirer",
+    "budget": "Budget",
+    "noBudget": "Aucun",
+    "change": "Modifier",
+    "changeOf": "Modifier : {{name}}",
+    "closedHint": "Une fois clos, plus rien ne peut s'ajouter.",
+    "delete": "Supprimer l'espace"
   }
 }

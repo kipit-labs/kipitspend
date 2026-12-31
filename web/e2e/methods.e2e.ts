@@ -1,9 +1,9 @@
-import { expect, navTo, test } from "./fixtures";
+import { expect, navTo, openSettings, test } from "./fixtures";
 
-// A person names how they pay in Settings, with an icon for each, picks Card on an entry from Add and sees it in Activity; then changes Cash
+// A person names how they pay on their account's page, with an icon for each, picks Card on an entry from Add and sees it in Activity; then changes Cash
 // and archives it.
 test("payment methods: add, use on an entry, rename, archive", async ({ page, account: _ }) => {
-  await navTo(page, "Settings");
+  await openSettings(page);
   await expect(page.getByRole("heading", { name: "Payment methods" })).toBeVisible();
   for (const name of ["Card", "Cash"]) {
     await page.getByLabel("New payment method").fill(name);
@@ -26,7 +26,7 @@ test("payment methods: add, use on an entry, rename, archive", async ({ page, ac
   // A cell on desktop, after the category on phones.
   await expect(page.getByText(/^(Food\s)?Card$/).filter({ visible: true })).toHaveCount(1);
 
-  await navTo(page, "Settings");
+  await openSettings(page);
   await page.getByRole("button", { name: "Edit Cash" }).click();
   const row = page.getByRole("listitem").filter({ has: page.getByLabel("New name for Cash") });
   await expect(row.getByRole("radio", { name: "Cash" })).toBeChecked();

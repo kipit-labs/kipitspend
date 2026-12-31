@@ -126,7 +126,8 @@ export const home = (page: Page) => page.getByRole("heading", { name: "Overview"
 /** The app's nav landmark: the sidebar from 768px, the tab bar below. */
 export const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main", exact: true });
 
-/** Opens a page from the nav: its tab, or on phones the More sheet for the pages without one. True through the sheet. */
+/** Opens a page from the nav: its link, in a group of the sidebar it unfolds first if need be, or on phones the More
+ * sheet for the pages without a tab. True through the sheet. */
 export async function navTo(page: Page, name: string): Promise<boolean> {
   // The nav first: isVisible doesn't wait, and a page still loading has none yet.
   await expect(mainNav(page).getByRole("link", { name: "Overview", exact: true })).toBeVisible();
@@ -135,7 +136,14 @@ export async function navTo(page: Page, name: string): Promise<boolean> {
     await link.click();
     return false;
   }
-  await mainNav(page).getByRole("button", { name: "More" }).click();
+  const more = mainNav(page).getByRole("button", { name: "More" });
+  if (!(await more.isVisible())) {
+    const folded = mainNav(page).getByRole("button", { expanded: false });
+    while (await folded.count()) await folded.first().click();
+    await link.click();
+    return false;
+  }
+  await more.click();
   await page.getByRole("dialog").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   return true;
@@ -149,8 +157,12 @@ export async function openSwitcher(page: Page) {
   await page.getByRole("button", { name: /Switch space$/ }).click();
 }
 
-/** Opens the account page from the nav. */
+/** Opens the account page from the menu under the person's name, on phones at the bottom of More. */
 export async function openSettings(page: Page) {
-  await navTo(page, "Settings");
+  await expect(mainNav(page).getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+  const more = mainNav(page).getByRole("button", { name: "More" });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole("button", { name: /, account menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
 }

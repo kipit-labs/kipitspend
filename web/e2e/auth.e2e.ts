@@ -2,7 +2,7 @@ import { expect, home, inviteLink, mainNav, navTo, openSettings, PASSWORD, test 
 
 test("a member joins through an invite, signs out and back in", async ({ page, account }) => {
   await openSettings(page);
-  await expect(page.getByLabel("Name")).toHaveValue(account.name);
+  await expect(page.getByRole("group", { name: "Name" })).toContainText(account.name);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
@@ -34,21 +34,24 @@ test("an invite link works once", async ({ page, baseURL }) => {
 
 // A member has no admin pages: not in the nav, and the address leads back to the account page.
 test("the admin pages are the admin's", async ({ page, account: _, admin }) => {
-  await expect(page.getByRole("link", { name: "Members and invites" })).toHaveCount(0);
+  await expect(home(page)).toBeVisible();
+  await expect(mainNav(page).getByRole("button", { name: "Admin" })).toHaveCount(0);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
   await expect(mainNav(page)).toBeVisible();
 
   await admin.goto("/");
-  await navTo(admin, "Members and invites");
+  await navTo(admin, "People");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+  // Where the invites were before.
+  await admin.goto("/admin/invites");
+  await expect(admin).toHaveURL("/admin");
 });
 
-// What happened to an account, from the People page: the log, filtered by a click, in both languages.
+// What happened to an account: the log, filtered by a click, in both languages.
 test("an admin reads the audit log", async ({ account, admin }) => {
   await admin.goto("/");
-  await navTo(admin, "Members and invites");
-  await admin.getByRole("link", { name: "Audit log" }).click();
+  await navTo(admin, "Audit log");
   await expect(admin.getByRole("heading", { name: "Audit log", level: 1 })).toBeFocused();
   // A table where it has the room, else a list: one shows.
   const log = admin.getByRole("table", { name: "Audit log" }).or(admin.getByRole("region", { name: "Audit log" }));
