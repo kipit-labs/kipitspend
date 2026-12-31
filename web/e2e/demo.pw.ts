@@ -52,4 +52,7 @@ test("an address of the app opens after a first visit, and the export downloads"
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export CSV" }).click({ timeout: 30_000 });
   expect(await (await download).failure()).toBeNull();
+  await page.goto("settings");
+  await expect(page.getByText("Not in the demo: a passkey would stay")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeDisabled();
 });

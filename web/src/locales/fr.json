@@ -664,7 +664,8 @@
     "starting": "La démo se prépare…",
     "failed": "La démo n'a pas pu démarrer : {{error}}",
     "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée.",
-    "stuck": "ce navigateur est resté bloqué sur une visite précédente. Quittez-le, rouvrez-le et revenez."
+    "stuck": "ce navigateur est resté bloqué sur une visite précédente. Quittez-le, rouvrez-le et revenez.",
+    "noPasskey": "Pas dans la démo : une clé d'accès resterait sur votre appareil une fois ce compte disparu."
   },
   "home": {
     "meta": {
