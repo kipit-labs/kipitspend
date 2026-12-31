@@ -23,6 +23,10 @@ var publicRoutes = []string{
 	"POST " + client.PokePath,
 	// A group's share link: its token is the credential (groups.Service.Shared).
 	"GET /api/shared/{token}",
+	worldApp,
+	// A pass is the credential: asPerson checks it.
+	worldMoney,
+	worldExpenses,
 }
 
 // mountAccounts serves the accounts module's routes (sign-in, sign-up, account, sessions, passkeys, second factors,

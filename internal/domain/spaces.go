@@ -64,4 +64,6 @@ type SpaceRepository interface {
 	ListSpaces(ctx context.Context, user string) ([]Space, error)
 	// GetSpace is the space id with user's role in it; ErrNotFound when they aren't a member, or no such space.
 	GetSpace(ctx context.Context, user, id string) (Space, error)
+	// GetKipitidSpace is GetSpace for kipitid's id of the space.
+	GetKipitidSpace(ctx context.Context, user, kipitid string) (Space, error)
 }
