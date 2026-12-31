@@ -663,7 +663,8 @@
     "install": "Installer kipitspend",
     "starting": "La démo se prépare…",
     "failed": "La démo n'a pas pu démarrer : {{error}}",
-    "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée."
+    "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée.",
+    "stuck": "ce navigateur est resté bloqué sur une visite précédente. Quittez-le, rouvrez-le et revenez."
   },
   "home": {
     "meta": {

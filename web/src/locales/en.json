@@ -640,7 +640,8 @@
     "install": "Install kipitspend",
     "starting": "Getting the demo ready…",
     "failed": "The demo couldn't start: {{error}}",
-    "unsupported": "this browser window doesn't allow service workers. Try outside private browsing."
+    "unsupported": "this browser window doesn't allow service workers. Try outside private browsing.",
+    "stuck": "this browser is stuck on an earlier visit. Quit it, open it again and come back."
   },
   "home": {
     "meta": {
