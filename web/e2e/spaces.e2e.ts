@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, home, join, navTo, openSwitcher, test } from "./fixtures";
 
 // A flat's rent, added once from its ledger as a monthly entry: this month's is made at once, shared, and the space's
@@ -108,4 +110,81 @@ test("spaces: a viewer reads a recurring entry's page", async ({ page, account: 
   await expect(stranger.getByRole("heading", { name: "Rent", level: 1 })).toBeVisible();
   await expect(stranger.getByText("Total so far -€900.00")).toBeVisible();
   await expect(stranger.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+});
+
+/** Has the server's answers say that the space id is one kipitid holds. The provider here holds none:
+ * cmd/kipitspend's journeys test the server's side. */
+async function asKipitid(page: Page, id: string, is: { waiting: boolean; linked: boolean }) {
+  await page.route("**/api/auth/state", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), account: "https://id.example.com/account" } });
+  });
+  await page.route("**/api/spaces", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const all: { id: string }[] = await res.json();
+    await route.fulfill({ response: res, json: all.map((s) => (s.id === id ? { ...s, waiting: is.waiting } : s)) });
+  });
+  await page.route(`**/api/spaces/${id}`, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), linked: is.linked } });
+  });
+  await page.route(`**/api/spaces/${id}/start`, async (route) => {
+    is.waiting = false;
+    await route.fallback();
+  });
+  await page.route(`**/api/spaces/${id}/connect`, async (route) => {
+    is.linked = true;
+    await route.fulfill({ json: { ...(await (await page.request.get(`/api/spaces/${id}`)).json()), linked: true } });
+  });
+}
+
+async function madeSpace(page: Page, kind: string, name: string) {
+  const res = await page.request.post("/api/spaces", { data: { name, kind, currency: "EUR", budget: 0, weight: 1, members: [] } });
+  expect(res.ok(), "space").toBeTruthy();
+  return ((await res.json()) as { id: string }).id;
+}
+
+test.describe("with kipitid", () => {
+  test.use({ serviceWorkers: "block" }); // it would answer the requests page.route changes
+  test.afterEach(async ({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+  // A trip planned in another app is offered where one would make it a second time, and joins the switcher once used.
+  test("spaces: one made in another kipit app is used here", async ({ page, account: _ }) => {
+    const id = await madeSpace(page, "trip", "Vercors");
+    await asKipitid(page, id, { waiting: true, linked: true });
+    await page.reload();
+    await openSwitcher(page);
+    await expect(page.getByRole("menuitem", { name: "New space" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Vercors/ })).toBeHidden();
+    await page.getByRole("menuitem", { name: "New space" }).click();
+    await page.getByRole("list", { name: "Made in another kipit app" }).getByRole("button", { name: "Use Vercors" }).click();
+    await expect(page.getByRole("heading", { name: "Vercors", level: 1 })).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await navTo(page, "Settings");
+    await expect(page.getByText("In every kipit app")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connect" })).toBeHidden();
+    await page.getByRole("button", { name: "Change: Currency" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Currency").click();
+    await page.getByRole("option", { name: /CHF/ }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("CHF", { exact: true })).toBeVisible();
+    await openSwitcher(page);
+    await expect(page.getByRole("menuitem", { name: /Vercors/ })).toBeVisible();
+  });
+
+  test("spaces: one from before is connected to the other apps", async ({ page, account: _ }) => {
+    const id = await madeSpace(page, "flat", "Flat");
+    await asKipitid(page, id, { waiting: false, linked: false });
+    await page.goto(`/spaces/${id}/settings`);
+    await page.getByRole("button", { name: "Connect" }).click();
+    await page.getByRole("alertdialog", { name: "Connect Flat?" }).getByRole("button", { name: "Connect" }).click();
+    await expect(page.getByText("Its name, dates and members are the same in all of them.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connect" })).toBeHidden();
+    await page.getByRole("button", { name: "Delete space" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Delete Flat?" })).toContainText("each keeps what it has in it");
+  });
 });

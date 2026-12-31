@@ -39,6 +39,14 @@ func (a *API) mountGroups(mux *http.ServeMux, gs *groups.Service) {
 		a.reply(w, http.StatusNoContent, nil, gs.Leave(r.Context(), ac))
 	}))
 
+	mux.HandleFunc("POST /api/spaces/{space}/start", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		a.reply(w, http.StatusNoContent, nil, gs.Start(r.Context(), ac))
+	}))
+	mux.HandleFunc("POST /api/spaces/{space}/connect", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		g, err := gs.Link(r.Context(), ac)
+		a.reply(w, http.StatusOK, g, err)
+	}))
+
 	mux.HandleFunc("POST /api/spaces/{space}/members", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var in groups.MemberInput
 		if a.decode(w, r, &in) {

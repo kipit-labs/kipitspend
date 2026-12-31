@@ -180,7 +180,7 @@ func (l *leaving) reads(c *client) map[string]string {
 		if r.status != http.StatusOK && r.code() != "forbidden_role" {
 			l.t.Fatalf("%s: %d %s", p, r.status, r)
 		}
-		out[p] = avatarIDs.ReplaceAllString(r.String(), "")
+		out[p] = strings.Replace(avatarIDs.ReplaceAllString(r.String(), ""), `"linked":true`, `"linked":false`, 1)
 	}
 	return out
 }

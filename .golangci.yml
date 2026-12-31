@@ -35,6 +35,7 @@ linters:
             - github.com/kipit-labs/kipitspend/internal/ids
             - github.com/kipit-labs/kipitspend/internal/money
             - github.com/kipit-labs/kipitid/accounts$
+            - github.com/kipit-labs/kipitid/social/spaces$
         infrastructure:
           files: ["**/internal/infrastructure/**"]
           deny:

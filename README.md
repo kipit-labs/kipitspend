@@ -197,6 +197,14 @@ People's kipitid pictures show too (kipitid 0.10.0 or later, for blocks as well)
 blocks nor pictures, so no Friends page, and lists everyone. The first start of a version that knows friends brings them
 from kipitid on its own; until that is done, the form says they are loading.
 
+Shared spaces are kipitid's too (0.15.0 or later): one made here by someone linked to kipitid is there for every kipit
+app, with the same name, dates and members, and changes in one app show in the others. The money, the parts, the guests,
+the rules and the share links stay kipitspend's. One made in another app waits under **New space** until someone who may
+write in it uses it here. Spaces from before stay kipitspend's own: an owner connects one in its **Settings**, once
+everyone in it with an account is their friend, and nothing of its money changes. Someone taken out of a space stays as a
+guest where its money names them, and has their place again if they come back. Deleting a space deletes its money here and
+the space in every app, each keeping what it has in it; deleted in another app, it stays here as kipitspend's own.
+
 kipitspend can wear kipitid's theme (0.12.0 or later): "Use this server's theme" on kipitspend, in Admin › Apps at
 kipitid, gives it the colours, corners, font and density set there, within 5 minutes and at the next page load. Off, or
 alone, it has its own.
@@ -225,6 +233,9 @@ kipitid is gone.
    new link. The admin pages need a second factor made here: see `KIPITSPEND_SECRET_KEY`.
 5. On **People**, those marked *Pending* have no way in yet: *Password link* makes theirs. Someone who had never signed
    in here types their email with it. Everyone in kipitid is listed: give a link only to who should get in.
+
+The shared spaces kipitid held become kipitspend's own, with everyone in them, but for those never used here. Coming back
+doesn't connect them again.
 
 Everyone who signed in at kipitid is signed out and their AI agents are disconnected, as at any sign-out everywhere: they
 connect them again. kipitid's other admins become members, and its bans are kipitspend's, for an admin to lift. A command
@@ -287,7 +298,7 @@ catalogs.
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/…` | | The accounts module's routes (`accountshttp`): setup, sign-in, sign-up, resets, changing the email, second factors, passkeys, sessions, invites, members, the audit log. |
 | PATCH | `/api/me` | session | The module's `{name?, language?}`, plus `homeCurrency` (only before the first entry: `home_currency_locked`) and `timeZone` (IANA). |
 | POST | `/api/kipitid/poke` | none | Connected to kipitid: its people changed; kipitspend pulls. |
-| GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`); POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
+| GET POST | `/api/spaces` | session | Your spaces, personal first, with your `role` (`owner`, `editor`, `viewer`) and `waiting` for one made in another kipit app and not used here yet; POST makes a shared one (as a group below), you its owner. Every money route below is a space's: not a member, `404`; a viewer writing, or an editor doing an owner's part, `403 forbidden_role`. |
 | GET | `/api/spaces/{space}/overview` | session | `?month=YYYY-MM`: the month's income and spending, by category with the budgets, the six months to it, the latest entries. |
 | GET | `/api/spaces/{space}/year` | session | `?year=YYYY`: the year's income and spending, by month and by category, each with `before`, the year before's; `comparedTo` is the last day counted of that one, today's while the year runs. |
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `q` is looked for in notes and in the text read on receipts; `recurring` is the id of the template that made them. |
@@ -320,10 +331,12 @@ catalogs.
 | PUT DELETE | `/api/social/friends/{id}` | session | Asks, or accepts their request: `{relation}`; unfriends, cancels or declines. `kipitid_failed` when kipitid doesn't answer, `friends_need_kipitid` for an account not linked to it. |
 | GET | `/api/social/blocks` | session | Who you blocked. |
 | PUT DELETE | `/api/social/blocks/{id}` | session | Blocks; unblocks. |
-| GET PATCH DELETE | `/api/spaces/{space}` | session | A shared space (`personal_space` for a personal one): `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one with POST `/api/spaces`, you first; `monthly` is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId, role?}` (an editor unless given) or a guest's `{name}`, with a `weight` (1–100). PATCH `{name?, kind?, starts?, ends?, budget?, closed?, monthly?}` and DELETE (for everyone, its money too) are an owner's. |
+| GET PATCH DELETE | `/api/spaces/{space}` | session | A shared space (`personal_space` for a personal one): `{name, kind, currency, starts?, ends?, budget, weight, members, monthly?}` makes one with POST `/api/spaces`, you first; `monthly` is true for any kind but `trip` unless given. `kind`: `couple`, `flat`, `trip`, `other`; a member is `{userId, role?}` (an editor unless given) or a guest's `{name}`, with a `weight` (1–100). `linked` says it is kipitid's: its name, kind, dates, members and `closed` are written there, with its errors (`invalid_space_dates` for one date alone, `not_friend`…). PATCH `{name?, kind?, currency?, starts?, ends?, budget?, closed?, monthly?}` (`currency_locked` once it has an entry, a budget or a template) and DELETE (for everyone, its money too) are an owner's. |
 | POST | `/api/spaces/{space}/leave` | session | Leaves it, staying a guest by name. A space nobody is left in goes; its last owner can't leave while others are in (`last_owner`). |
+| POST | `/api/spaces/{space}/start` | session | An editor uses here a space made in another app: it no longer waits. Its first entry does too. |
+| POST | `/api/spaces/{space}/connect` | session | An owner makes a space of kipitspend's own one of kipitid's, with the people in it, friends of theirs (`not_friend`); `space_needs_kipitid` when they aren't linked to it, or alone. |
 | POST | `/api/spaces/{space}/members` | session | An owner adds a member: someone `/api/people` lists, or a guest. Anyone else is refused as an id nobody has (`invalid_member`). |
-| PATCH DELETE | `/api/spaces/{space}/members/{member}` | session | An owner's: `{weight?, role?, name?, userId?}` (a guest's name, or the person a guest is, then an editor); removes one no entry names (`member_used`). The last owner stays one (`last_owner`). |
+| PATCH DELETE | `/api/spaces/{space}/members/{member}` | session | An owner's: `{weight?, role?, name?, userId?}` (a guest's name, or the person a guest is, then an editor); removes one no entry names (`member_used`; from a linked space, a person always goes, a guest from then on where an entry names them). The last owner stays one (`last_owner`). |
 | GET POST | `/api/spaces/{space}/ledger` | session | The entries with who paid and their shares, and the summary (in, spent, left, balances, even up, closing payments); `?month=YYYY-MM` gives the month's entries, in, spent, put in and parts, each member's `carried` balance from before it, and the rest as it ends; an editor's `{kind, date, amount, categoryId?, note?, memberId?, toMemberId?, for?, ruleId?, key?, by?}` adds one, `key` and `by` as for entries. `kind`: `put_in`, `spent` (from the pot or paid by `memberId`, for the members in `for`, all when empty; by the weights, or by `ruleId` when paid by a member), `transfer`. Until every page works in any space, a shared space's `…/entries` writes are refused (`shared_space_entry`). |
 | PUT DELETE | `/api/spaces/{space}/ledger/{entry}` | session | An editor replaces; deletes. |
 | POST | `/api/spaces/{space}/settle` | session | An editor's `{month}`: records the month's closing payments, on its last day (today for the current month), and answers the month as `ledger?month=` does. |

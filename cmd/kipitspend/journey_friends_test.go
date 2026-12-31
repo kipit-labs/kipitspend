@@ -97,7 +97,14 @@ func TestJourneyFriendsOnly(t *testing.T) {
 	want(t, "an expense bo paid", ana.do("POST", space+"/ledger", map[string]any{"kind": "spent", "date": "2026-11-15", "amount": 900,
 		"categoryId": byName(t, spaceCategories(t, ana, space), "expense", "Food"), "memberId": bos, "for": []string{bos, sam}}, nil), http.StatusCreated)
 	want(t, "bo's part", ana.do("PATCH", space+"/members/"+bos, map[string]any{"weight": 2, "role": "viewer"}, nil), http.StatusOK)
-	want(t, "bo, removed", ana.do("DELETE", space+"/members/"+bos, nil, nil), http.StatusConflict, "member_used")
+	// An expense names him, so he stays, as a guest: who is in the space is kipitid's to say.
+	want(t, "bo, removed", ana.do("DELETE", space+"/members/"+bos, nil, nil), http.StatusNoContent)
+	want(t, "bo, out", bo.do("GET", space, nil, nil), http.StatusNotFound)
+	var after groupJSON
+	want(t, "the space without bo", ana.do("GET", space, nil, &after), http.StatusOK)
+	if m := after.Members[1]; m.ID != bos || m.Name != "Bo" || m.UserID != "" || m.Weight != 2 {
+		t.Errorf("bo, removed = %+v", m)
+	}
 }
 
 // After the upgrade that started keeping friendships, or before a first sync: friends are loading, not missing, until a
@@ -123,8 +130,11 @@ func TestJourneyFriendsLoading(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec("DELETE FROM friendships")
-	exec(`UPDATE settings SET value = '{"Epoch":"","Seq":1}' WHERE key = 'kipitid_cursor'`) // as the migration leaves it
+	upgrade := func() { // as the migration leaves it
+		exec("DELETE FROM friendships")
+		exec(`UPDATE settings SET value = '{"Epoch":"","Seq":1}' WHERE key = 'kipitid_cursor'`)
+	}
+	upgrade()
 	loading := func(when string) {
 		t.Helper()
 		want(t, when, ana.do("GET", "/api/people", nil, nil), http.StatusServiceUnavailable, "friends_loading")
@@ -133,6 +143,7 @@ func TestJourneyFriendsLoading(t *testing.T) {
 		want(t, when+", adding a guest", ana.do("POST", "/api/spaces", trip(map[string]any{"name": "Sam"}), nil), http.StatusCreated)
 	}
 	loading("upgraded")
+	upgrade() // the space made with a guest, at kipitid, had the app pull
 
 	exec("CREATE TRIGGER cut AFTER INSERT ON friendships WHEN (SELECT count(*) FROM friendships) = 2 BEGIN SELECT RAISE(ABORT, 'cut'); END")
 	if err := w.app.sync(t.Context()); err == nil {

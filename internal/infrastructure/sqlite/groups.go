@@ -19,25 +19,27 @@ var _ domain.GroupRepository = (*Store)(nil)
 type spaceRow struct {
 	bun.BaseModel `bun:"table:spaces,alias:p"`
 
-	ID        string `bun:"id,pk"`
-	Name      string
-	Kind      domain.GroupKind
-	Currency  string
-	Starts    string `bun:",nullzero"`
-	Ends      string `bun:",nullzero"`
-	Budget    int64
-	Monthly   bool
-	ClosedAt  *time.Time
-	CreatedAt time.Time
+	ID           string `bun:"id,pk"`
+	KipitidSpace string `bun:",nullzero"`
+	Waiting      bool
+	Name         string
+	Kind         domain.GroupKind
+	Currency     string
+	Starts       string `bun:",nullzero"`
+	Ends         string `bun:",nullzero"`
+	Budget       int64
+	Monthly      bool
+	ClosedAt     *time.Time
+	CreatedAt    time.Time
 }
 
 func newSpaceRow(g domain.Group) spaceRow {
-	return spaceRow{ID: g.ID, Name: g.Name, Kind: g.Kind, Currency: g.Currency, Starts: g.Starts, Ends: g.Ends, Budget: g.Budget,
+	return spaceRow{ID: g.ID, KipitidSpace: g.KipitidSpace, Name: g.Name, Kind: g.Kind, Currency: g.Currency, Starts: g.Starts, Ends: g.Ends, Budget: g.Budget,
 		Monthly: g.Monthly, ClosedAt: tsp(g.ClosedAt), CreatedAt: stamp(g.CreatedAt)}
 }
 
 func (r spaceRow) domain(members []domain.Member) domain.Group {
-	return domain.Group{ID: r.ID, Name: r.Name, Kind: r.Kind, Currency: r.Currency, Starts: r.Starts, Ends: r.Ends, Budget: r.Budget,
+	return domain.Group{ID: r.ID, KipitidSpace: r.KipitidSpace, Linked: r.KipitidSpace != "", Name: r.Name, Kind: r.Kind, Currency: r.Currency, Starts: r.Starts, Ends: r.Ends, Budget: r.Budget,
 		Monthly: r.Monthly, ClosedAt: r.ClosedAt, CreatedAt: r.CreatedAt, Members: members}
 }
 
@@ -109,6 +111,11 @@ func (s *Store) GetGroup(ctx context.Context, user, id string) (domain.Group, er
 func (s *Store) CreateGroup(ctx context.Context, user string, g domain.Group, cs []domain.Category) (domain.Group, error) {
 	g.ID = ids.New()
 	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if g.KipitidSpace != "" {
+			if err := dropCopy(ctx, tx, g.KipitidSpace); err != nil {
+				return err
+			}
+		}
 		p := newSpaceRow(g)
 		if _, err := tx.NewInsert().Model(&p).Exec(ctx); err != nil {
 			return err
@@ -121,15 +128,8 @@ func (s *Store) CreateGroup(ctx context.Context, user string, g domain.Group, cs
 				return err
 			}
 		}
-		if len(cs) > 0 {
-			rows := make([]categoryRow, len(cs))
-			for i, c := range cs {
-				c.ID = ids.New()
-				rows[i] = newCategoryRow(g.ID, c)
-			}
-			if _, err := tx.NewInsert().Model(&rows).Exec(ctx); err != nil {
-				return err
-			}
+		if err := addCategories(ctx, tx, g.ID, cs); err != nil {
+			return err
 		}
 		return isMember(ctx, tx, user, g.ID)
 	})
@@ -139,13 +139,29 @@ func (s *Store) CreateGroup(ctx context.Context, user string, g domain.Group, cs
 	return s.GetGroup(ctx, user, g.ID)
 }
 
+func addCategories(ctx context.Context, tx bun.Tx, space string, cs []domain.Category) error {
+	if len(cs) == 0 {
+		return nil
+	}
+	rows := make([]categoryRow, len(cs))
+	for i, c := range cs {
+		c.ID = ids.New()
+		rows[i] = newCategoryRow(space, c)
+	}
+	_, err := tx.NewInsert().Model(&rows).Exec(ctx)
+	return err
+}
+
 func (s *Store) UpdateGroup(ctx context.Context, user string, g domain.Group) error {
 	if err := isMember(ctx, s.db, user, g.ID); err != nil {
 		return err
 	}
 	r := newSpaceRow(g)
-	return affected(s.db.NewUpdate().Model(&r).Column("name", "kind", "starts", "ends", "budget", "monthly", "closed_at").
-		Where("id = ?", g.ID).Exec(ctx))
+	q := s.db.NewUpdate().Model(&r).Column("budget", "monthly")
+	if g.KipitidSpace == "" { // else the rest is its sync's to write
+		q = q.Column("name", "kind", "starts", "ends", "closed_at")
+	}
+	return affected(q.Where("id = ?", g.ID).Exec(ctx))
 }
 
 func (s *Store) DeleteGroup(ctx context.Context, user, id string) error {
@@ -162,7 +178,7 @@ func (s *Store) AddMember(ctx context.Context, user, group string, m domain.Memb
 	m.ID = ids.New()
 	r := memberRow{ID: m.ID, SpaceID: group, UserID: m.UserID, Name: m.Name, Role: m.Role, Weight: m.Weight, CreatedAt: now()}
 	_, err := s.db.NewInsert().Model(&r).
-		Value("position", "(SELECT coalesce(max(position) + 1, 0) FROM space_members WHERE space_id = ?)", group).Exec(ctx)
+		Value("position", nextPosition, group).Exec(ctx)
 	return m, mapErr(err)
 }
 

@@ -92,6 +92,7 @@ func (s *Service) Shared(ctx context.Context, token, month string) (View, error)
 		return View{}, err
 	}
 	g := sh.Group
+	g.Linked = false
 	g.Members = slices.Clone(g.Members)
 	for i := range g.Members {
 		g.Members[i].UserID, g.Members[i].Picture, g.Members[i].AvatarID, g.Members[i].Role = "", "", "", ""

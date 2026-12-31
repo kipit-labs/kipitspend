@@ -195,6 +195,8 @@ export type Group = {
   closedAt?: string;
   createdAt: string;
   members: Member[];
+  /** A space of every kipit app, kipitid's: its name, dates and members change there. */
+  linked: boolean;
 };
 
 export type MemberInput = { userId?: string; name?: string; role?: Role; weight?: number };
@@ -205,7 +207,7 @@ export type GroupInput = Pick<Group, "name" | "kind" | "currency" | "starts" | "
   members: MemberInput[];
 };
 
-export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "starts" | "ends" | "budget" | "monthly">> & { closed?: boolean };
+export type GroupEdit = Partial<Pick<Group, "name" | "kind" | "currency" | "starts" | "ends" | "budget" | "monthly">> & { closed?: boolean };
 
 export type GroupEntryKind = "put_in" | "spent" | "transfer";
 
@@ -262,7 +264,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 /** A space: what money belongs to. A personal one is the person's alone, its name "" (the app names it); a shared one
  * is a group. role is the person's in it. */
-export type Space = { id: string; kind: "personal" | GroupKind; name: string; currency: string; role: Role };
+export type Space = { id: string; kind: "personal" | GroupKind; name: string; currency: string; role: Role; /** Made in another kipit app, not used here yet. */ waiting?: boolean };
 
 /** The space the money requests are about: setSpace sets it before any is made. */
 let space = "";
@@ -358,6 +360,10 @@ export const api = {
   group: (id: string) => request<Group>(`/spaces/${id}`),
   createGroup: (g: GroupInput) => request<Group>("/spaces", json("POST", g)),
   updateGroup: (id: string, g: GroupEdit) => request<Group>(`/spaces/${id}`, json("PATCH", g)),
+  /** Lists a space made in another app in the switcher: it is used here too. */
+  startGroup: (id: string) => request<void>(`/spaces/${id}/start`, { method: "POST" }),
+  /** Makes a space of the app's own one of every kipit app. */
+  connectGroup: (id: string) => request<Group>(`/spaces/${id}/connect`, { method: "POST" }),
   deleteGroup: (id: string) => request<void>(`/spaces/${id}`, { method: "DELETE" }),
   leaveGroup: (id: string) => request<void>(`/spaces/${id}/leave`, { method: "POST" }),
   /** A shared space's spending categories. */

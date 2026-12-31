@@ -48,6 +48,7 @@ type Service struct {
 	clock   domain.Clock
 	// friendsOnly is whether only friends can be made members (People).
 	friendsOnly bool
+	kipitid     Spaces // nil: not connected (Connect)
 }
 
 // Repos are the repositories the groups use.
@@ -141,18 +142,32 @@ func (s *Service) Create(ctx context.Context, me domain.User, in Input) (domain.
 	if !validWeight(g.Members[0].Weight) {
 		return domain.Group{}, memberErr("weight")
 	}
-	return s.repo.CreateGroup(ctx, me.ID, g, categories.Seed(me.Language))
+	there, err := s.onKipitid(ctx, me.ID)
+	if err != nil {
+		return domain.Group{}, err
+	}
+	if there {
+		if g.KipitidSpace, err = s.createThere(ctx, me.ID, g); err != nil {
+			return domain.Group{}, err
+		}
+	}
+	made, err := s.repo.CreateGroup(ctx, me.ID, g, categories.Seed(me.Language))
+	if err != nil && there {
+		_ = s.kipitid.Delete(ctx, me.ID, g.KipitidSpace)
+	}
+	return made, err
 }
 
-// Change is what Update changes; nil fields stay. The currency stays what it was made with.
+// Change is what Update changes; nil fields stay. The currency changes only while no amount is in it.
 type Change struct {
-	Name    *string           `json:"name"`
-	Kind    *domain.GroupKind `json:"kind"`
-	Starts  *string           `json:"starts"`
-	Ends    *string           `json:"ends"`
-	Budget  *int64            `json:"budget"`
-	Closed  *bool             `json:"closed"`
-	Monthly *bool             `json:"monthly"`
+	Name     *string           `json:"name"`
+	Kind     *domain.GroupKind `json:"kind"`
+	Starts   *string           `json:"starts"`
+	Ends     *string           `json:"ends"`
+	Budget   *int64            `json:"budget"`
+	Closed   *bool             `json:"closed"`
+	Monthly  *bool             `json:"monthly"`
+	Currency *string           `json:"currency"`
 }
 
 func (s *Service) Update(ctx context.Context, ac domain.Access, c Change) (domain.Group, error) {
@@ -164,6 +179,8 @@ func (s *Service) Update(ctx context.Context, ac domain.Access, c Change) (domai
 	if err != nil {
 		return domain.Group{}, err
 	}
+	was := g
+	set(&g.Currency, c.Currency)
 	set(&g.Name, c.Name)
 	g.Name = strings.TrimSpace(g.Name)
 	set(&g.Kind, c.Kind)
@@ -183,15 +200,45 @@ func (s *Service) Update(ctx context.Context, ac domain.Access, c Change) (domai
 	if err := valid(g); err != nil {
 		return domain.Group{}, err
 	}
-	return g, s.repo.UpdateGroup(ctx, user, g)
+	if g.Currency != was.Currency {
+		if err := s.repo.SetGroupCurrency(ctx, user, id, g.Currency); domain.IsKind(err, domain.ErrConflict) {
+			return domain.Group{}, ErrCurrencyLocked
+		} else if err != nil {
+			return domain.Group{}, err
+		}
+	}
+	if !s.linked(g) {
+		return g, s.repo.UpdateGroup(ctx, user, g)
+	}
+	if err := s.editThere(ctx, user, was, c); err != nil {
+		return domain.Group{}, err
+	}
+	if err := s.repo.UpdateGroup(ctx, user, g); err != nil {
+		return domain.Group{}, err
+	}
+	return s.repo.GetGroup(ctx, user, id)
 }
 
+// Delete deletes the space and its money. kipitid's goes from every app, each keeping what it has in it.
 func (s *Service) Delete(ctx context.Context, ac domain.Access) error {
 	user, id, err := in(ac, domain.Owner)
 	if err != nil {
 		return err
 	}
-	return s.repo.DeleteGroup(ctx, user, id)
+	g, err := s.repo.GetGroup(ctx, user, id)
+	if err != nil {
+		return err
+	}
+	if !s.linked(g) {
+		return s.repo.DeleteGroup(ctx, user, id)
+	}
+	if err := s.kipitid.Delete(ctx, user, g.KipitidSpace); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteGroup(ctx, user, id); !domain.IsKind(err, domain.ErrNotFound) { // the pull drops one never used
+		return err
+	}
+	return nil
 }
 
 // Leave makes the person a guest of the space by their name; its last owner stays while other people are members.
@@ -207,6 +254,9 @@ func (s *Service) Leave(ctx context.Context, ac domain.Access) error {
 	i := slices.IndexFunc(g.Members, func(m domain.Member) bool { return m.UserID == user })
 	if lastOwner(g.Members, i) && slices.ContainsFunc(g.Members, func(m domain.Member) bool { return m.UserID != "" && m.UserID != user }) {
 		return ErrLastOwner
+	}
+	if s.linked(g) {
+		return s.kipitid.RemoveMember(ctx, user, g.KipitidSpace, user)
 	}
 	return s.repo.LeaveGroup(ctx, user, id)
 }
@@ -234,6 +284,9 @@ func (s *Service) AddMember(ctx context.Context, ac domain.Access, in MemberInpu
 	m, err := s.member(ctx, user, in)
 	if err != nil {
 		return domain.Member{}, err
+	}
+	if m.UserID != "" && s.linked(g) {
+		return s.addThere(ctx, user, g, m, in.Weight != 0)
 	}
 	m, err = s.repo.AddMember(ctx, user, group, m)
 	return m, taken(err)
@@ -291,6 +344,11 @@ func (s *Service) UpdateMember(ctx context.Context, ac domain.Access, id string,
 		}
 		m.Role = *c.Role
 	}
+	if s.linked(g) {
+		if err := s.changeThere(ctx, user, g, g.Members[i], m); err != nil {
+			return domain.Member{}, err
+		}
+	}
 	return m, taken(s.repo.UpdateMember(ctx, user, group, m))
 }
 
@@ -303,8 +361,12 @@ func (s *Service) RemoveMember(ctx context.Context, ac domain.Access, id string)
 	if err != nil {
 		return err
 	}
-	if lastOwner(g.Members, slices.IndexFunc(g.Members, func(m domain.Member) bool { return m.ID == id })) {
+	i := slices.IndexFunc(g.Members, func(m domain.Member) bool { return m.ID == id })
+	if lastOwner(g.Members, i) {
 		return ErrLastOwner
+	}
+	if i >= 0 && g.Members[i].UserID != "" && s.linked(g) {
+		return s.kipitid.RemoveMember(ctx, user, g.KipitidSpace, g.Members[i].UserID)
 	}
 	err = s.repo.RemoveMember(ctx, user, group, id)
 	if domain.IsKind(err, domain.ErrConflict) {

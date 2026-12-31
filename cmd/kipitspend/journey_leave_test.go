@@ -100,13 +100,17 @@ func (l *leaving) checkRows(before, after map[string][]string) {
 	t := l.t
 	t.Helper()
 	if ts := differ(before, after); !slices.Equal(ts, []string{"agent_tokens", "agents", "audit_events", "identities", "password_resets", "sessions",
-		"settings", "user_groups", "users"}) {
+		"settings", "spaces", "user_groups", "users"}) {
 		t.Errorf("leaving changed %v", ts)
 	}
 	for _, name := range money {
 		if len(after[name]) == 0 {
 			t.Errorf("no %s to keep", name)
 		}
+	}
+	// kipitid's spaces are kipitspend's own.
+	if got, was := edited(after["spaces"], `kipitid_space=\S*`, ""), edited(before["spaces"], `kipitid_space=\S*`, ""); !slices.Equal(got, was) {
+		t.Errorf("spaces = %v\nwere %v", got, was)
 	}
 	if got := edited(after["identities"], " issuer=left:", " issuer="); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])

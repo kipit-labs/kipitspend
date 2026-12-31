@@ -131,6 +131,8 @@ var ownRoutes = map[string]access{
 	"PATCH /api/spaces/{space}":                         owner,
 	"DELETE /api/spaces/{space}":                        owner,
 	"POST /api/spaces/{space}/leave":                    viewer,
+	"POST /api/spaces/{space}/start":                    editor,
+	"POST /api/spaces/{space}/connect":                  owner,
 	"POST /api/spaces/{space}/members":                  owner,
 	"PATCH /api/spaces/{space}/members/{member}":        owner,
 	"DELETE /api/spaces/{space}/members/{member}":       owner,

@@ -298,6 +298,23 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
 - **Deleting an account** deletes their personal space with all its money, in the same transaction; in a shared space
   they stay a guest by name where they owe or are owed, as now.
 
+### Spaces of every kipit app
+Connected, a shared space can be kipitid's: `spaces.kipitid_space` is its id there, NULL for the app's own.
+
+- **kipitid says** its name, kind, dates, whether it is closed, who is in it and their roles. `groups.Service` writes those
+  at kipitid (`client.Spaces`), whose rules hold, then the sync brings them (`sqlite.SyncedSpaces`). **kipitspend says**
+  the rest: currency, budgets, months, parts, guests, rules, links and every entry.
+- **Made here**, by someone linked to kipitid, it is made there first, then here with what was typed, in place of the copy
+  the sync just made. **Made elsewhere**, its copy waits (`waiting`), in its first owner's currency and language, until
+  someone uses it or it gets an entry (a trigger, so whatever adds it). The currency changes while no amount is in it.
+- **Connecting** an existing space makes one at kipitid with the same people, all friends of the owner's, and only sets
+  `kipitid_space` here. Two spaces are never merged.
+- **Someone taken out** goes, or stays as a guest where the money names them. `space_members.was_user_id` says who that
+  guest was: back in the space, they take the same row, so their history. A guest made a person uses it too.
+- **Deleted at kipitid**, or kipitspend leaving it: the space is the app's own, with the members it had; one never used
+  goes. A space missing from a snapshot is kept. One nobody here is in any more keeps its money while kipitid has it.
+- Deleting an account here doesn't take the person out of kipitid's spaces: they are in them when they sign in again.
+
 ## Architecture
 
 Same layers and rules as kipitchat (see `AGENTS.md`): dependencies point inward, enforced by depguard.
@@ -412,8 +429,8 @@ groups, unrelated) are why the names are `space*`:
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `spaces` | id, kind (personal\|couple\|flat\|trip\|other), name, currency, starts, ends, budget, monthly, closed_at, created_at | `users.home_currency` moves here |
-| `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at | unique (space_id, user_id); index (user_id); a personal space has one row |
+| `spaces` | id, kind (personal\|couple\|flat\|trip\|other), name, currency, starts, ends, budget, monthly, closed_at, created_at, kipitid_space (unique, NULL: the app's own), waiting | `users.home_currency` moves here |
+| `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at, was_user_id | unique (space_id, user_id); index (user_id); a personal space has one row |
 | `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
 | `entries` | + receipt | JSON `{id, type, width, height}`, NULL for none; the file is outside the database |

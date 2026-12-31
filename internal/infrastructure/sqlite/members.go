@@ -47,6 +47,9 @@ func replacePerson(ctx context.Context, tx bun.Tx, person, account string) error
 		Exec(ctx); err != nil {
 		return mapErr(err)
 	}
+	if _, err := tx.NewRaw("UPDATE space_members SET was_user_id = ? WHERE was_user_id = ?", account, person).Exec(ctx); err != nil {
+		return mapErr(err)
+	}
 	if err := moveFriendships(ctx, tx, person, account); err != nil {
 		return err
 	}
@@ -68,7 +71,7 @@ func (s *Store) SettleLink(ctx context.Context, id string) error {
 }
 
 // LeaveUser deletes the user, which every table with a user column cascades, and makes them again as kipitid's
-// person, with their identity, friendships and blocks, kipitid's too: what they had on kipitspend goes. An account with no
+// person, with their identity, friendships, blocks and places in kipitid's spaces, kipitid's too: what they had on kipitspend goes. An account with no
 // identity, or only one kept from a kipitid the app left, is only deleted. One transaction reads the identities and
 // decides, so a link at the same time can't turn a leave into a deletion. ErrConflict for the last admin
 // (keepsAdmin).
@@ -97,6 +100,12 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 		if err := tx.NewSelect().Model(&bs).Where("? IN (blocker_id, blocked_id)", id).Scan(ctx); err != nil {
 			return mapErr(err)
 		}
+		// Who is in kipitid's spaces is kipitid's too.
+		var ms []memberRow
+		if err := tx.NewSelect().Model(&ms).Where("user_id = ?", id).
+			Where("space_id IN (SELECT id FROM spaces WHERE kipitid_space IS NOT NULL)").Scan(ctx); err != nil {
+			return mapErr(err)
+		}
 		if _, err := tx.NewDelete().Model((*userRow)(nil)).Where("id = ?", id).Exec(ctx); err != nil || len(is) == 0 {
 			return mapErr(err)
 		}
@@ -107,6 +116,11 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 		}
 		if _, err := tx.NewInsert().Model(&is).Exec(ctx); err != nil {
 			return mapErr(err)
+		}
+		for _, m := range ms {
+			if _, err := tx.NewUpdate().Model(&m).Column("user_id", "role").WherePK().Exec(ctx); err != nil {
+				return mapErr(err)
+			}
 		}
 		if len(fs) > 0 {
 			if _, err := tx.NewInsert().Model(&fs).Exec(ctx); err != nil {
