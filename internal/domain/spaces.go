@@ -34,6 +34,8 @@ type Space struct {
 	Name     string    `json:"name"`
 	Currency string    `json:"currency"`
 	Role     Role      `json:"role"`
+	// Waiting is a space made in another kipit app and not used here yet.
+	Waiting bool `json:"waiting,omitempty"`
 }
 
 // Access is a person in a space they're a member of, as GetSpace found them: every use case that reads or writes a

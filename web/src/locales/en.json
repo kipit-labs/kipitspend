@@ -396,7 +396,16 @@
     "invalid_mapping": "These columns are too many to remember.",
     "other_account": "This entry was written by another account: sign in with it to send it.",
     "entry_deleted": "This entry was added already, then deleted.",
-    "not_kept": "You're offline and this device can't keep the entry: its storage is full or blocked."
+    "not_kept": "You're offline and this device can't keep the entry: its storage is full or blocked.",
+    "currency_locked": "The currency can only change before the first entry, budget or recurring expense.",
+    "space_needs_kipitid": "Link your account to kipitid first.",
+    "invalid_space_name": "A space's name is 1 to {{max}} characters.",
+    "invalid_space_kind": "Choose what the space is for.",
+    "invalid_space_dates": "Give a first and a last day, in order, or neither.",
+    "invalid_member_role": "Choose a role for this member.",
+    "not_friend": "Everyone in the space must be your friend on kipitid.",
+    "space_full": "A space has {{max}} members at most.",
+    "last_space_owner": "A space keeps an owner: make someone else one first, or delete it."
   },
   "import": {
     "export": "Export CSV",
@@ -555,7 +564,11 @@
     "monthlyHint": "Each month on its own, settled at its end. Off: one list from the start, as for a trip.",
     "closingHintAll": "The payments that end the group with nothing left",
     "roleOf": "Role of {{name}}",
-    "ownersOnly": "Only the space's owners change its settings, members and rules."
+    "ownersOnly": "Only the space's owners change its settings, members and rules.",
+    "waiting": "Made in another kipit app",
+    "waitingHint": "Use one here: the same people, with the money kept in kipitspend.",
+    "use": "Use {{name}}",
+    "useIt": "Use"
   },
   "groupEntry": {
     "add": "Add to {{group}}",
@@ -762,6 +775,13 @@
     "change": "Change",
     "changeOf": "Change: {{name}}",
     "closedHint": "Once closed, nothing more can be added.",
-    "delete": "Delete space"
+    "delete": "Delete space",
+    "currencyHint": "Changes until something is added.",
+    "linked": "In every kipit app",
+    "linkedHint": "Its name, dates and members are the same in all of them.",
+    "connect": "Connect",
+    "connectTitle": "Connect {{name}}?",
+    "connectHint": "Makes it a space of every kipit app, with the same people, who must be your friends. Its money stays as it is.",
+    "deleteLinkedHint": "For everyone, with all its money. It goes from the other kipit apps too: each keeps what it has in it."
   }
 }

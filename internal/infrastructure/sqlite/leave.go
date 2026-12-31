@@ -24,7 +24,7 @@ func (s *Store) Left(ctx context.Context) (bool, error) {
 }
 
 // Leave takes the app off kipitid, as accounts.Kipitid says. The AI agents of those it signed in are disconnected, as
-// when an account is signed out everywhere (DeleteUserSessions). Friendships and blocks stay as they are; the pictures,
+// when an account is signed out everywhere (DeleteUserSessions). kipitid's spaces become the app's own. Friendships and blocks stay as they are; the pictures,
 // which kipitid serves, and the avatars' ids go.
 func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
@@ -58,6 +58,9 @@ func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 			if err := replacePerson(ctx, tx, b.Person, b.Account); err != nil {
 				return err
 			}
+		}
+		if err := unlinkSpaces(ctx, tx, "kipitid_space IS NOT NULL"); err != nil {
+			return err
 		}
 		const theirs = "(SELECT user_id FROM identities WHERE issuer = ?)"
 		for _, q := range []*bun.RawQuery{

@@ -27,7 +27,7 @@ import { digits, parseAmount } from "@/lib/money";
 
 import { AddPerson } from "./AddPerson";
 import { MemberAvatar } from "./MemberAvatar";
-import { KINDS, kindIcon } from "./queries";
+import { KINDS, kindIcon, useSpaces } from "./queries";
 
 /** Makes a group: its kind, name, currency, dates and budget if any, and its members with their parts. */
 export function GroupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -39,9 +39,46 @@ export function GroupSheet({ open, onOpenChange }: { open: boolean; onOpenChange
           <ResponsiveSheetTitle>{t("groups.new")}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription>{t("groups.newHint")}</ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
+        {open && <Waiting close={() => onOpenChange(false)} />}
         {open && <Fields close={() => onOpenChange(false)} />}
       </ResponsiveSheetContent>
     </ResponsiveSheet>
+  );
+}
+
+/** The spaces made in other apps and not used here yet: picking one uses it, rather than making a second. */
+function Waiting({ close }: { close: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const spaces = useSpaces().data?.filter((s) => s.waiting && s.role !== "viewer") ?? [];
+  const use = useMutation({
+    mutationFn: api.startGroup,
+    onSuccess: async (_, id) => {
+      await qc.invalidateQueries({ queryKey: ["spaces"] });
+      close();
+      void navigate(`/spaces/${id}`);
+    },
+  });
+  if (spaces.length === 0) return null;
+  return (
+    <section aria-labelledby="waiting" className="space-y-2 px-4 pb-6">
+      <h3 id="waiting" className="text-sm font-medium">
+        {t("groups.waiting")}
+      </h3>
+      <p className="text-sm text-muted-foreground">{t("groups.waitingHint")}</p>
+      <ul aria-labelledby="waiting" className="divide-y rounded-lg border">
+        {spaces.map((s) => (
+          <li key={s.id} className="flex items-center gap-3 px-3 py-2">
+            {createElement(kindIcon[s.kind as GroupKind], { className: "size-4 shrink-0", "aria-hidden": true })}
+            <span className="min-w-0 flex-1 truncate">{s.name}</span>
+            <Button type="button" size="sm" variant="outline" aria-label={t("groups.use", { name: s.name })} disabled={use.isPending} onClick={() => use.mutate(s.id)}>
+              {t("groups.useIt")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -33,7 +33,7 @@ export function Switcher({ onNew }: { onNew: () => void }) {
       // Someone may have added the person to a space meanwhile: opened, it asks again.
       onOpenChange={(open) => open && void query.refetch()}
     >
-      {spaces.map((s) => (
+      {spaces.filter((s) => !s.waiting || s === current).map((s) => (
         <DropdownMenuItem key={s.id} asChild onSelect={() => setOpenMobile(false)}>
           <Link to={href(s)} aria-current={s.id === current?.id ? "page" : undefined}>
             {createElement(icon(s), { "aria-hidden": true })}

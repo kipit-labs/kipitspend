@@ -412,7 +412,16 @@
     "invalid_mapping": "Trop de colonnes à retenir.",
     "other_account": "Cette opération vient d'un autre compte : connectez-vous avec lui pour l'envoyer.",
     "entry_deleted": "Cette opération a déjà été ajoutée, puis supprimée.",
-    "not_kept": "Vous êtes hors ligne et cet appareil ne peut pas garder l'opération : son stockage est plein ou bloqué."
+    "not_kept": "Vous êtes hors ligne et cet appareil ne peut pas garder l'opération : son stockage est plein ou bloqué.",
+    "currency_locked": "La devise ne peut changer qu'avant la première opération, le premier budget ou la première dépense récurrente.",
+    "space_needs_kipitid": "Liez d'abord votre compte à kipitid.",
+    "invalid_space_name": "Le nom d'un espace fait de 1 à {{max}} caractères.",
+    "invalid_space_kind": "Choisissez à quoi sert l'espace.",
+    "invalid_space_dates": "Donnez un premier et un dernier jour, dans l'ordre, ou aucun.",
+    "invalid_member_role": "Choisissez un rôle pour ce membre.",
+    "not_friend": "Toutes les personnes de l'espace doivent être vos amis sur kipitid.",
+    "space_full": "Un espace a {{max}} membres au plus.",
+    "last_space_owner": "Un espace garde un propriétaire : nommez-en un autre d'abord, ou supprimez-le."
   },
   "import": {
     "export": "Exporter en CSV",
@@ -577,7 +586,11 @@
     "monthlyHint": "Chaque mois à part, soldé à sa fin. Désactivé : une seule liste depuis le début, comme pour un voyage.",
     "closingHintAll": "Les paiements qui terminent le groupe sans rien laisser",
     "roleOf": "Rôle de {{name}}",
-    "ownersOnly": "Seuls les propriétaires de l'espace changent ses réglages, ses membres et ses règles."
+    "ownersOnly": "Seuls les propriétaires de l'espace changent ses réglages, ses membres et ses règles.",
+    "waiting": "Créés dans une autre app kipit",
+    "waitingHint": "Utilisez-en un ici : les mêmes personnes, avec l'argent gardé dans kipitspend.",
+    "use": "Utiliser {{name}}",
+    "useIt": "Utiliser"
   },
   "groupEntry": {
     "add": "Ajouter à {{group}}",
@@ -786,6 +799,13 @@
     "change": "Modifier",
     "changeOf": "Modifier : {{name}}",
     "closedHint": "Une fois clos, plus rien ne peut s'ajouter.",
-    "delete": "Supprimer l'espace"
+    "delete": "Supprimer l'espace",
+    "currencyHint": "Modifiable tant que rien n'est ajouté.",
+    "linked": "Dans toutes les apps kipit",
+    "linkedHint": "Son nom, ses dates et ses membres sont les mêmes dans toutes.",
+    "connect": "Connecter",
+    "connectTitle": "Connecter {{name}} ?",
+    "connectHint": "En fait un espace de toutes les apps kipit, avec les mêmes personnes, qui doivent être vos amis. Son argent ne change pas.",
+    "deleteLinkedHint": "Pour tout le monde, avec tout son argent. Il disparaît aussi des autres apps kipit : chacune garde ce qu'elle y a."
   }
 }

@@ -30,6 +30,10 @@ type Group struct {
 	ClosedAt  *time.Time `json:"closedAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	Members   []Member   `json:"members"`
+	// KipitidSpace is the space of kipitid's it is this app's part of, "" for one of the app's own; Linked is whether it
+	// has one.
+	KipitidSpace string `json:"-"`
+	Linked       bool   `json:"linked"`
 }
 
 // Member is a person of this instance (UserID) with a Role, or a guest (UserID "", no role), with their part: a
@@ -57,11 +61,23 @@ type Person struct {
 // aren't a member of, or a personal one, is ErrNotFound, admins included.
 type GroupRepository interface {
 	GetGroup(ctx context.Context, user, id string) (Group, error)
-	// CreateGroup adds g, its members (user among them) and its categories, and returns it as stored.
+	// CreateGroup adds g, its members (user among them) and its categories, and returns it as stored. Made for a space of
+	// kipitid's, it takes the place of the one its sync made.
 	CreateGroup(ctx context.Context, user string, g Group, cs []Category) (Group, error)
-	// UpdateGroup saves g's name, kind, dates, budget, whether it is monthly and its closed time.
+	// UpdateGroup saves g's name, kind, dates, budget, whether it is monthly and its closed time; of a space of kipitid's,
+	// only the budget and whether it is monthly.
 	UpdateGroup(ctx context.Context, user string, g Group) error
 	DeleteGroup(ctx context.Context, user, id string) error
+	// SetGroupCurrency changes the group's currency; ErrConflict once it has an entry, a template or a budget.
+	SetGroupCurrency(ctx context.Context, user, id, code string) error
+	// StartGroup has a space made in another app used here.
+	StartGroup(ctx context.Context, user, id string) error
+	// LinkGroup makes a group of the app's own its part of kipitid's space, in place of the one its sync made.
+	LinkGroup(ctx context.Context, user, id, space string) error
+	// OnKipitid is whether the user's account is linked to kipitid.
+	OnKipitid(ctx context.Context, user string) (bool, error)
+	// ExpectMember has a guest become person once kipitid has them in the group; nobody for "".
+	ExpectMember(ctx context.Context, user, group, member, person string) error
 	// AddMember adds m last and returns it; ErrConflict for a person already a member.
 	AddMember(ctx context.Context, user, group string, m Member) (Member, error)
 	// UpdateMember saves m's weight and role, and a guest's name or the person it becomes; ErrConflict for a person
