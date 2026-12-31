@@ -26,10 +26,11 @@ The UI as drawn: `docs/mockups/features.html` (open it in a browser). Its emoji 
 ## Screens
 
 Designed for both layouts. **Desktop (≥ 1024 px):** kipitidy's sidebar (Overview, Activity, Budgets, Recurring,
-Categories; then Groups in phase 2; Friends once connected to kipitid, Import / export and Settings at the bottom)
-and the page beside it, using the width: stat cards in a row, tables, two columns. **Phone (390×844):** a bottom tab bar (Overview, Activity, Budgets,
-Friends once connected to kipitid, Groups in phase 2, More), a floating Add button, dialogs as bottom sheets
-(`responsive-sheet`). More holds Recurring, Categories, Import / export and Settings.
+Categories, Import / export; Friends once connected to kipitid; in a shared space, Categories, Members and Settings in a
+group of their own, "This space"; for an admin, People and Audit log under Admin: both groups fold; the account is in the menu
+under the person's name) and the page beside it, using the width: stat cards in a row, tables, two columns. **Phone (390×844):** a bottom tab bar (Overview, Activity, Budgets,
+Friends once connected to kipitid, More), a floating Add button, dialogs as bottom sheets
+(`responsive-sheet`). More holds the rest, the space switcher at its top and the account at its bottom.
 
 - **Overview** (home) — a month picker; four figures: income, spent (with the change against the month before),
   left (income − spent, a bar of the share spent), budget left (of the overall limit, days left); a chart of money in
@@ -65,7 +66,7 @@ Friends once connected to kipitid, Groups in phase 2, More), a floating Add butt
   `FilePicker`); Columns: the first rows with a select per column (Date, Note, Amount, Amount out, Amount in, Kind, Currency and Rate (as the export writes them), Ignore),
   separator and decimal mark detected and changeable, the date format asked when it is ambiguous; Check: each row
   with its kind, guessed category and rate (changeable), duplicates crossed out, a count, Import.
-- **Settings** — home currency, payment methods (a list), week start, language, theme, time zone; Account and
+- **Account** — home currency, payment methods (a list), week start, language, theme, time zone; Account and
   security (the `@kipit-labs/accounts` pages); a line saying that entries are visible to their owner only.
 
 Phase 2 (the mockup's group screens predate the pot design and are redrawn with it):
@@ -74,9 +75,12 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   the budget, and where you stand ("you are €120 behind your part"); ended groups folded below. New group: kind,
   name, currency, optional dates and budget, members (people of this instance, and guests by name) and their parts
   (equal by default).
-- **A group** — tabs Activity and Members. **Activity:** as the personal one, money put in and spent, each line
-  saying who put it in or who paid (or "from the pot"); the pot's total and what is left on top. **Members:** a bar
+- **A group** — tabs Activity and Balances. **Activity:** as the personal one, money put in and spent, each line
+  saying who put it in or who paid (or "from the pot"); the pot's total and what is left on top. **Balances:** a bar
   per member, what they put in against their part of what was spent, and "Even up": who should put in how much.
+- **A group's Members** — who is in it, each with their role and part, changed or removed from the row's menu; Add someone
+  (a person or a guest); its share links. **Settings:** name, budget, month by month, closed, its rules, leaving and
+  deleting it; each change saves at once. Those who don't own it read both and may leave.
 - **Add to a group** — Spent (amount, category, note, paid from the pot or by a member, For: a switch per member, all on) or Put in (amount, who); the
   sheet says that what you put in counts as your spending.
 
@@ -278,11 +282,11 @@ section and Phase 2 above differ, this one wins; Phase 2 stays as the history of
   personal space. "Everything I spent", across spaces by your shares, is a later view, computed, never copied.
 - **Switcher:** under the name and version in the sidebar's header on desktop, at the top of More on the phone: the spaces you're a member of,
   personal first, then New space. Overview, Activity, Budgets, Recurring, Categories, Import / export act on the
-  current one; a shared space adds its Members tab (balances, even up, settle) and Settings (members, roles, rules,
-  links). The web URL carries it: `/spaces/{space}/…` (`/s/` is taken by share links; `/` opens the last one used,
+  current one; a shared space adds its Balances tab (even up, settle), Members (roles, parts, links) and Settings (rules,
+  leaving, deleting). The web URL carries it: `/spaces/{space}/…` (`/s/` is taken by share links; `/` opens the last one used,
   kept in `localStorage`, else the personal one), so links and the installed PWA reopen in the right one. A viewer
-  sees no Add button and no edit. A shared space's ledger is `/spaces/{space}` (Activity, with its members and
-  settings); its Overview, Budgets, Recurring and Categories are `/spaces/{space}/overview` and so on. Import /
+  sees no Add button and no edit. A shared space's ledger is `/spaces/{space}` (Activity, with its
+  balances); its Overview, Budgets, Recurring, Categories, Members and Settings are `/spaces/{space}/overview` and so on. Import /
   export stays the personal space's for now: an imported line has no payer nor shares.
 - **The recurring job** makes a template's entries up to today in the time zone of the person who made it (UTC when
   they're gone), each once, as now. A shared space's template is an expense in its currency, added from its ledger

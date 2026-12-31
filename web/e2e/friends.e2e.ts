@@ -64,7 +64,8 @@ test("friends: with none, the form still takes a guest, and leads to the Friends
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Space settings" }).click();
+  await navTo(page, "Members");
+  await page.getByRole("button", { name: "Add someone" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Add friends" }).click();
   await expect(page.getByRole("heading", { name: "Friends", level: 1 })).toBeFocused();
   await expect(page.getByRole("dialog")).toBeHidden();

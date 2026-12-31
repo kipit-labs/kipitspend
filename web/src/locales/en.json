@@ -18,11 +18,13 @@
     "categories": "Categories",
     "friends": "Friends",
     "import": "Import and export",
-    "settings": "Settings",
-    "admin": "Members and invites",
+    "admin": "Admin",
     "user": "{{name}}, account menu",
     "account": "Account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "space": "This space",
+    "people": "People",
+    "audit": "Audit log"
   },
   "install": {
     "title": "Install kipitspend",
@@ -516,7 +518,7 @@
     "view": "View",
     "tabs": {
       "activity": "Activity",
-      "members": "Members"
+      "balances": "Balances"
     },
     "left": "Left in the pot",
     "in": "Put in",
@@ -536,8 +538,6 @@
     "nothingToClose": "Nothing to pay.",
     "pays": "{{from}} pays {{to}} {{amount}}",
     "potPays": "The pot gives {{to}} {{amount}}",
-    "settings": "Space settings",
-    "closeIt": "Closed: nothing more is added",
     "leave": "Leave",
     "leaveTitle": "Leave {{name}}?",
     "leaveHint": "You stay as a guest by your name. If nobody is left, the space goes.",
@@ -590,8 +590,7 @@
     "title": "Rules",
     "hint": "What those an expense is for owe, by brackets of its amount: e.g. 50 % up to 25, 100 % above. The rest is the payer's.",
     "add": "Add a rule",
-    "edit": "Edit {{name}}",
-    "delete": "Delete {{name}}",
+    "edit": "Edit the rule",
     "isDefault": "preselected",
     "name": "Rule name",
     "brackets": "Brackets",
@@ -605,20 +604,24 @@
     "save": "Save the rule",
     "percent": "{{value}}%",
     "upTo": "{{percent}} up to {{amount}}",
-    "above": "{{percent}} above"
+    "above": "{{percent}} above",
+    "none": "No rule yet: each expense is shared by the members' parts.",
+    "summary": "Who owes what, by an expense's amount."
   },
   "shareLinks": {
     "title": "Share links",
-    "hint": "A link lets people without an account, your family as guests, read this group: its money and members, nothing to change.",
-    "until": "Until {{date}}",
+    "hint": "Anyone with a link can read this space, without an account, and change nothing.",
+    "until": "Works until {{date}}",
     "by": "Made by {{name}}",
-    "revoke": "Revoke the link until {{date}}",
+    "revoke": "Revoke",
     "link": "The link",
     "once": "Copy it now: it won't show again.",
     "lasts": "Lasts",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "make": "Make a link"
+    "make": "Make a link",
+    "revokeOf": "Revoke the link until {{date}}",
+    "none": "No link yet."
   },
   "shared": {
     "until": "Shared read-only until {{date}}",
@@ -739,5 +742,26 @@
       "closed": "An amount and a category are enough. Your ledger is where you left it."
     },
     "source": "Source code on GitHub"
+  },
+  "space": {
+    "space": "Space",
+    "members": "Members",
+    "settings": "Settings",
+    "membersHint": "A part is someone's share of what is spent together.",
+    "nameYou": "{{name}} (you)",
+    "part_one": "{{count}} part of {{total}}",
+    "part_other": "{{count}} parts of {{total}}",
+    "guestPart": "Guest, {{part}}",
+    "addSomeone": "Add someone",
+    "addHint": "Someone with an account sees the space; a guest is only a name in it.",
+    "actionsFor": "Actions for {{name}}",
+    "changePart": "Change their part",
+    "remove": "Remove",
+    "budget": "Budget",
+    "noBudget": "None",
+    "change": "Change",
+    "changeOf": "Change: {{name}}",
+    "closedHint": "Once closed, nothing more can be added.",
+    "delete": "Delete space"
   }
 }

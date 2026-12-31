@@ -26,7 +26,7 @@ export function SharedGroup() {
   const [monthly, setMonthly] = useState(true);
   const asked = monthly ? month : "";
   const shared = useQuery({ queryKey: ["shared", token, asked], queryFn: () => api.shared(token, asked), placeholderData: (prev) => prev, retry: (n, err) => !(err instanceof ApiError) && n < 2 });
-  const [tab, setTab] = useState<"activity" | "members">("activity");
+  const [tab, setTab] = useState<"activity" | "balances">("activity");
   const name = shared.data?.group.name;
   // Adjusted while rendering: the answer for this month says the group isn't month by month.
   if (monthly && shared.data?.group.monthly === false) setMonthly(false);
@@ -73,7 +73,7 @@ export function SharedGroup() {
           <Segmented
             label={t("groups.view")}
             value={tab}
-            options={(["activity", "members"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
+            options={(["activity", "balances"] as const).map((v) => ({ value: v, label: t(`groups.tabs.${v}`) }))}
             onChange={setTab}
           />
         </div>

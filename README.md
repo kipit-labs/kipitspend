@@ -78,7 +78,7 @@ docker compose logs kipitspend | grep setup_token
 ```
 
 Open http://localhost:8080, paste the setup token and create the admin account. Admin pages need a second factor:
-set `KIPITSPEND_SECRET_KEY` for authenticator apps, or use a passkey. Invite people from **Members and invites**:
+set `KIPITSPEND_SECRET_KEY` for authenticator apps, or use a passkey. Invite people from **Admin › People**:
 each invite is a link that works once, for 7 days. Set `KIPITSPEND_REGISTRATION_ENABLED=true` to let anyone sign up.
 
 Signed out, `/` is a home page in English or French, prerendered at build time (`web/src/home`), with the links to sign
@@ -101,7 +101,7 @@ claude mcp add --transport http kipitspend https://spend.example.com/mcp
 ```
 
 Then run `/mcp` in Claude Code and pick kipitspend: your browser opens, you sign in if you aren't, and choose whether
-it may read, add, or both. Settings lists the agents connected and disconnects them; one not used for 30 days, or a new
+it may read, add, or both. Your account's page lists the agents connected and disconnects them; one not used for 30 days, or a new
 password, disconnects them too. An agent reaches only what you can (your personal space, and shared ones in your role)
 and can't delete anything, nor change more than the tools below say. The agent must describe itself by a client ID metadata document, as Claude Code
 does.

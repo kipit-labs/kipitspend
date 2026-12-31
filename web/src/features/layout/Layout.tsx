@@ -1,5 +1,5 @@
 import { useSignOut } from "@kipit-labs/accounts";
-import { ChartPie, FolderInput, List, LogOut, Repeat, Settings, ShieldCheck, Shapes, Target, UserRound, Users } from "lucide-react";
+import { ChartPie, FolderInput, List, LogOut, Repeat, ScrollText, Settings, ShieldCheck, Shapes, Target, UserRound, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
@@ -29,33 +29,45 @@ import { useFriendsOn, useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { useOnline } from "@/lib/online";
 
-/** Each nav entry of the space whose pages start with base ("" the personal one, /spaces/:id a shared one), with the
- * paths that are its pages; a path matches itself and what is under it, unless exact. `tab: false` entries sit under
- * More on phones. A shared space's activity is its ledger; importing is the personal space's alone, for now. Friends,
- * when connected to kipitid, is a tab too: its count of requests would not show under More. */
-const navOf = (base: string, friends: boolean) => [
-  {
-    items: [
-      base
-        ? { href: `${base}/overview`, icon: ChartPie, label: "nav.overview", paths: [`${base}/overview`, `${base}/year`] }
-        : { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/", "/year"] },
-      base
-        ? { href: base, icon: List, label: "nav.activity", paths: [base], exact: true }
-        : { href: "/activity", icon: List, label: "nav.activity", paths: ["/activity"] },
-      { href: `${base}/budgets`, icon: Target, label: "nav.budgets", paths: [`${base}/budgets`] },
-      { href: `${base}/recurring`, icon: Repeat, label: "nav.recurring", paths: [`${base}/recurring`], tab: false },
-      { href: `${base}/categories`, icon: Shapes, label: "nav.categories", paths: [`${base}/categories`], tab: false },
-    ],
-  },
-  {
-    items: [
-      ...(friends ? [{ href: "/friends", icon: Users, label: "nav.friends", paths: ["/friends"] }] : []),
-      ...(base ? [] : [{ href: "/import", icon: FolderInput, label: "nav.import", paths: ["/import"], tab: false }]),
-      { href: "/settings", icon: Settings, label: "nav.settings", paths: ["/settings"], tab: false },
-      { href: "/admin", icon: ShieldCheck, label: "nav.admin", paths: ["/admin"], tab: false },
-    ],
-  },
-];
+/** A nav entry, with the paths that are its pages; a path matches itself and what is under it, unless exact. `tab: false`
+ * entries sit under More on phones. */
+type Item = { href: string; icon: LucideIcon; label: string; paths: string[]; exact?: boolean; tab?: boolean };
+
+/** The nav of the space whose pages start with base ("" the personal one, /spaces/:id a shared one): its everyday pages,
+ * then what sets it up, then the admin's. A shared space's activity is its ledger; importing is the personal space's
+ * alone, for now. Friends, when connected to kipitid, is a tab too: its count of requests would not show under More. */
+const navOf = (base: string, friends: boolean, admin: boolean): { label?: string; items: Item[] }[] => {
+  const page = (path: string, icon: LucideIcon, label: string, tab?: boolean): Item => ({ href: base + path, icon, label, paths: [base + path], tab });
+  const categories = page("/categories", Shapes, "nav.categories", false);
+  return [
+    {
+      items: [
+        base
+          ? { href: `${base}/overview`, icon: ChartPie, label: "nav.overview", paths: [`${base}/overview`, `${base}/year`] }
+          : { href: "/", icon: ChartPie, label: "nav.overview", paths: ["/", "/year"] },
+        base ? { href: base, icon: List, label: "nav.activity", paths: [base], exact: true } : page("/activity", List, "nav.activity"),
+        page("/budgets", Target, "nav.budgets"),
+        page("/recurring", Repeat, "nav.recurring", false),
+        ...(base ? [] : [categories, page("/import", FolderInput, "nav.import", false)]),
+        ...(friends ? [{ href: "/friends", icon: Users, label: "nav.friends", paths: ["/friends"] }] : []),
+      ],
+    },
+    ...(base
+      ? [{ label: "nav.space", items: [categories, page("/members", UsersRound, "space.members", false), page("/settings", Settings, "space.settings", false)] }]
+      : []),
+    ...(admin
+      ? [
+          {
+            label: "nav.admin",
+            items: [
+              { href: "/admin", icon: ShieldCheck, label: "nav.people", paths: ["/admin"], exact: true, tab: false },
+              { href: "/admin/audit", icon: ScrollText, label: "nav.audit", paths: ["/admin/audit"], tab: false },
+            ],
+          },
+        ]
+      : []),
+  ];
+};
 
 const under = (path: string, paths: string[], exact?: boolean) =>
   paths.some((p) => path === p || (!exact && p !== "/" && path.startsWith(p + "/")));
@@ -77,21 +89,21 @@ export function Layout() {
   const [adding, setAdding] = useState(false);
   const { base, space, shared } = useCurrentSpace();
   useCategoryRules(space?.id);
-  const groups = navOf(base, useFriendsOn());
+  const groups = navOf(base, useFriendsOn(), isAdmin(me));
   const requests = useRequests();
   const nav: AppShellGroup[] = groups.map((g) => ({
-    items: g.items
-      .filter((i) => i.href !== "/admin" || isAdmin(me))
-      .map(({ paths, label, exact, ...i }) => ({
-        ...i,
-        label: t(label),
-        current: path === i.href,
-        active: under(path, paths, exact),
-        ...(i.href === "/friends" && requests > 0 && { badge: requests, badgeLabel: t("friends.requests", { count: requests }) }),
-      })),
+    ...(g.label && { label: t(g.label), fold: true }),
+    items: g.items.map(({ paths, label, exact, ...i }) => ({
+      ...i,
+      label: t(label),
+      current: path === i.href,
+      active: under(path, paths, exact),
+      ...(i.href === "/friends" && requests > 0 && { badge: requests, badgeLabel: t("friends.requests", { count: requests }) }),
+    })),
   }));
-  const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths, "exact" in i && i.exact));
-  usePageTitle(item ? t(item.label) : "");
+  // The account is under the person's name.
+  const title = path === "/settings" ? "nav.account" : groups.flatMap((g) => g.items).find((i) => under(path, i.paths, i.exact))?.label;
+  usePageTitle(title ? t(title) : "");
   usePageFocus(path);
   return (
     <AppShell
