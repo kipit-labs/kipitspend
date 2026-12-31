@@ -23,7 +23,7 @@ export function ShareLinks({ group: g }: { group: Group }) {
   const create = useMutation({
     mutationFn: () => api.createLink(g.id, Number(days)),
     onSuccess: (l) => {
-      setMade(`${location.origin}/s/${l.token}`);
+      setMade(`${location.origin}${import.meta.env.BASE_URL}s/${l.token}`);
       refresh();
     },
   });

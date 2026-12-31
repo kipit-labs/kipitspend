@@ -97,7 +97,7 @@ const router = createBrowserRouter([
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
-]);
+], { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || undefined }); // the demo's is a folder
 
 setPageTitle({ app: "kipitspend" });
 
@@ -123,5 +123,5 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-// Keeps the app shell for opening with no signal (public/sw.js).
-if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// Keeps the app shell for opening with no signal (public/sw.js); the demo has its own.
+if (import.meta.env.PROD && import.meta.env.MODE !== "demo" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

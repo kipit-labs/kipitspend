@@ -9,3 +9,5 @@ web/dist/
 cover.out
 web/.vitest/json/output.json
 web/dist-ssr/
+web/pages/
+web/src/demo/gen/

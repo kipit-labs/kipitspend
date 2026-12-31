@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://kipit-labs.github.io/kipitspend/">Website</a> ·
+  <a href="https://kipit-labs.github.io/kipitspend/demo/">Demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/design.md">Design</a>
 </p>
@@ -84,6 +85,8 @@ Signed out, `/` is a home page in English or French, prerendered at build time (
 up only while registration is open; signed in, it is the app. `/robots.txt` and `/sitemap.xml` go by
 `KIPITSPEND_APP_URL`.
 The [website](https://kipit-labs.github.io/kipitspend/) is the same page without the ways to sign in, published from `main` (`web/scripts/pages.mjs`).
+Its [demo](https://kipit-labs.github.io/kipitspend/demo/) is this same server built for WebAssembly (`make demo`), running in the visitor's
+tab on an in-memory database with made-up money (`web/src/demo`): nothing leaves the browser, and a reload starts it over. `make e2e-demo` checks it.
 
 For development, run `make dev-api` and `make dev-web` side by side, then open http://localhost:5173 (Vite proxies
 `/api`, `/mcp` and `/.well-known` to the Go server on :8080; the home page is at `/home.html` there). The setup token is in the `make dev-api` output.

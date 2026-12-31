@@ -2,11 +2,8 @@ package sqlite
 
 import (
 	"context"
-	"errors"
 
 	"github.com/uptrace/bun"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 )
@@ -131,8 +128,7 @@ func (s *Store) DeleteGroupEntry(ctx context.Context, user, group, id string) er
 
 // usedMember maps the failure of removing a member the space's entries name to ErrConflict.
 func usedMember(err error) error {
-	var se *sqlite.Error
-	if errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY {
+	if isForeignKey(err) {
 		return domain.ErrConflict
 	}
 	return mapErr(err)
