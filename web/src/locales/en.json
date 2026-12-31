@@ -638,7 +638,7 @@
   "demo": {
     "banner": "Demo with made-up money. It all runs in this tab, and reloading starts it over.",
     "install": "Install kipitspend",
-    "starting": "Starting the demo: about 10 MB to download…",
+    "starting": "Getting the demo ready…",
     "failed": "The demo couldn't start: {{error}}",
     "unsupported": "this browser window doesn't allow service workers. Try outside private browsing."
   },

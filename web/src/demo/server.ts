@@ -23,7 +23,16 @@ async function start(): Promise<Handle> {
   // Gzipped by the build: GitHub Pages wouldn't.
   const res = await fetch(wasm);
   if (!res.ok || !res.body) throw new Error(`server.bin: ${res.status}`);
-  const code = new Response(res.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } });
+  const size = Number(res.headers.get("Content-Length"));
+  let read = 0;
+  const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(part, to) {
+      read += part.length;
+      if (size) self.postMessage(Math.min(read / size, 1));
+      to.enqueue(part);
+    },
+  });
+  const code = new Response(res.body.pipeThrough(counted).pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } });
   const { instance } = await WebAssembly.instantiateStreaming(code, go.importObject);
   return new Promise((resolve, reject) => {
     scope.kipitReady = resolve;

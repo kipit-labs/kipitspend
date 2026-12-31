@@ -39,7 +39,11 @@ async function download(e: MouseEvent) {
 async function start() {
   const server = new Worker(new URL("./server.ts", import.meta.url), { type: "module" });
   const ready = new Promise<void>((resolve, reject) => {
-    server.onmessage = (e) => (e.data === "ready" ? resolve() : reject(new Error(String(e.data))));
+    server.onmessage = ({ data }: MessageEvent<number | string>) => {
+      if (typeof data === "number") bar.value = data * 0.85; // the rest is for starting it and its data
+      else if (data === "ready") resolve();
+      else reject(new Error(data));
+    };
     server.onerror = (e) => reject(new Error(e.message));
   });
   await Promise.all([ready, control()]);
@@ -49,6 +53,7 @@ async function start() {
   for (const key of ["space", "kipitspend.kept", "kipitspend.waiting"]) localStorage.removeItem(key);
   document.addEventListener("click", (e) => void download(e), true);
   localStorage.setItem("kipitidy.install-dismissed", "1"); // the demo isn't to install
+  bar.value = 0.92;
   await seed();
 }
 
@@ -59,17 +64,17 @@ if (isLanguage(lang)) {
   history.replaceState(null, "", location.pathname);
 }
 
-const root = document.getElementById("root")!;
-root.textContent = i18n.t("demo.starting");
-root.setAttribute("role", "status");
-root.className = "grid min-h-svh place-items-center p-4 text-center";
+// start.html's, which the app takes the place of.
+const status = document.querySelector<HTMLElement>(".start p")!;
+const bar = document.querySelector<HTMLProgressElement>(".start progress")!;
+status.textContent = i18n.t("demo.starting");
+bar.setAttribute("aria-label", i18n.t("demo.starting"));
 try {
   await start();
-  root.textContent = "";
-  root.removeAttribute("role");
-  root.className = "";
+  bar.value = 1;
   await import("../main");
 } catch (err) {
   console.error(err);
-  root.textContent = i18n.t("demo.failed", { error: err instanceof Error ? err.message : String(err) });
+  bar.remove();
+  status.textContent = i18n.t("demo.failed", { error: err instanceof Error ? err.message : String(err) });
 }
