@@ -7,12 +7,14 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/money"
 )
 
 const (
@@ -22,14 +24,20 @@ const (
 	// UploadTime is how long a photo may take to come: past unsentAfter its file goes, as no entry has it.
 	UploadTime  = 10 * time.Minute
 	unsentAfter = time.Hour
+	// maxArticles is how many articles a photo has at most, maxName how many characters one's name, maxThousandths their
+	// largest quantity and price.
+	maxArticles    = 200
+	maxName        = 200
+	maxThousandths = 1_000_000_000_000
 	// sweepEvery is how often the files no entry holds are removed, sweepBatch at a time.
 	sweepEvery = time.Minute
 	sweepBatch = 500
 )
 
 var (
-	ErrTooMany = domain.Coded(domain.ErrLimited, "too_many_photos", "30 photos per 10 minutes at most: try again later")
-	ErrText    = domain.Coded(domain.ErrInvalid, "invalid_receipt_text", "a receipt's text is 20000 characters at most")
+	ErrTooMany  = domain.Coded(domain.ErrLimited, "too_many_photos", "30 photos per 10 minutes at most: try again later")
+	ErrArticles = domain.Coded(domain.ErrInvalid, "invalid_articles", "a receipt has 200 articles at most, each with a name of 200 characters at most")
+	ErrText     = domain.Coded(domain.ErrInvalid, "invalid_receipt_text", "a receipt's text is 20000 characters at most")
 )
 
 type Service struct {
@@ -106,8 +114,8 @@ func (s *Service) Open(ctx context.Context, ac domain.Access, entry, id string) 
 	return has[i], f, err
 }
 
-// Text is what was read on the photo of id of the entry of ac's space, for any member; "" for nothing.
-func (s *Service) Text(ctx context.Context, ac domain.Access, entry, id string) (string, error) {
+// Text is what was read on the photo of id of the entry of ac's space, for any member.
+func (s *Service) Text(ctx context.Context, ac domain.Access, entry, id string) (domain.ReceiptText, error) {
 	return s.repo.ReceiptText(ctx, ac.Space.ID, entry, id)
 }
 
@@ -121,6 +129,28 @@ func (s *Service) SetText(ctx context.Context, ac domain.Access, entry, id, text
 	}
 	return s.repo.SetReceiptText(ctx, ac.Space.ID, entry, id, text, domain.ReceiptKey(text))
 }
+
+// SetArticles keeps the articles of the entry's photo of id as a person corrected them: ErrNotFound before its text is kept.
+func (s *Service) SetArticles(ctx context.Context, ac domain.Access, entry, id string, as []domain.Article) error {
+	if err := ac.Can(domain.Editor); err != nil {
+		return err
+	}
+	if len(as) > maxArticles {
+		return ErrArticles
+	}
+	out := make([]domain.Article, len(as)) // never nil: none is what the person says
+	for i, a := range as {
+		a.Name = strings.TrimSpace(a.Name)
+		if a.Name == "" || utf8.RuneCountInString(a.Name) > maxName || !within(a.Quantity, maxThousandths) || !within(a.Price, maxThousandths) ||
+			!within(max(a.Amount, -a.Amount), money.MaxAmount) {
+			return ErrArticles
+		}
+		out[i] = a
+	}
+	return s.repo.SetArticles(ctx, ac.Space.ID, entry, id, out)
+}
+
+func within(n, most int64) bool { return n >= 0 && n <= most }
 
 // Delete takes the entry's photo of id away, if it has it.
 func (s *Service) Delete(ctx context.Context, ac domain.Access, entry, id string) error {

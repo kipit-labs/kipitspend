@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { refreshGroup } from "@/features/groups/queries";
 import i18n from "@/i18n";
-import { api, ApiError, type EntryInput, type GroupEntryInput, type Space, type User } from "@/lib/api";
+import { api, ApiError, type Article, type EntryInput, type GroupEntryInput, type Space, type User } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 
@@ -26,8 +26,8 @@ export type ToSend = {
   space: Pick<Space, "id" | "name" | "currency">;
   /** What it is called: its note, else its category. */
   title: string;
-  /** The photos of its receipt still to send, in order: each is kept under its key in photos.ts. text is what was read on it. */
-  photos?: { key: string; text?: string }[];
+  /** The photos of its receipt still to send, in order: each is kept under its key in photos.ts. text is what was read on it, articles those corrected. */
+  photos?: { key: string; text?: string; articles?: Article[] }[];
   /** Its id at the server, once only its photos wait. */
   added?: string;
 } & ({ to: "entries"; body: EntryInput } | { to: "ledger"; body: GroupEntryInput });
@@ -111,12 +111,13 @@ export const refused = (w: ToSend, err: unknown): err is ApiError =>
  * the entry is there. */
 async function send(w: ToSend, home: string, files: Map<string, Blob>) {
   w.added ??= await sendEntry(w, home);
-  for (const { key, text } of w.photos ?? []) {
+  for (const { key, text, articles } of w.photos ?? []) {
     const file = files.get(key);
     try {
       if (file) {
         const { id } = await api.addReceipt(w.space.id, w.added, key, file);
         if (text) await api.putReceiptText(w.space.id, w.added, id, text);
+        if (articles) await api.putArticles(w.space.id, w.added, id, articles);
       }
     } catch (err) {
       if (!final(err)) throw err;
@@ -140,7 +141,7 @@ async function sendEntry(w: ToSend, home: string) {
 export async function add(w: ToSend, home: string, pages: Page[] = []): Promise<boolean> {
   const files = new Map<string, Blob>();
   for (const p of pages) if (p.file) files.set(p.key, await shrink(p.file));
-  w.photos = pages.map(({ key, text }) => ({ key, text }));
+  w.photos = pages.map(({ key, text, articles }) => ({ key, text, articles }));
   try {
     await send(w, home, files);
   } catch (err) {

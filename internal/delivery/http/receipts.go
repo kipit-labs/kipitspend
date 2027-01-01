@@ -41,12 +41,18 @@ func (a *API) mountReceipts(mux *http.ServeMux, rs *receipts.Service) {
 	}))
 	mux.HandleFunc("GET "+photo+"/text", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		text, err := rs.Text(r.Context(), ac, r.PathValue("id"), r.PathValue("photo"))
-		a.reply(w, http.StatusOK, map[string]string{"text": text}, err)
+		a.reply(w, http.StatusOK, text, err)
 	}))
 	mux.HandleFunc("PUT "+photo+"/text", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
 		var in struct{ Text string }
 		if a.decodeMax(w, r, &in, 8*domain.MaxReceiptText) {
 			a.reply(w, http.StatusNoContent, nil, rs.SetText(r.Context(), ac, r.PathValue("id"), r.PathValue("photo"), in.Text))
+		}
+	}))
+	mux.HandleFunc("PUT "+photo+"/articles", a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {
+		var in struct{ Articles []domain.Article }
+		if a.decodeMax(w, r, &in, 1<<18) {
+			a.reply(w, http.StatusNoContent, nil, rs.SetArticles(r.Context(), ac, r.PathValue("id"), r.PathValue("photo"), in.Articles))
 		}
 	}))
 	mux.HandleFunc("DELETE "+photo, a.inSpace(func(w http.ResponseWriter, r *http.Request, ac domain.Access) {

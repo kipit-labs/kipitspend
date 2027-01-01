@@ -122,9 +122,32 @@
     "notRead": "This photo couldn't be read",
     "notReadOffline": "Reading needs a connection the first time",
     "text": "Text of the receipt",
+    "said": "What the receipt says",
+    "views": {
+      "articles": "Articles",
+      "text": "Text"
+    },
     "copyText": "Copy the text",
     "readText": "Read its text, to find it by",
     "kept": "Text read: saved with the entry"
+  },
+  "articles": {
+    "title": "Articles",
+    "name": "Article",
+    "quantity": "Qty",
+    "price": "Unit price",
+    "amount": "Amount",
+    "none": "No articles found on this page.",
+    "correct": "Correct {{name}}",
+    "add": "Add an article",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "done": "Done",
+    "off": "Quantity × price isn't the amount",
+    "noQuantity": "Quantity not read",
+    "sum": "All articles",
+    "sumRight": "The same as the entry",
+    "sumOff": "{{off}} away from the entry's {{amount}}"
   },
   "activity": {
     "kind": "Show",
@@ -369,6 +392,7 @@
     "invalid_language": "Pick English or French.",
     "profile_at_provider": "Your name and language are kept at your sign-in provider: change them there.",
     "invalid_entry": "This entry has an invalid {{field}}.",
+    "invalid_articles": "A receipt has 200 articles at most, each with a name.",
     "invalid_receipt_text": "A receipt's text is 20000 characters at most.",
     "invalid_picture": "Pick a JPEG, PNG, WebP or GIF photo.",
     "picture_too_big": "A photo is 10 MB at most.",

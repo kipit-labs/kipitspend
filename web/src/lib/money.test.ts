@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 
 import vectors from "../../../internal/money/testdata/vectors.json";
-import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split, tiered, currencySymbol } from "./money";
+import { CURRENCIES, convert, detectDecimal, formatInput, parseLooseAmount, perMonth, digits, formatMoney, formatPlain, parseAmount, parseRate, split, tiered, currencySymbol, multiplies, formatThousandths } from "./money";
 
 // The Go package's cases: the browser and the server read and round money the same way.
 describe("money, on the shared vectors", () => {
@@ -93,4 +93,15 @@ test("currencySymbol: the short symbol, or null for a code or a long one", () =>
   expect(currencySymbol("USD", "en")).toBe("$");
   expect(currencySymbol("CHF", "en")).toBeNull();
   expect(currencySymbol("XOF", "fr")).toBeNull();
+});
+
+it("multiplies thousandths, less than a minor unit lost", () => {
+  expect([multiplies(450, 2990, 2, 135), multiplies(450, 2990, 2, 134), multiplies(450, 2990, 2, 133)]).toEqual([true, true, false]);
+  expect([multiplies(2000, 655, 2, 131), multiplies(2000, 655, 2, 130), multiplies(2000, 25_000_000, 0, 50_000)]).toEqual([true, false, true]);
+});
+
+it("writes thousandths without useless zeros", () => {
+  expect([450, 2000, 655, 5].map((n) => formatThousandths(n, 0, "fr"))).toEqual(["0,45", "2", "0,655", "0,005"]);
+  expect([1500, 655, 20000].map((n) => formatThousandths(n, 2, "en"))).toEqual(["1.50", "0.655", "20.00"]);
+  expect(formatThousandths(120_000, 0, "en")).toBe("120");
 });

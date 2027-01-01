@@ -212,6 +212,7 @@ test("receipts: the text read is kept, seen and searched", async ({ page, accoun
 
   await page.getByRole("button", { name: /^Fuel/ }).click();
   await dialog(page).getByRole("button", { name: "See the receipt" }).click();
+  await page.getByRole("radio", { name: "Text" }).click();
   await expect(page.getByRole("region", { name: "Text of the receipt" })).toContainText(/chocolat/i);
   await page.getByRole("dialog", { name: "Photo of the receipt" }).getByRole("button", { name: "Close" }).click();
   await expect(dialog(page).getByRole("button", { name: "Read it" })).toBeHidden(); // done already
@@ -258,7 +259,7 @@ test("receipts: one of several pages", async ({ page, account: _ }) => {
 
   await page.getByRole("button", { name: /^Groceries/ }).click();
   await dialog(page).getByRole("button", { name: "See page 1 of the receipt" }).click();
-  const text = page.getByRole("region", { name: "Text of the receipt" });
+  const text = page.getByRole("region", { name: "What the receipt says" });
   await expect(page.getByRole("dialog", { name: "Receipt, page 1 of 2" })).toBeVisible();
   await expect(text).toContainText(/tomates/i);
   await page.getByRole("button", { name: "Next page" }).click();
@@ -292,4 +293,63 @@ test("receipts: no more than five photos", async ({ page, account: _ }) => {
   await save(page);
   await page.getByRole("button", { name: /^Many/ }).click();
   await expect(dialog(page).getByRole("button", { name: /^Remove page/ })).toHaveCount(5);
+});
+
+// What Ana bought is a list, out of both pages: it comes to what she paid. She corrects a line in the form, which tells
+// what doesn't add up; saved with the entry, it is what Bo, who only reads, sees, and can't change.
+test("receipts: its articles, corrected", async ({ page, account: _, stranger, baseURL }) => {
+  const { name } = await join(stranger, baseURL, `Bo ${crypto.randomUUID()}`);
+  const people: { id: string; name: string }[] = await (await page.request.get("/api/people")).json();
+  const res = await page.request.post("/api/spaces", {
+    data: { name: "Flat", kind: "flat", currency: "EUR", budget: 0, weight: 1, members: [{ userId: people.find((p) => p.name === name)!.id, role: "viewer", weight: 1 }] },
+  });
+  const { id }: { id: string } = await res.json();
+  await page.goto(`/spaces/${id}`);
+  await page.getByRole("button", { name: /^Add( to Flat)?$/ }).filter({ visible: true }).click();
+  await dialog(page).getByLabel("Note").fill("Groceries");
+  await dialog(page).getByLabel("Amount (EUR)").fill("61.50");
+  await pick(page, long);
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  await expect(dialog(page).getByRole("group", { name: "Receipt" }).getByRole("status")).toContainText("Filled in from the receipt", { timeout: 30_000 });
+
+  await dialog(page).getByRole("button", { name: "See page 1 of the receipt" }).click();
+  const large = page.getByRole("dialog", { name: /^Receipt, page/ });
+  const line = (on: Locator, name: RegExp) => on.getByRole("table", { name: "Articles" }).getByRole("row", { name });
+  await expect(line(large, /TOMATES/)).toHaveText(/0\.45.*2\.99.*1\.35/);
+  await expect(large.getByRole("status")).toContainText("€61.50");
+  await expect(large.getByRole("status")).toContainText("The same as the entry");
+
+  await large.getByRole("button", { name: /^Correct TOMATES/ }).click();
+  await large.getByRole("textbox", { name: "Article" }).fill("Tomatoes");
+  await large.getByRole("textbox", { name: "Amount" }).fill("1.53");
+  await large.getByRole("textbox", { name: "Amount" }).press("Enter");
+  await expect(line(large, /Tomatoes/)).toContainText("Quantity × price isn't the amount");
+  await expect(large.getByRole("status")).toContainText("€0.18 away from the entry's €61.50");
+  await large.getByRole("button", { name: "Correct Tomatoes" }).click();
+  await large.getByRole("textbox", { name: "Amount" }).fill("1.35");
+  await large.getByRole("button", { name: "Done" }).click();
+  await large.getByRole("button", { name: "Add an article" }).click();
+  await large.getByRole("textbox", { name: "Article" }).fill("Voucher");
+  await large.getByRole("textbox", { name: "Amount" }).fill("-3.10");
+  await large.getByRole("button", { name: "Done" }).click();
+  await large.getByRole("button", { name: /^Correct PAIN/ }).click();
+  await large.getByRole("textbox", { name: "Amount" }).fill("6.20");
+  await large.getByRole("textbox", { name: "Qty" }).fill("2");
+  await large.getByRole("button", { name: "Done" }).click();
+  await expect(large.getByRole("status")).toContainText("The same as the entry");
+  await large.getByRole("button", { name: "Close" }).click();
+  await save(page);
+  // To the month shown.
+  const { entries } = await (await page.request.get(`/api/spaces/${id}/ledger?month=2026-09`)).json();
+  const today = await page.evaluate(() => new Date().toLocaleDateString("sv"));
+  const moved = await page.request.put(`/api/spaces/${id}/ledger/${entries[0].id}`, { data: { ...entries[0], date: today } });
+  expect(moved.ok(), "moved").toBeTruthy();
+
+  await stranger.goto(`/spaces/${id}`);
+  await stranger.getByRole("listitem").getByRole("button", { name: "See the receipt" }).click();
+  const seen = stranger.getByRole("dialog", { name: "Receipt, page 1 of 2" });
+  await expect(line(seen, /Tomatoes/)).toContainText("1.35");
+  await expect(line(seen, /Voucher/)).toContainText("3.10");
+  await expect(seen.getByRole("status")).toContainText("The same as the entry");
+  await expect(seen.getByRole("button", { name: /^(Correct|Add)/ })).toHaveCount(0);
 });

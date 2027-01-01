@@ -138,3 +138,18 @@ export function currencySymbol(currency: string, language: string): string | nul
     .find((p) => p.type === "currency")?.value;
   return s && s !== currency && s.length <= 2 ? s : null;
 }
+
+/** Whether amount (minor units, `places` decimals) is quantity × price, both in thousandths (a receipt's 0,450 kg, at
+ * 0,655 each), however the shop rounded what is less than a minor unit. */
+export function multiplies(quantity: number, price: number, places: number, amount: number): boolean {
+  const off = BigInt(quantity) * BigInt(price) * 10n ** BigInt(places) - BigInt(amount) * 1_000_000n;
+  return off > -1_000_000n && off < 1_000_000n;
+}
+
+/** Thousandths as a decimal in the language, with at least `places` decimals: "0,45", "2", "1,50". */
+export function formatThousandths(n: number, places: number, language: string): string {
+  const s = formatInput(n, 3, language);
+  const keep = Math.min(places, 3);
+  const cut = s.length - Math.min(/0*$/.exec(s)![0].length, 3 - keep);
+  return s.slice(0, cut).replace(/\D$/, "");
+}

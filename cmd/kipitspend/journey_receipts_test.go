@@ -181,6 +181,17 @@ func TestJourneyReceiptText(t *testing.T) {
 	if n := [...]int{found(ana, "CHEESECAKE"), found(ana, "espresso"), found(ana, "lunch"), found(ana, "tiramisu"), found(bo, "cheesecake")}; n != [...]int{1, 1, 1, 0, 0} {
 		t.Errorf("found %v", n)
 	}
+	// She corrects what it says she bought.
+	list := map[string]any{"articles": []domain.Article{{Name: "Cheesecake", Quantity: 2000, Price: 7900, Amount: 1580}}}
+	want(t, "articles", ana.do("PUT", file+"/articles", list, nil), http.StatusNoContent)
+	var with domain.ReceiptText
+	want(t, "with its text", ana.do("GET", text, nil, &with), http.StatusOK)
+	if with.Text != body["text"] || len(with.Articles) != 1 || with.Articles[0].Amount != 1580 {
+		t.Errorf("text and articles %+v", with)
+	}
+	want(t, "bo writes them", bo.do("PUT", file+"/articles", list, nil), http.StatusNotFound, "not_found")
+	want(t, "without a name", ana.do("PUT", file+"/articles", map[string]any{"articles": []domain.Article{{Amount: 1}}}, nil), http.StatusBadRequest, "invalid_articles")
+
 	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
 	if found(ana, "cheesecake") != 0 || found(ana, "espresso") != 1 {
 		t.Error("found by the text of a photo taken away, or not by the other page's")
@@ -233,6 +244,7 @@ func TestJourneySharedReceipts(t *testing.T) {
 	want(t, "bo sees it", bo.do("GET", file, nil, nil), http.StatusOK)
 	want(t, "bo reads its text", bo.do("GET", file+"/text", nil, nil), http.StatusOK)
 	want(t, "bo writes its text", bo.do("PUT", file+"/text", map[string]string{"text": "x"}, nil), http.StatusForbidden, "forbidden_role")
+	want(t, "bo corrects its articles", bo.do("PUT", file+"/articles", map[string]any{"articles": nil}, nil), http.StatusForbidden, "forbidden_role")
 	want(t, "bo adds one", bo.do("POST", all, pngFile(t, 4), nil), http.StatusForbidden, "forbidden_role")
 	want(t, "bo takes it away", bo.do("DELETE", file, nil, nil), http.StatusForbidden, "forbidden_role")
 	want(t, "the admin", adm.do("GET", file, nil, nil), http.StatusNotFound)

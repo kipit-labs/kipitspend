@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -296,8 +297,8 @@ func TestReceiptText(t *testing.T) {
 	bo, _ := newLunch(t, s, "bo@b.c", "sub-bo")
 	read := func(id, want string) {
 		t.Helper()
-		if got, err := s.ReceiptText(ctx, ana.ID, e.ID, id); err != nil || got != want {
-			t.Errorf("text %q, %v, want %q", got, err, want)
+		if got, err := s.ReceiptText(ctx, ana.ID, e.ID, id); err != nil || got.Text != want || got.Articles != nil {
+			t.Errorf("text %+v, %v, want %q", got, err, want)
 		}
 	}
 	kept := func(want int) {
@@ -368,4 +369,43 @@ func TestReceiptText(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept(0)
+}
+
+// The articles a person corrected are their photo's, kept with its text when it is read again and back with Undo; none is
+// not the same as not corrected.
+func TestArticles(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	ana, e := newLunch(t, s, "ana@b.c", "sub-ana")
+	bo := newOwner(t, s, "bo@b.c")
+	r, second := attach(t, s, ana.ID, e.ID), attach(t, s, ana.ID, e.ID)
+	as := []domain.Article{{Name: "Tomatoes", Quantity: 450, Price: 2990, Amount: 135}, {Name: "Discount", Amount: -50}}
+	has := func(want []domain.Article) {
+		t.Helper()
+		if got, err := s.ReceiptText(ctx, ana.ID, e.ID, r.ID); err != nil || !reflect.DeepEqual(got.Articles, want) {
+			t.Errorf("articles %+v, %v, want %+v", got.Articles, err, want)
+		}
+	}
+	early := s.SetArticles(ctx, ana.ID, e.ID, r.ID, as)
+	if err := errors.Join(s.SetReceiptText(ctx, ana.ID, e.ID, r.ID, "TOMATOES  1,35", "tomatoes 1,35"), s.SetArticles(ctx, ana.ID, e.ID, r.ID, as)); err != nil {
+		t.Fatal(err)
+	}
+	has(as)
+	for name, err := range map[string]error{"before its text": early, "the other page's": s.SetArticles(ctx, ana.ID, e.ID, second.ID, as),
+		"from another space": s.SetArticles(ctx, bo.ID, e.ID, r.ID, nil)} {
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := errors.Join(s.SetReceiptText(ctx, ana.ID, e.ID, r.ID, "TOMATOES", "tomatoes"), s.DeleteEntry(ctx, ana.ID, e.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PutEntry(ctx, ana.ID, e); err != nil {
+		t.Fatal(err)
+	}
+	has(as)
+	if err := s.SetArticles(ctx, ana.ID, e.ID, r.ID, []domain.Article{}); err != nil {
+		t.Fatal(err)
+	}
+	has([]domain.Article{})
 }

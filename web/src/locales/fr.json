@@ -127,9 +127,32 @@
     "notRead": "Cette photo n'a pas pu être lue",
     "notReadOffline": "La première lecture demande une connexion",
     "text": "Texte du ticket",
+    "said": "Ce que dit le ticket",
+    "views": {
+      "articles": "Articles",
+      "text": "Texte"
+    },
     "copyText": "Copier le texte",
     "readText": "Lire son texte, pour le retrouver",
     "kept": "Texte lu : enregistré avec l'opération"
+  },
+  "articles": {
+    "title": "Articles",
+    "name": "Article",
+    "quantity": "Qté",
+    "price": "Prix unit.",
+    "amount": "Montant",
+    "none": "Aucun article trouvé sur cette page.",
+    "correct": "Corriger {{name}}",
+    "add": "Ajouter un article",
+    "remove": "Retirer",
+    "cancel": "Annuler",
+    "done": "OK",
+    "off": "Quantité × prix ne donne pas le montant",
+    "noQuantity": "Quantité pas lue",
+    "sum": "Tous les articles",
+    "sumRight": "Comme l'opération",
+    "sumOff": "Écart de {{off}} avec les {{amount}} de l'opération"
   },
   "activity": {
     "kind": "Afficher",
@@ -387,6 +410,7 @@
     "invalid_language": "Choisissez l'anglais ou le français.",
     "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas.",
     "invalid_entry": "Le champ {{field}} de cette opération est invalide.",
+    "invalid_articles": "Un ticket a 200 articles au plus, chacun avec un nom.",
     "invalid_receipt_text": "Le texte d'un ticket fait 20000 caractères au plus.",
     "invalid_picture": "Choisissez une photo JPEG, PNG, WebP ou GIF.",
     "picture_too_big": "Une photo fait 10 Mo au plus.",

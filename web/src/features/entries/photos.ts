@@ -1,6 +1,6 @@
 // The photos of the entries waiting on this device (outbox.ts), each under its own key: localStorage is too small
 // for them. Kept as bytes: not every Safari can store a Blob.
-import { api, type Receipt } from "@/lib/api";
+import { api, type Article, type Receipt } from "@/lib/api";
 
 import type { Found } from "./reader/extract";
 
@@ -70,8 +70,8 @@ export async function shrink(photo: Blob): Promise<Blob> {
 export const MAX_PHOTOS = 5;
 
 /** A photo of an entry's receipt in its form: one the entry has (saved), or one picked (file), sent under its key. What is
- * here was read on it in this form: text is to be kept. */
-export type Page = { key: string; text?: string; found?: Found } & ({ saved: Receipt; file?: undefined } | { file: Blob; saved?: undefined });
+ * here was read on it, or corrected (articles), in this form: text and articles are to be kept. */
+export type Page = { key: string; text?: string; found?: Found; articles?: Article[] } & ({ saved: Receipt; file?: undefined } | { file: Blob; saved?: undefined });
 
 export const pagesOf = (receipts: Receipt[] = []): Page[] => receipts.map((saved) => ({ key: saved.id, saved }));
 
@@ -87,5 +87,6 @@ export async function saveReceipts(space: string, entry: string, pages: Page[], 
       id = r.id;
     }
     if (p.text) await api.putReceiptText(space, entry, id!, p.text);
+    if (p.articles) await api.putArticles(space, entry, id!, p.articles);
   }
 }
