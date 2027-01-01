@@ -32,8 +32,8 @@ type entryRow struct {
 	ToMemberID string `bun:",nullzero"`
 	RuleID     string `bun:",nullzero"`
 	CreatedBy  string `bun:",nullzero"`
-	// Receipt is written by SetReceipt alone, or put back with a deleted entry.
-	Receipt   *domain.Receipt
+	// Receipts are written by AddReceipt and RemoveReceipt alone, or put back with a deleted entry.
+	Receipts  []domain.Receipt `bun:",nullzero"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -41,7 +41,7 @@ type entryRow struct {
 func (r entryRow) domain() domain.Entry {
 	return domain.Entry{ID: r.ID, Kind: r.Kind, Date: r.Date, Amount: r.Amount, Currency: r.Currency, Rate: r.Rate,
 		HomeAmount: r.HomeAmount, CategoryID: r.CategoryID, Note: r.Note, NoteKey: r.NoteKey, RecurringID: r.RecurringID, MethodID: r.MethodID,
-		MemberID: r.MemberID, RuleID: r.RuleID, Receipt: r.Receipt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		MemberID: r.MemberID, RuleID: r.RuleID, Receipts: r.Receipts, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func newEntryRow(space string, e domain.Entry) entryRow {
@@ -63,20 +63,22 @@ func (s *Store) PutEntry(ctx context.Context, space string, e domain.Entry) (dom
 			return err
 		}
 		// Another person's id updates nothing: no row comes back. An edit keeps the template that made the entry and its
-		// receipt; one put back gets them again, when the space still has the one and the other's file is still there.
+		// photos; one put back gets them again, when the space still has the one and the others' files are still there.
 		err := tx.NewInsert().Model(&r).
 			Value("recurring_id", "(SELECT id FROM recurring WHERE id = ? AND space_id = ?)", e.RecurringID, space).
-			Value("receipt", "(SELECT receipt FROM loose_receipts WHERE entry_id = ? AND space_id = ? AND due_at > ?)", e.ID, space, now()).
+			Value("receipts", `(SELECT nullif(json_group_array(json(receipt) ORDER BY id), '[]') FROM loose_receipts
+				WHERE entry_id = ? AND space_id = ? AND due_at > ?)`, e.ID, space, now()).
 			On("CONFLICT (id) DO UPDATE").
 			Set("kind = excluded.kind, date = excluded.date, amount = excluded.amount, currency = excluded.currency").
 			Set("rate = excluded.rate, home_amount = excluded.home_amount, category_id = excluded.category_id").
 			Set("method_id = excluded.method_id, note = excluded.note, note_key = excluded.note_key").
 			Set("updated_at = excluded.updated_at").
-			Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id, receipt").Scan(ctx)
-		if err != nil || r.Receipt == nil {
+			Where("e.space_id = excluded.space_id").Returning("created_at, recurring_id, receipts").Scan(ctx)
+		if err != nil || len(r.Receipts) == 0 {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM loose_receipts WHERE id = ?", r.Receipt.ID)
+		_, err = tx.ExecContext(ctx, `DELETE FROM loose_receipts WHERE id IN
+			(SELECT p.value ->> 'id' FROM entries e, json_each(e.receipts) p WHERE e.id = ?)`, e.ID)
 		return err
 	})
 	return r.domain(), mapErr(err)
@@ -121,8 +123,8 @@ func filter(q *bun.SelectQuery, space string, f domain.EntryFilter) *bun.SelectQ
 	if f.Query != "" {
 		like := func(s string) string { return "%" + likeEscape.Replace(s) + "%" }
 		if f.InReceipts {
-			q = q.Where(`(e.note_key LIKE ?0 ESCAPE '\' OR EXISTS (SELECT 1 FROM receipt_texts t
-				WHERE t.receipt_id = e.receipt ->> 'id' AND t.text_key LIKE ?1 ESCAPE '\'))`, like(f.Query), like(domain.ReceiptKey(f.Query)))
+			q = q.Where(`(e.note_key LIKE ?0 ESCAPE '\' OR EXISTS (SELECT 1 FROM json_each(e.receipts) p
+				JOIN receipt_texts t ON t.receipt_id = p.value ->> 'id' WHERE t.text_key LIKE ?1 ESCAPE '\'))`, like(f.Query), like(domain.ReceiptKey(f.Query)))
 		} else {
 			q = q.Where(`e.note_key LIKE ? ESCAPE '\'`, like(f.Query))
 		}

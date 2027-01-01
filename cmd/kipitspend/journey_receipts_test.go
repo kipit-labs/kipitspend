@@ -14,6 +14,7 @@ import (
 
 	"github.com/kipit-labs/kipitspend/internal/config"
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
 	"github.com/kipit-labs/kipitspend/internal/infrastructure/pictures/s3test"
 	"github.com/kipit-labs/kipitspend/internal/usecase/receipts"
 )
@@ -45,40 +46,47 @@ func (a *testApp) photos(t *testing.T) (names []string) {
 	return names
 }
 
-type withReceipt struct {
-	ID      string
-	Receipt *domain.Receipt
+type withReceipts struct {
+	ID       string
+	Receipts []domain.Receipt
+}
+
+// addPhoto sends a photo w wide to an entry's receipts.
+func addPhoto(t *testing.T, c *client, path string, w int) (r domain.Receipt) {
+	t.Helper()
+	want(t, "photo", c.do("POST", path, pngFile(t, w), &r), http.StatusCreated)
+	return r
 }
 
 // lunch adds an entry to c's personal space.
-func lunch(t *testing.T, c *client) (map[string]any, withReceipt) {
+func lunch(t *testing.T, c *client) (map[string]any, withReceipts) {
 	t.Helper()
 	body := map[string]any{"kind": "expense", "date": "2026-12-03", "amount": 1250, "currency": "EUR", "note": "Lunch",
 		"categoryId": byName(t, mustCategories(t, c), "expense", "Food")}
-	var e withReceipt
+	var e withReceipts
 	want(t, "lunch", c.do("POST", c.mine("/entries"), body, &e), http.StatusCreated)
 	return body, e
 }
 
-// Ana's receipt is hers alone, without what its file said beside the picture. Undo brings it back with its entry;
-// taken away, or replaced, its file goes.
+// Ana's receipt, of two pages, is hers alone, without what its files said beside the pictures. Undo brings both back with
+// their entry, in order; taken away, one's file goes.
 func TestJourneyReceipts(t *testing.T) {
 	app := newTestApp(t)
 	adm := app.setUp(t)
 	ana, bo := app.join(t, adm, "ana@kipitspend.test", "Ana"), app.join(t, adm, "bo@kipitspend.test", "Bo")
 	body, e := lunch(t, ana)
 	entry := ana.mine("/entries/") + e.ID
-	file := entry + "/receipt"
-	want(t, "none yet", ana.do("GET", file, nil, nil), http.StatusNotFound, "not_found")
+	all := entry + "/receipts"
 
-	var r domain.Receipt
-	want(t, "put", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
-	if r.ID == "" || r.Picture != (domain.Picture{Type: "image/png", Width: 4, Height: 3}) {
-		t.Fatalf("receipt %+v", r)
+	r, second := addPhoto(t, ana, all, 4), addPhoto(t, ana, all, 5)
+	if r.ID == "" || r.Picture != (domain.Picture{Type: "image/png", Width: 4, Height: 3}) || second.Width != 5 {
+		t.Fatalf("receipts %+v, %+v", r, second)
 	}
-	var page struct{ Entries []withReceipt }
+	file := all + "/" + r.ID
+	both := []domain.Receipt{r, second}
+	var page struct{ Entries []withReceipts }
 	want(t, "list", ana.do("GET", ana.mine("/entries"), nil, &page), http.StatusOK)
-	if len(page.Entries) != 1 || page.Entries[0].Receipt == nil || *page.Entries[0].Receipt != r {
+	if len(page.Entries) != 1 || !slices.Equal(page.Entries[0].Receipts, both) {
 		t.Errorf("listed %+v", page.Entries)
 	}
 	got := ana.do("GET", file, nil, nil)
@@ -95,28 +103,47 @@ func TestJourneyReceipts(t *testing.T) {
 	if b, err := os.ReadFile(app.dataDir + "/receipts/" + r.ID); err != nil || bytes.Contains(b, []byte("48.85N")) {
 		t.Errorf("on the disk %q: %v", b, err)
 	}
-	for _, method := range []string{"GET", "PUT", "DELETE"} {
-		want(t, "bo's "+method, bo.do(method, file, pngFile(t, 4), nil), http.StatusNotFound, "not_found")
-		want(t, "signed out "+method, app.client(t).do(method, file, nil, nil), http.StatusUnauthorized)
+	for method, path := range map[string]string{"GET": file, "POST": all, "DELETE": file} {
+		want(t, "bo's "+method, bo.do(method, path, pngFile(t, 4), nil), http.StatusNotFound, "not_found")
+		want(t, "signed out "+method, app.client(t).do(method, path, nil, nil), http.StatusUnauthorized)
 	}
+	_, bos := lunch(t, bo)
+	want(t, "ana's by an entry of bo's", bo.do("GET", bo.mine("/entries/")+bos.ID+"/receipts/"+r.ID, nil, nil), http.StatusNotFound, "not_found")
 
 	want(t, "delete", ana.do("DELETE", entry, nil, nil), http.StatusNoContent)
 	want(t, "deleted", ana.do("GET", file, nil, nil), http.StatusNotFound)
-	var back withReceipt
+	var back withReceipts
 	want(t, "undo", ana.do("PUT", entry, body, &back), http.StatusOK)
-	if back.Receipt == nil || *back.Receipt != r || !slices.Equal(app.photos(t), []string{r.ID}) {
-		t.Errorf("back %+v, files %v", back.Receipt, app.photos(t))
+	if !slices.Equal(back.Receipts, both) || !slices.Equal(app.photos(t), []string{r.ID, second.ID}) {
+		t.Errorf("back %+v, files %v", back.Receipts, app.photos(t))
 	}
 	want(t, "its file, back", ana.do("GET", file, nil, nil), http.StatusOK)
 
-	var second domain.Receipt
-	want(t, "replaced", ana.do("PUT", file, pngFile(t, 5), &second), http.StatusOK)
+	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
+	want(t, "gone", ana.do("GET", file, nil, nil), http.StatusNotFound)
 	if got := app.photos(t); !slices.Equal(got, []string{second.ID}) {
 		t.Errorf("files %v, want the second's alone", got)
 	}
-	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
-	if got := app.photos(t); len(got) != 0 {
-		t.Errorf("files left: %v", got)
+}
+
+// Her phone lost the answer: the page it sends again with the same key isn't added twice. A sixth page is refused.
+func TestJourneyReceiptPages(t *testing.T) {
+	app := newTestApp(t)
+	ana := app.setUp(t)
+	_, e := lunch(t, ana)
+	all := ana.mine("/entries/") + e.ID + "/receipts"
+	key := "?key=" + ids.New()
+	first := addPhoto(t, ana, all+key, 4)
+	for w := range domain.MaxReceipts - 1 {
+		addPhoto(t, ana, all, 5+w)
+	}
+	if again := addPhoto(t, ana, all+key, 4); again != first {
+		t.Errorf("sent again %+v, want %+v", again, first)
+	}
+	want(t, "one too many", ana.do("POST", all, pngFile(t, 4), nil), http.StatusConflict, "receipts_full")
+	want(t, "no key", ana.do("POST", all+"?key=x", pngFile(t, 4), nil), http.StatusBadRequest)
+	if got := app.photos(t); len(got) != domain.MaxReceipts {
+		t.Errorf("%d files", len(got))
 	}
 }
 
@@ -126,13 +153,13 @@ func TestJourneyReceiptText(t *testing.T) {
 	adm := app.setUp(t)
 	ana, bo := app.join(t, adm, "ana@kipitspend.test", "Ana"), app.join(t, adm, "bo@kipitspend.test", "Bo")
 	_, e := lunch(t, ana)
-	file := ana.mine("/entries/") + e.ID + "/receipt"
+	all := ana.mine("/entries/") + e.ID + "/receipts"
+	r, second := addPhoto(t, ana, all, 4), addPhoto(t, ana, all, 4)
+	file := all + "/" + r.ID
 	text := file + "/text"
 	var got struct{ Text string }
 	want(t, "none yet", ana.do("GET", text, nil, &got), http.StatusOK)
-	var r domain.Receipt
-	want(t, "photo", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
-	body := map[string]string{"id": r.ID, "text": "GOMU\nCheesecake citron 15,80"}
+	body := map[string]string{"text": "GOMU\nCheesecake citron 15,80"}
 	want(t, "text", ana.do("PUT", text, body, nil), http.StatusNoContent)
 	want(t, "read back", ana.do("GET", text, nil, &got), http.StatusOK)
 	if got.Text != body["text"] {
@@ -140,22 +167,23 @@ func TestJourneyReceiptText(t *testing.T) {
 	}
 	want(t, "bo reads it", bo.do("GET", text, nil, nil), http.StatusNotFound, "not_found")
 	want(t, "bo writes it", bo.do("PUT", text, body, nil), http.StatusNotFound, "not_found")
-	want(t, "another photo's", ana.do("PUT", text, map[string]string{"id": "old", "text": "x"}, nil), http.StatusNotFound, "not_found")
-	want(t, "too long", ana.do("PUT", text, map[string]string{"id": r.ID, "text": strings.Repeat("x", domain.MaxReceiptText+1)}, nil),
+	want(t, "no photo's", ana.do("PUT", all+"/old/text", body, nil), http.StatusNotFound, "not_found")
+	want(t, "page 2", ana.do("PUT", all+"/"+second.ID+"/text", map[string]string{"text": "Espresso"}, nil), http.StatusNoContent)
+	want(t, "too long", ana.do("PUT", text, map[string]string{"text": strings.Repeat("x", domain.MaxReceiptText+1)}, nil),
 		http.StatusBadRequest, "invalid_receipt_text")
 
 	found := func(who *client, q string) int {
 		t.Helper()
-		var page struct{ Entries []withReceipt }
+		var page struct{ Entries []withReceipts }
 		want(t, "search", who.do("GET", who.mine("/entries?q=")+q, nil, &page), http.StatusOK)
 		return len(page.Entries)
 	}
-	if n := [...]int{found(ana, "CHEESECAKE"), found(ana, "lunch"), found(ana, "tiramisu"), found(bo, "cheesecake")}; n != [...]int{1, 1, 0, 0} {
+	if n := [...]int{found(ana, "CHEESECAKE"), found(ana, "espresso"), found(ana, "lunch"), found(ana, "tiramisu"), found(bo, "cheesecake")}; n != [...]int{1, 1, 1, 0, 0} {
 		t.Errorf("found %v", n)
 	}
 	want(t, "taken away", ana.do("DELETE", file, nil, nil), http.StatusNoContent)
-	if found(ana, "cheesecake") != 0 {
-		t.Error("found by the text of a photo taken away")
+	if found(ana, "cheesecake") != 0 || found(ana, "espresso") != 1 {
+		t.Error("found by the text of a photo taken away, or not by the other page's")
 	}
 }
 
@@ -164,7 +192,7 @@ func TestJourneyReceiptsRefused(t *testing.T) {
 	app := newTestApp(t)
 	ana := app.join(t, app.setUp(t), "ana@kipitspend.test", "Ana")
 	_, e := lunch(t, ana)
-	file, pic := ana.mine("/entries/")+e.ID+"/receipt", pngFile(t, 4)
+	file, pic := ana.mine("/entries/")+e.ID+"/receipts", pngFile(t, 4)
 	for name, c := range map[string]struct{ body, code string }{
 		"SVG":             {`<svg xmlns="http://www.w3.org/2000/svg"/>`, "invalid_picture"},
 		"nothing":         {"", "invalid_picture"},
@@ -172,15 +200,16 @@ func TestJourneyReceiptsRefused(t *testing.T) {
 		"too big":         {pic[:33] + "\x00\xa0\x00\x00tEXt" + strings.Repeat("x", domain.MaxPictureBytes), "picture_too_big"},
 		"too wide":        {pngFile(t, domain.MaxPictureSide+1), "picture_too_large"},
 	} {
-		want(t, name, ana.do("PUT", file, c.body, nil), http.StatusBadRequest, c.code)
+		want(t, name, ana.do("POST", file, c.body, nil), http.StatusBadRequest, c.code)
 	}
 	if es, _ := os.ReadDir(app.dataDir + "/receipts"); len(es) != 0 {
 		t.Errorf("%d files left", len(es))
 	}
 	for range receipts.MaxPhotos - 5 {
-		want(t, "within the limit", ana.do("PUT", file, pic, nil), http.StatusOK)
+		r := addPhoto(t, ana, file, 4)
+		want(t, "taken away", ana.do("DELETE", file+"/"+r.ID, nil, nil), http.StatusNoContent)
 	}
-	want(t, "one more", ana.do("PUT", file, pic, nil), http.StatusTooManyRequests, "too_many_photos")
+	want(t, "one more", ana.do("POST", file, pic, nil), http.StatusTooManyRequests, "too_many_photos")
 }
 
 // In a shared space every member sees a receipt, an editor changes it; a share link doesn't show it. It goes with the
@@ -195,27 +224,28 @@ func TestJourneySharedReceipts(t *testing.T) {
 	want(t, "a flat", ana.do("POST", "/api/spaces", map[string]any{"name": "Home", "kind": "couple", "currency": "EUR",
 		"members": []map[string]any{{"userId": me.ID, "role": "viewer"}}}, &g), http.StatusCreated)
 	base := "/api/spaces/" + g.ID
-	var e withReceipt
+	var e withReceipts
 	want(t, "put in", ana.do("POST", base+"/ledger", map[string]any{"kind": "put_in", "date": "2027-01-15", "amount": 4000,
 		"memberId": g.Members[0].ID}, &e), http.StatusCreated)
-	file := base + "/entries/" + e.ID + "/receipt"
-	want(t, "ana's", ana.do("PUT", file, pngFile(t, 4), nil), http.StatusOK)
+	all := base + "/entries/" + e.ID + "/receipts"
+	r := addPhoto(t, ana, all, 4)
+	file := all + "/" + r.ID
 	want(t, "bo sees it", bo.do("GET", file, nil, nil), http.StatusOK)
 	want(t, "bo reads its text", bo.do("GET", file+"/text", nil, nil), http.StatusOK)
-	want(t, "bo writes its text", bo.do("PUT", file+"/text", map[string]string{"id": "x", "text": "x"}, nil), http.StatusForbidden, "forbidden_role")
-	want(t, "bo changes it", bo.do("PUT", file, pngFile(t, 4), nil), http.StatusForbidden, "forbidden_role")
+	want(t, "bo writes its text", bo.do("PUT", file+"/text", map[string]string{"text": "x"}, nil), http.StatusForbidden, "forbidden_role")
+	want(t, "bo adds one", bo.do("POST", all, pngFile(t, 4), nil), http.StatusForbidden, "forbidden_role")
 	want(t, "bo takes it away", bo.do("DELETE", file, nil, nil), http.StatusForbidden, "forbidden_role")
 	want(t, "the admin", adm.do("GET", file, nil, nil), http.StatusNotFound)
-	want(t, "by ana's own space", ana.do("GET", ana.mine("/entries/")+e.ID+"/receipt", nil, nil), http.StatusNotFound)
+	want(t, "by ana's own space", ana.do("GET", ana.mine("/entries/")+e.ID+"/receipts/"+r.ID, nil, nil), http.StatusNotFound)
 
-	var ledger struct{ Entries []withReceipt }
+	var ledger struct{ Entries []withReceipts }
 	want(t, "ledger", bo.do("GET", base+"/ledger", nil, &ledger), http.StatusOK)
-	if len(ledger.Entries) != 1 || ledger.Entries[0].Receipt == nil {
+	if len(ledger.Entries) != 1 || len(ledger.Entries[0].Receipts) != 1 {
 		t.Errorf("ledger %+v", ledger.Entries)
 	}
 	var l struct{ Token string }
 	want(t, "share", ana.do("POST", base+"/links", map[string]int{"days": 7}, &l), http.StatusCreated)
-	if r := app.client(t).do("GET", "/api/shared/"+l.Token, nil, nil); r.status != http.StatusOK || strings.Contains(r.String(), `"receipt":`) {
+	if r := app.client(t).do("GET", "/api/shared/"+l.Token, nil, nil); r.status != http.StatusOK || strings.Contains(r.String(), `"receipts":`) {
 		t.Errorf("the link shows %d %s", r.status, r)
 	}
 	want(t, "delete the flat", ana.do("DELETE", base, nil, nil), http.StatusNoContent)
@@ -231,13 +261,17 @@ func TestJourneyReceiptsInS3(t *testing.T) {
 	})
 	ana := app.setUp(t)
 	_, e := lunch(t, ana)
-	file := ana.mine("/entries/") + e.ID + "/receipt"
+	all := ana.mine("/entries/") + e.ID + "/receipts"
 	b.Down(true)
-	want(t, "to a bucket down", ana.do("PUT", file, pngFile(t, 4), nil), http.StatusInternalServerError)
-	want(t, "none kept", ana.do("GET", file, nil, nil), http.StatusNotFound)
+	want(t, "to a bucket down", ana.do("POST", all, pngFile(t, 4), nil), http.StatusInternalServerError)
+	var page struct{ Entries []withReceipts }
+	want(t, "list", ana.do("GET", ana.mine("/entries"), nil, &page), http.StatusOK)
+	if len(page.Entries) != 1 || len(page.Entries[0].Receipts) != 0 {
+		t.Errorf("kept %+v", page.Entries)
+	}
 	b.Down(false)
-	var r domain.Receipt
-	want(t, "sent again", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
+	r := addPhoto(t, ana, all, 4)
+	file := all + "/" + r.ID
 	if got := b.Keys(); !slices.Equal(got, []string{"receipts/" + r.ID}) || len(app.photos(t)) != 0 {
 		t.Errorf("bucket %v, on the disk %v", got, app.photos(t))
 	}

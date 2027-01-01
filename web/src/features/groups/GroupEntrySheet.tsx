@@ -20,7 +20,7 @@ import {
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { add } from "@/features/entries/outbox";
-import { saveReceipt, type Photo } from "@/features/entries/photos";
+import { pagesOf, saveReceipts } from "@/features/entries/photos";
 import { ReceiptField } from "@/features/entries/Receipt";
 import { ruleFor } from "@/features/categories/ruleFor";
 import { MadeBy, Segmented } from "@/features/entries/parts";
@@ -119,7 +119,8 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
   const everyN = /^\d{1,4}$/.test(every) && Number(every) >= 1 && Number(every) <= 1000 ? Number(every) : undefined;
   // undefined: the entry's rule, else the group's default one, once loaded; "" by parts.
   const [ruleId, setRuleId] = useState<string>();
-  const [photo, setPhoto] = useState<Photo>({});
+  const [pages, setPages] = useState(() => pagesOf(entry?.receipts));
+  const [had] = useState(() => [...(entry?.receipts ?? [])]);
   const [tried, setTried] = useState(false);
   const online = useOnline();
   const adding = !entry && !repeating;
@@ -159,12 +160,12 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
     mutationFn: async (e: GroupEntryInput) => {
       if (entry) {
         await api.putGroupEntry(g.id, entry.id, e);
-        return saveReceipt(g.id, entry.id, photo, entry.receipt);
+        return saveReceipts(g.id, entry.id, pages, had);
       }
       if (adding) {
         const title = e.note.trim() || (kind === "spent" && categories.find((c) => c.id === category)?.name) || t(`groupEntry.kinds.${kind}`);
         const space = { id: g.id, name: g.name, currency: g.currency };
-        return add({ id: key, by: me.id, space, title, to: "ledger", body: e, text: photo.text }, me.homeCurrency, photo.file);
+        return add({ id: key, by: me.id, space, title, to: "ledger", body: e }, me.homeCurrency, pages);
       }
       const r: RecurringInput = { ...e, kind: "expense", currency: g.currency, categoryId: e.categoryId!, every: everyN!, unit };
       if (template) return api.putRecurring(template.id, r);
@@ -342,9 +343,9 @@ function Fields({ group: g, entry, start, template, repeat, close }: Omit<Props,
         {!repeating && (
           <ReceiptField
             space={g.id}
-            entry={entry}
-            value={photo}
-            onChange={setPhoto}
+            entry={entry?.id}
+            pages={pages}
+            onChange={setPages}
             form={{ amount, currency: g.currency, date }}
             onRead={(r, all) => {
               if (r.amount) setAmount((a) => (all || !a ? r.amount! : a));

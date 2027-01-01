@@ -21,7 +21,6 @@ import (
 	"github.com/kipit-labs/kipitid/client/clienttest"
 
 	"github.com/kipit-labs/kipitspend/internal/config"
-	"github.com/kipit-labs/kipitspend/internal/domain"
 )
 
 const (
@@ -254,10 +253,9 @@ func TestJourneyAgent(t *testing.T) {
 		t.Fatalf("found %+v", found)
 	}
 	// Agents aren't told of receipts: what is read on one finds its entry for Ana, not for them.
-	file := ana.mine("/entries/") + e.ID + "/receipt"
-	var r domain.Receipt
-	want(t, "a receipt", ana.do("PUT", file, pngFile(t, 4), &r), http.StatusOK)
-	want(t, "its text", ana.do("PUT", file+"/text", map[string]string{"id": r.ID, "text": "Card 4242"}, nil), http.StatusNoContent)
+	file := ana.mine("/entries/") + e.ID + "/receipts"
+	r := addPhoto(t, ana, file, 4)
+	want(t, "its text", ana.do("PUT", file+"/"+r.ID+"/text", map[string]string{"text": "Card 4242"}, nil), http.StatusNoContent)
 	want(t, "ana's search", ana.do("GET", ana.mine("/entries?q=4242"), nil, &page), http.StatusOK)
 	c.call("search_entries", map[string]any{"query": "4242"}, &found)
 	if len(page.Entries) != 1 || len(found.Entries) != 0 {

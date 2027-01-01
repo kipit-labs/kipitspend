@@ -137,39 +137,63 @@ describe("flush", () => {
   });
 });
 
-describe("a receipt's photo", () => {
-  const photo = new Blob(["photo"]);
-  const isPhoto = (s: Sent) => s.path.endsWith("/receipt");
+describe("a receipt's photos", () => {
+  const file = new Blob(["page 1"]);
+  const second = new Blob(["page 2"]);
+  const pages = [{ key: "p1", file }, { key: "p2", file: second }];
+  const isPhoto = (s: Sent) => s.path.includes("/receipts?");
+  const paths = () => sent.map((s) => s.path.replace("/api/spaces/s-ana/", ""));
 
-  it("goes with the text read on it, once the server has the photo", async () => {
+  it("go in order, each with the text read on it once the server has it", async () => {
     answer = () => null;
-    expect(await add({ ...entry("a"), text: "TOTAL 5,00" }, "EUR", photo)).toBe(false);
+    expect(await add(entry("a"), "EUR", [{ ...pages[0]!, text: "TOTAL 5,00" }, pages[1]!])).toBe(false);
     sent = [];
-    answer = (s) => ({ status: 200, json: { id: isPhoto(s) ? "r1" : "e1" } });
+    answer = (s) => ({ status: 200, json: { id: isPhoto(s) ? `r-${s.path.slice(-2)}` : "e1" } });
     await flush(me, () => {});
-    expect(sent.map((s) => s.path)).toEqual(["entries", "entries/e1/receipt", "entries/e1/receipt/text"].map((p) => `/api/spaces/s-ana/${p}`));
-    expect(sent[2]!.body).toEqual({ id: "r1", text: "TOTAL 5,00" });
-    expect(ids()).toEqual([]);
-  });
-
-  it("waits with its entry, which is added once whatever the photo takes", async () => {
-    answer = () => null;
-    expect(await add(entry("a"), "EUR", photo)).toBe(false);
-    expect(photos.get("a")).toBe(photo);
-    answer = (s) => (isPhoto(s) ? null : { status: 201, json: { id: "e1" } });
-    await expect(flush(me, () => {})).rejects.toThrow("no connection");
-    expect(waitingOf("ana")).toMatchObject([{ id: "a", added: "e1" }]);
-    sent = [];
-    answer = () => ({ status: 200 });
-    await flush(me, () => {});
-    expect(sent.map((s) => s.path)).toEqual(["/api/spaces/s-ana/entries/e1/receipt"]);
+    expect(paths()).toEqual(["entries", "entries/e1/receipts?key=p1", "entries/e1/receipts/r-p1/text", "entries/e1/receipts?key=p2"]);
+    expect(sent[2]!.body).toEqual({ text: "TOTAL 5,00" });
     expect(ids()).toEqual([]);
     expect(photos.size).toBe(0);
   });
 
-  it("is given up when the server refuses it: the entry is there", async () => {
-    answer = (s) => (isPhoto(s) ? { status: 400, json: { code: "invalid_picture" } } : { status: 201, json: { id: "e1" } });
-    expect(await add(entry("a"), "EUR", photo)).toBe(true);
+  it("wait with their entry, which is added once, and only those left are sent again", async () => {
+    answer = () => null;
+    expect(await add(entry("a"), "EUR", pages)).toBe(false);
+    expect([...photos]).toEqual([["p1", file], ["p2", second]]);
+    answer = (s) => (s.path.endsWith("key=p2") ? null : { status: 201, json: { id: "e1" } });
+    await expect(flush(me, () => {})).rejects.toThrow("no connection");
+    expect(waitingOf("ana")).toMatchObject([{ id: "a", added: "e1", photos: [{ key: "p2" }] }]);
+    expect([...photos.keys()]).toEqual(["p2"]);
+    sent = [];
+    answer = () => ({ status: 200 });
+    await flush(me, () => {});
+    expect(paths()).toEqual(["entries/e1/receipts?key=p2"]);
     expect(ids()).toEqual([]);
+    expect(photos.size).toBe(0);
+  });
+
+  it("keeps only what the server hasn't when the connection goes halfway", async () => {
+    answer = (s) => (s.path.endsWith("key=p2") ? null : { status: 201, json: { id: "e1" } });
+    expect(await add(entry("a"), "EUR", pages)).toBe(false);
+    expect(waitingOf("ana")).toMatchObject([{ added: "e1", photos: [{ key: "p2" }] }]);
+    expect([...photos.keys()]).toEqual(["p2"]);
+    drop("a");
+    expect(photos.size).toBe(0);
+  });
+
+  it("gives up one the server refuses, not the others: the entry is there", async () => {
+    answer = (s) => (s.path.endsWith("key=p1") ? { status: 400, json: { code: "invalid_picture" } } : { status: 201, json: { id: "e1" } });
+    expect(await add(entry("a"), "EUR", pages)).toBe(true);
+    expect(paths()).toEqual(["entries", "entries/e1/receipts?key=p1", "entries/e1/receipts?key=p2"]);
+    expect(ids()).toEqual([]);
+  });
+
+  it("sends the one photo kept by the version before", async () => {
+    photos.set("a", file);
+    localStorage.setItem("kipitspend.waiting", JSON.stringify([{ ...entry("a"), photo: true, text: "TOTAL" }]));
+    answer = () => ({ status: 200, json: { id: "x1" } });
+    await flush(me, () => {});
+    expect(paths()).toEqual(["entries", "entries/x1/receipts?key=a", "entries/x1/receipts/x1/text"]);
+    expect(photos.size).toBe(0);
   });
 });

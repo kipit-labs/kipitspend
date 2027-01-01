@@ -99,7 +99,7 @@ func (s *Service) Shared(ctx context.Context, token, month string) (View, error)
 	}
 	es := slices.Clone(sh.Entries)
 	for i := range es {
-		es[i].CreatedBy, es[i].RecurringID, es[i].Receipt = "", "", nil
+		es[i].CreatedBy, es[i].RecurringID, es[i].Receipts = "", "", nil
 	}
 	sum := Summarize(g.Members, es)
 	if month != "" {

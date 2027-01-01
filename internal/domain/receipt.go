@@ -29,9 +29,17 @@ type Picture struct {
 	Height int    `json:"height"`
 }
 
-// Receipt is the photo of an entry's receipt; its file is kept under ID, a new one for each photo.
+// MaxReceipts is how many photos an entry has, at most: the pages of a long receipt.
+const MaxReceipts = 5
+
+// ErrReceiptsFull says MaxReceipts, as its translations do: change them together.
+var ErrReceiptsFull = Coded(ErrConflict, "receipts_full", "an entry has 5 photos at most")
+
+// Receipt is a photo of an entry's receipt; its file is kept under ID, a new one for each photo.
 type Receipt struct {
 	ID string `json:"id"`
+	// Key is a ULID of the sender's, "" for none: sent again with it, the photo isn't added twice.
+	Key string `json:"key,omitempty"`
 	Picture
 }
 
@@ -49,21 +57,24 @@ type PictureStore interface {
 // MaxReceiptText is how many characters of a receipt's text are kept, at most.
 const MaxReceiptText = 20_000
 
-// ReceiptRepository keeps each entry's receipt, and which files no entry holds, for them to be removed: those of
+// ReceiptRepository keeps the photos of each entry's receipt, and which files no entry holds, for them to be removed: those of
 // entries that went, whatever deleted them (the database's own triggers write them), and those being sent, until
-// their entry has them. A deleted entry's waits ten minutes: PutEntry puts it back with the entry (Undo).
+// their entry has them. A deleted entry's wait ten minutes: PutEntry puts them back with the entry (Undo).
 type ReceiptRepository interface {
-	// Receipt is that of the space's entry, nil for none; ErrNotFound without the entry.
-	Receipt(ctx context.Context, space, entry string) (*Receipt, error)
-	// SetReceipt gives r, noted by AddLooseReceipt, to the space's entry, or takes its receipt away when nil. The
-	// file of the one it had is to go.
-	SetReceipt(ctx context.Context, space, entry string, r *Receipt) error
-	// ReceiptText is what was read on the receipt of the space's entry, "" for nothing; ErrNotFound without the entry.
-	ReceiptText(ctx context.Context, space, entry string) (string, error)
-	// SetReceiptText keeps what was read on the receipt of id, with its key to search in (ReceiptKey): ErrNotFound when it
-	// isn't the space's entry's. It goes with the receipt's file.
+	// Receipts are the photos of the space's entry, in the order they were added; ErrNotFound without the entry.
+	Receipts(ctx context.Context, space, entry string) ([]Receipt, error)
+	// AddReceipt gives r, noted by AddLooseReceipt, to the space's entry, after those it has, and returns it: or the one
+	// of its key the entry has already, r's file then staying to go. ErrReceiptsFull past MaxReceipts.
+	AddReceipt(ctx context.Context, space, entry string, r Receipt) (Receipt, error)
+	// RemoveReceipt takes the photo of id away from the space's entry, if it has it: its file is to go. ErrNotFound
+	// without the entry.
+	RemoveReceipt(ctx context.Context, space, entry, id string) error
+	// ReceiptText is what was read on the photo of id, "" for nothing; ErrNotFound when it isn't the space's entry's.
+	ReceiptText(ctx context.Context, space, entry, id string) (string, error)
+	// SetReceiptText keeps what was read on the photo of id, with its key to search in (ReceiptKey): ErrNotFound when it
+	// isn't the space's entry's. It goes with the photo's file.
 	SetReceiptText(ctx context.Context, space, entry, id, text, key string) error
-	// AddLooseReceipt notes the file id before it is written: SetReceipt takes the note away, else the file is to go
+	// AddLooseReceipt notes the file id before it is written: AddReceipt takes the note away, else the file is to go
 	// from due on.
 	AddLooseReceipt(ctx context.Context, id string, due time.Time) error
 	// LooseReceipts are the files to remove by now, limit at most.

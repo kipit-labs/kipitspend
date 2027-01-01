@@ -32,6 +32,8 @@ const LABELS: [RegExp, number][] = [
   [/\bt[o0]t/, 4],
   [/\bcb\b|carte|visa|mastercard|sans contact|\bmontant|\bamount/, 2],
 ];
+// The header of the column of amounts says "TOTAL" too, after those of the other columns.
+const HEADER = /designation|libelle|article|\bitem|description|\bq(te|ty|uantit)|\bp\.? ?u\b|\bprix|\bprice/;
 // A table of taxes has its own totals, without the tax.
 const TAXES = /summ?ary|sus?mary|\btaux\b|tax code|t\.?v\.?a.*h\.?t|h\.?t.*t\.?v\.?a/;
 
@@ -43,7 +45,8 @@ function total(rows: Item[][], places: number): number | null {
   const labels = items.map((i) => {
     // What is written on the same line up to the first amount belongs to the label: "TOTAL" "TTC".
     const next = items.filter((o) => o.box.x > i.box.x && Math.abs(mid(o) - mid(i)) < i.box.height * 0.4 && !/\d/.test(o.text));
-    return { i, said: plain([i, ...next].map((o) => o.text).join(" ")) };
+    const before = items.filter((o) => o.box.x < i.box.x && Math.abs(mid(o) - mid(i)) < i.box.height * 0.6 && !/\d/.test(o.text));
+    return { i, header: before.some((o) => HEADER.test(plain(o.text))), said: plain([i, ...next].map((o) => o.text).join(" ")) };
   }).filter((l) => /[a-z]{2}/.test(l.said));
   /** The amounts beside a label, and how far from level with it: a tilted photo shifts them by up to a line and a half. */
   const beside = (l: Item) => priced
@@ -61,7 +64,7 @@ function total(rows: Item[][], places: number): number | null {
 
   const found = labels.flatMap((l) => {
     const label = LABELS.find(([re, weight]) => re.test(weight > 2 ? l.said : plain(l.i.text))); // a weak one by its own words alone
-    if (!label || NOT.test(l.said) || CASH.test(l.said) || CHANGE.test(l.said)) return [];
+    if (!label || l.header || NOT.test(l.said) || CASH.test(l.said) || CHANGE.test(l.said)) return [];
     // Zero, everything offered, only when it is plainly the total.
     return beside(l.i).filter((p) => p.n > 0 || (label[1] === 5 && p.off < 0.6)).map((p) => ({
       n: p.n,

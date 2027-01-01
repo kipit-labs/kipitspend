@@ -150,7 +150,7 @@ type GroupEntry struct {
 	// RecurringID is the template that made the entry, "" for none.
 	RecurringID string    `json:"recurringId,omitempty"`
 	CreatedBy   string    `json:"createdBy,omitempty"`
-	Receipt     *Receipt  `json:"receipt,omitempty"`
+	Receipts    []Receipt `json:"receipts,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	// Key is what a new entry was sent with, "" for none: see EntryKeys.

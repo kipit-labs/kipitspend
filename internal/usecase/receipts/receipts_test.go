@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
+	"github.com/kipit-labs/kipitspend/internal/ids"
 )
 
 var ctx = context.Background()
@@ -20,11 +21,11 @@ type clock struct{ t time.Time }
 
 func (c *clock) Now() time.Time { return c.t }
 
-// fake keeps the receipt of the one entry "lunch" of the space "ana", the notes of files no entry holds, and the
+// fake keeps the photos of the one entry "lunch" of the space "ana", the notes of files no entry holds, and the
 // files; "bad" is no picture.
 type fake struct {
 	clock    *clock
-	lunch    *domain.Receipt
+	lunch    []domain.Receipt
 	text     string
 	key      string
 	loose    map[string]time.Time
@@ -33,33 +34,36 @@ type fake struct {
 	filesErr error
 }
 
-func (f *fake) Receipt(_ context.Context, space, entry string) (*domain.Receipt, error) {
+func (f *fake) Receipts(_ context.Context, space, entry string) ([]domain.Receipt, error) {
 	if space != "ana" || entry != "lunch" {
 		return nil, domain.ErrNotFound
 	}
 	return f.lunch, nil
 }
 
-func (f *fake) SetReceipt(ctx context.Context, space, entry string, r *domain.Receipt) error {
-	if _, err := f.Receipt(ctx, space, entry); err != nil {
-		return err
+func (f *fake) AddReceipt(ctx context.Context, space, entry string, r domain.Receipt) (domain.Receipt, error) {
+	if _, err := f.Receipts(ctx, space, entry); err != nil {
+		return domain.Receipt{}, err
 	}
-	if f.lunch != nil {
-		f.loose[f.lunch.ID] = time.Time{}
-	}
-	if f.lunch = r; r != nil {
-		delete(f.loose, r.ID)
-	}
-	return nil
+	f.lunch = append(f.lunch, r)
+	delete(f.loose, r.ID)
+	return r, nil
 }
 
-func (f *fake) ReceiptText(ctx context.Context, space, entry string) (string, error) {
-	_, err := f.Receipt(ctx, space, entry)
+func (f *fake) RemoveReceipt(ctx context.Context, space, entry, id string) error {
+	_, err := f.Receipts(ctx, space, entry)
+	f.lunch = slices.DeleteFunc(f.lunch, func(r domain.Receipt) bool { return r.ID == id })
+	f.loose[id] = time.Time{}
+	return err
+}
+
+func (f *fake) ReceiptText(ctx context.Context, space, entry, _ string) (string, error) {
+	_, err := f.Receipts(ctx, space, entry)
 	return f.text, err
 }
 
 func (f *fake) SetReceiptText(ctx context.Context, space, entry, id, text, key string) error {
-	if r, err := f.Receipt(ctx, space, entry); err != nil || r == nil || r.ID != id {
+	if rs, err := f.Receipts(ctx, space, entry); err != nil || len(rs) == 0 || rs[0].ID != id {
 		return domain.ErrNotFound
 	}
 	f.text, f.key = text, key
@@ -73,17 +77,17 @@ func (f *fake) AddLooseReceipt(_ context.Context, id string, due time.Time) erro
 	return f.err
 }
 
-func (f *fake) LooseReceipts(_ context.Context, limit int) (ids []string, err error) {
+func (f *fake) LooseReceipts(_ context.Context, limit int) (due []string, err error) {
 	for _, id := range slices.Sorted(maps.Keys(f.loose)) {
-		if len(ids) < limit && !f.loose[id].After(f.clock.t) {
-			ids = append(ids, id)
+		if len(due) < limit && !f.loose[id].After(f.clock.t) {
+			due = append(due, id)
 		}
 	}
-	return ids, f.err
+	return due, f.err
 }
 
-func (f *fake) ForgetLooseReceipts(_ context.Context, ids []string) error {
-	for _, id := range ids {
+func (f *fake) ForgetLooseReceipts(_ context.Context, gone []string) error {
+	for _, id := range gone {
 		delete(f.loose, id)
 	}
 	return nil
@@ -132,32 +136,32 @@ func is(t *testing.T, what string, err, want error) {
 	}
 }
 
-func TestSet(t *testing.T) {
+func TestAdd(t *testing.T) {
 	s, f := newFake()
-	r, err := s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
-	if err != nil || r.Width != 4 || f.lunch == nil || *f.lunch != r || f.files[r.ID] != "png" || len(f.loose) != 0 {
+	r, err := s.Add(ctx, in("ana", domain.Editor), "lunch", "", strings.NewReader("png"))
+	if err != nil || r.Width != 4 || !slices.Equal(f.lunch, []domain.Receipt{r}) || f.files[r.ID] != "png" || len(f.loose) != 0 {
 		t.Fatalf("set %+v, %v: %+v", r, err, f)
 	}
-	got, file, err := s.Open(ctx, in("ana", domain.Viewer), "lunch")
+	got, file, err := s.Open(ctx, in("ana", domain.Viewer), "lunch", r.ID)
 	is(t, "open", err, nil)
 	if b, _ := io.ReadAll(file); got != r || string(b) != "png" {
 		t.Errorf("open: %+v %q", got, b)
 	}
 
-	_, err = s.Set(ctx, in("ana", domain.Viewer), "lunch", strings.NewReader("png"))
+	_, err = s.Add(ctx, in("ana", domain.Viewer), "lunch", "", strings.NewReader("png"))
 	is(t, "a viewer's", err, domain.ErrRole)
-	is(t, "a viewer takes it away", s.Delete(ctx, in("ana", domain.Viewer), "lunch"), domain.ErrRole)
-	_, err = s.Set(ctx, in("bo", domain.Owner), "lunch", strings.NewReader("png"))
+	is(t, "a viewer takes it away", s.Delete(ctx, in("ana", domain.Viewer), "lunch", r.ID), domain.ErrRole)
+	_, err = s.Add(ctx, in("bo", domain.Owner), "lunch", "", strings.NewReader("png"))
 	is(t, "from another space", err, domain.ErrNotFound)
-	_, _, err = s.Open(ctx, in("bo", domain.Owner), "lunch")
+	_, _, err = s.Open(ctx, in("bo", domain.Owner), "lunch", r.ID)
 	is(t, "opened from another space", err, domain.ErrNotFound)
 	if len(f.files) != 1 {
 		t.Errorf("files after refusals: %v", f.files)
 	}
-	_, err = s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("bad"))
+	_, err = s.Add(ctx, in("ana", domain.Editor), "lunch", "", strings.NewReader("bad"))
 	is(t, "no picture", err, domain.ErrInvalidPicture)
-	if *f.lunch != r {
-		t.Errorf("a refused photo took the place of %+v", r)
+	if !slices.Equal(f.lunch, []domain.Receipt{r}) {
+		t.Errorf("with a refused photo: %+v", f.lunch)
 	}
 	for _, due := range f.loose {
 		if due.Before(f.clock.t.Add(UploadTime)) {
@@ -165,20 +169,47 @@ func TestSet(t *testing.T) {
 		}
 	}
 	f.err = errors.New("full")
-	_, err = s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
+	_, err = s.Add(ctx, in("ana", domain.Editor), "lunch", "", strings.NewReader("png"))
 	is(t, "no note, no file", err, f.err)
 
-	is(t, "delete", s.Delete(ctx, in("ana", domain.Editor), "lunch"), nil)
-	_, _, err = s.Open(ctx, in("ana", domain.Viewer), "lunch")
+	is(t, "delete", s.Delete(ctx, in("ana", domain.Editor), "lunch", r.ID), nil)
+	_, _, err = s.Open(ctx, in("ana", domain.Viewer), "lunch", r.ID)
 	is(t, "open once taken away", err, domain.ErrNotFound)
+}
+
+// A photo sent again with its key is the one added, whose file alone is kept and which counts once; a sixth is refused
+// before its file is read.
+func TestAddOnce(t *testing.T) {
+	s, f := newFake()
+	add := func(key string) (domain.Receipt, error) {
+		return s.Add(ctx, in("ana", domain.Editor), "lunch", key, strings.NewReader("png"))
+	}
+	key := ids.New()
+	first, err := add(key)
+	is(t, "first", err, nil)
+	for range domain.MaxReceipts - 1 {
+		_, err := add(ids.New())
+		is(t, "another", err, nil)
+	}
+	again, err := add(key)
+	if err != nil || again != first || len(f.files) != domain.MaxReceipts {
+		t.Errorf("sent again: %+v, %v, %d files", again, err, len(f.files))
+	}
+	_, err = add(ids.New())
+	is(t, "one too many", err, domain.ErrReceiptsFull)
+	_, err = add("x")
+	is(t, "no ULID", err, domain.ErrInvalid)
+	if s.sent[""] != domain.MaxReceipts || len(f.files) != domain.MaxReceipts {
+		t.Errorf("counted %d, files %d", s.sent[""], len(f.files))
+	}
 }
 
 func TestText(t *testing.T) {
 	s, f := newFake()
-	f.lunch = &domain.Receipt{ID: "r"}
+	f.lunch = []domain.Receipt{{ID: "r"}}
 	editor := in("ana", domain.Editor)
 	is(t, "set", s.SetText(ctx, editor, "lunch", "r", "CAFÉ\n Total  3,00"), nil)
-	if got, err := s.Text(ctx, in("ana", domain.Viewer), "lunch"); err != nil || got != "CAFÉ\n Total  3,00" || f.key != "cafe total 3,00" {
+	if got, err := s.Text(ctx, in("ana", domain.Viewer), "lunch", "r"); err != nil || got != "CAFÉ\n Total  3,00" || f.key != "cafe total 3,00" {
 		t.Errorf("text %q, key %q, %v", got, f.key, err)
 	}
 	is(t, "a viewer's", s.SetText(ctx, in("ana", domain.Viewer), "lunch", "r", "x"), domain.ErrRole)
@@ -191,7 +222,8 @@ func TestText(t *testing.T) {
 func TestLimit(t *testing.T) {
 	s, f := newFake()
 	set := func() error {
-		_, err := s.Set(ctx, in("ana", domain.Editor), "lunch", strings.NewReader("png"))
+		f.lunch = nil // each another entry's
+		_, err := s.Add(ctx, in("ana", domain.Editor), "lunch", "", strings.NewReader("png"))
 		return err
 	}
 	for range MaxPhotos {

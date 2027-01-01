@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -46,27 +47,38 @@ func NewService(repo domain.ReceiptRepository, files domain.PictureStore, clock 
 	return &Service{repo: repo, files: files, clock: clock}
 }
 
-// Set gives the entry of ac's space the photo r streams, in place of the one it has.
-func (s *Service) Set(ctx context.Context, ac domain.Access, entry string, r io.Reader) (domain.Receipt, error) {
+// Add gives the entry of ac's space the photo r streams, after those it has. key, a ULID of the sender's or "", makes
+// one sent again the one added the first time.
+func (s *Service) Add(ctx context.Context, ac domain.Access, entry, key string, r io.Reader) (domain.Receipt, error) {
 	if err := ac.Can(domain.Editor); err != nil {
 		return domain.Receipt{}, err
 	}
-	if _, err := s.repo.Receipt(ctx, ac.Space.ID, entry); err != nil {
+	if key != "" && !ids.Valid(key) {
+		return domain.Receipt{}, domain.ErrInvalid
+	}
+	has, err := s.repo.Receipts(ctx, ac.Space.ID, entry)
+	if err != nil {
 		return domain.Receipt{}, err
+	}
+	// Told before the photo is read: AddReceipt says it again, for two sent at once.
+	if i := slices.IndexFunc(has, func(h domain.Receipt) bool { return key != "" && h.Key == key }); i >= 0 {
+		return has[i], nil
+	}
+	if len(has) >= domain.MaxReceipts {
+		return domain.Receipt{}, domain.ErrReceiptsFull
 	}
 	if !s.take(ac.User.ID) {
 		return domain.Receipt{}, ErrTooMany
 	}
-	// Noted as no entry's before it is written: whatever happens until SetReceipt, the file goes.
-	rec := domain.Receipt{ID: ids.New()}
+	// Noted as no entry's before it is written: whatever happens until AddReceipt, the file goes.
+	rec := domain.Receipt{ID: ids.New(), Key: key}
 	if err := s.repo.AddLooseReceipt(ctx, rec.ID, s.clock.Now().Add(unsentAfter)); err != nil {
 		return domain.Receipt{}, err
 	}
-	var err error
 	if rec.Picture, err = s.files.Save(ctx, rec.ID, r); err != nil {
 		return domain.Receipt{}, err
 	}
-	return rec, s.repo.SetReceipt(ctx, ac.Space.ID, entry, &rec)
+	return s.repo.AddReceipt(ctx, ac.Space.ID, entry, rec)
 }
 
 // take counts a photo of user's; false past MaxPhotos.
@@ -80,25 +92,26 @@ func (s *Service) take(user string) bool {
 	return s.sent[user] <= MaxPhotos
 }
 
-// Open is the receipt of the entry of ac's space and its file, for any member; ErrNotFound without one.
-func (s *Service) Open(ctx context.Context, ac domain.Access, entry string) (domain.Receipt, io.ReadSeekCloser, error) {
-	r, err := s.repo.Receipt(ctx, ac.Space.ID, entry)
-	if err == nil && r == nil {
-		err = domain.ErrNotFound
-	}
+// Open is the photo of id of the entry of ac's space and its file, for any member; ErrNotFound when the entry hasn't it.
+func (s *Service) Open(ctx context.Context, ac domain.Access, entry, id string) (domain.Receipt, io.ReadSeekCloser, error) {
+	has, err := s.repo.Receipts(ctx, ac.Space.ID, entry)
 	if err != nil {
 		return domain.Receipt{}, nil, err
 	}
-	f, err := s.files.Open(ctx, r.ID)
-	return *r, f, err
+	i := slices.IndexFunc(has, func(h domain.Receipt) bool { return h.ID == id })
+	if i < 0 {
+		return domain.Receipt{}, nil, domain.ErrNotFound
+	}
+	f, err := s.files.Open(ctx, id)
+	return has[i], f, err
 }
 
-// Text is what was read on the receipt of the entry of ac's space, for any member; "" for nothing.
-func (s *Service) Text(ctx context.Context, ac domain.Access, entry string) (string, error) {
-	return s.repo.ReceiptText(ctx, ac.Space.ID, entry)
+// Text is what was read on the photo of id of the entry of ac's space, for any member; "" for nothing.
+func (s *Service) Text(ctx context.Context, ac domain.Access, entry, id string) (string, error) {
+	return s.repo.ReceiptText(ctx, ac.Space.ID, entry, id)
 }
 
-// SetText keeps what was read on the entry's receipt of id: ErrNotFound when it has another by now.
+// SetText keeps what was read on the entry's photo of id: ErrNotFound when it hasn't it any more.
 func (s *Service) SetText(ctx context.Context, ac domain.Access, entry, id, text string) error {
 	if err := ac.Can(domain.Editor); err != nil {
 		return err
@@ -109,12 +122,12 @@ func (s *Service) SetText(ctx context.Context, ac domain.Access, entry, id, text
 	return s.repo.SetReceiptText(ctx, ac.Space.ID, entry, id, text, domain.ReceiptKey(text))
 }
 
-// Delete takes the entry's receipt away, if it has one.
-func (s *Service) Delete(ctx context.Context, ac domain.Access, entry string) error {
+// Delete takes the entry's photo of id away, if it has it.
+func (s *Service) Delete(ctx context.Context, ac domain.Access, entry, id string) error {
 	if err := ac.Can(domain.Editor); err != nil {
 		return err
 	}
-	return s.repo.SetReceipt(ctx, ac.Space.ID, entry, nil)
+	return s.repo.RemoveReceipt(ctx, ac.Space.ID, entry, id)
 }
 
 // Sweep removes the files no entry holds any more, or none came to hold. One that can't be is tried again the next

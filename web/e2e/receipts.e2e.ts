@@ -29,7 +29,10 @@ async function photo(page: Page, w: number, h: number) {
 /** A made-up ticket, photographed askew: 99.54, on 1 September 2026. */
 const ticket = { name: "ticket.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/receipt.jpg") };
 
-async function pick(page: Page, file: typeof icon, button = "Add a photo") {
+/** A made-up long ticket on two pages: its date and a subtotal on the first, its total on the last. */
+const long = [1, 2].map((n) => ({ name: `page-${n}.jpg`, mimeType: "image/jpeg", buffer: readFileSync(`e2e/receipt-page-${n}.jpg`) }));
+
+async function pick(page: Page, file: typeof icon | (typeof icon)[], button = "Add a photo") {
   const chooser = page.waitForEvent("filechooser");
   await dialog(page).getByRole("button", { name: button }).click();
   await (await chooser).setFiles(file);
@@ -81,7 +84,7 @@ test("receipts: a photo added, seen, replaced and removed", async ({ page, accou
   await expect(mark(page, "Market")).toBeHidden();
 });
 
-// In a shop with no signal: the photo waits with its entry, even once the app is closed, and goes with it.
+// In a shop with no signal: the photos wait with their entry, even once the app is closed, and go with it.
 test("receipts: a photo taken offline goes with its entry", async ({ page, context, account: _ }) => {
   await navTo(page, "Activity");
   await page.getByRole("button", { name: "Add entry" }).click(); // what the form needs is loaded
@@ -89,7 +92,7 @@ test("receipts: a photo taken offline goes with its entry", async ({ page, conte
   await context.setOffline(true);
   await dialog(page).getByLabel("Amount").fill("8");
   await dialog(page).getByLabel("Note").fill("Bakery");
-  await pick(page, icon);
+  await pick(page, [icon, ticket]);
   await save(page);
   const waiting = page.getByRole("region", { name: /not sent yet$/ });
   await waiting.getByRole("button", { name: "Remove Bakery" }).click();
@@ -101,7 +104,8 @@ test("receipts: a photo taken offline goes with its entry", async ({ page, conte
   await expect(waiting).toBeHidden();
   await expect(mark(page, "Bakery")).toBeVisible();
   await page.getByRole("button", { name: /^Bakery/ }).click();
-  expect(await sizeOf(dialog(page).getByRole("img", { name: "Photo of the receipt" }))).toEqual([192, 192]);
+  expect(await sizeOf(dialog(page).getByRole("img", { name: "Receipt, page 1 of 2" }))).toEqual([192, 192]);
+  await sizeOf(dialog(page).getByRole("img", { name: "Receipt, page 2 of 2" }));
 });
 
 // Ana adds a receipt to the flat's groceries, in French. Bo, who only reads, opens it from the list.
@@ -155,7 +159,7 @@ test("receipts: the total and date are read from the photo", async ({ page, acco
   // In its own month, not the one shown.
   const [space] = await (await page.request.get("/api/spaces")).json();
   const { entries } = await (await page.request.get(`/api/spaces/${space.id}/entries?month=2026-09`)).json();
-  expect(entries).toMatchObject([{ note: "Fuel", amount: 9954, date: "2026-09-01", receipt: { type: "image/jpeg" } }]);
+  expect(entries).toMatchObject([{ note: "Fuel", amount: 9954, date: "2026-09-01", receipts: [{ type: "image/jpeg" }] }]);
 
   // One with nothing on it to read says so.
   await page.getByRole("button", { name: "Add entry" }).click();
@@ -211,4 +215,81 @@ test("receipts: the text read is kept, seen and searched", async ({ page, accoun
   await expect(page.getByRole("region", { name: "Text of the receipt" })).toContainText(/chocolat/i);
   await page.getByRole("dialog", { name: "Photo of the receipt" }).getByRole("button", { name: "Close" }).click();
   await expect(dialog(page).getByRole("button", { name: "Read it" })).toBeHidden(); // done already
+});
+
+// Ana's groceries fill two pages: she adds both at once, reads them with one tap, goes from one to the other, and finds the
+// entry by either. Taken away, one leaves the other.
+test("receipts: one of several pages", async ({ page, account: _ }) => {
+  await navTo(page, "Activity");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await dialog(page).getByLabel("Note").fill("Groceries");
+  await pick(page, long);
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  const said = dialog(page).getByRole("group", { name: "Receipt" }).getByRole("status");
+  await expect(said).toContainText("Filled in from the receipt", { timeout: 60_000 });
+  await expect(dialog(page).getByLabel("Amount")).toHaveValue("61.50");
+  await expect(said).toContainText("€61.50 Sep 1, 2026");
+
+  // A page of another receipt says something else: she picks.
+  await pick(page, ticket, "Add another page");
+  await dialog(page).getByRole("button", { name: "Read it" }).click();
+  await expect(said).toContainText("The pages don't say the same", { timeout: 30_000 });
+  await expect(dialog(page).getByLabel("Amount")).toHaveValue("61.50");
+  await dialog(page).getByRole("button", { name: "Use €99.54" }).click();
+  await expect(dialog(page).getByLabel("Amount")).toHaveValue("99.54");
+  await dialog(page).getByRole("button", { name: "Remove page 3" }).click();
+  await expect(said).toContainText("On the receipt, not in the form");
+  await dialog(page).getByRole("button", { name: "Use", exact: true }).click();
+  await save(page);
+
+  const [space] = await (await page.request.get("/api/spaces")).json();
+  const { entries } = await (await page.request.get(`/api/spaces/${space.id}/entries?month=2026-09`)).json();
+  expect(entries).toMatchObject([{ note: "Groceries", amount: 6150, date: "2026-09-01", receipts: [{ type: "image/jpeg" }, { type: "image/jpeg" }] }]);
+  // To the month shown, its photos staying.
+  const today = await page.evaluate(() => new Date().toLocaleDateString("sv"));
+  const moved = await page.request.put(`/api/spaces/${space.id}/entries/${entries[0].id}`, { data: { ...entries[0], date: today } });
+  expect((await moved.json()).receipts).toEqual(entries[0].receipts);
+  await page.reload();
+  const search = page.getByRole("searchbox", { name: "Search notes and receipts" });
+  for (const word of ["tomates", "fromage"]) {
+    await search.fill(word);
+    await expect(row(page, "Groceries")).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: /^Groceries/ }).click();
+  await dialog(page).getByRole("button", { name: "See page 1 of the receipt" }).click();
+  const text = page.getByRole("region", { name: "Text of the receipt" });
+  await expect(page.getByRole("dialog", { name: "Receipt, page 1 of 2" })).toBeVisible();
+  await expect(text).toContainText(/tomates/i);
+  await page.getByRole("button", { name: "Next page" }).click();
+  const large = page.getByRole("dialog", { name: "Receipt, page 2 of 2" });
+  await expect(text).toContainText(/fromage/i);
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await expect(text).toContainText(/tomates/i);
+  await page.keyboard.press("ArrowRight");
+  await large.getByRole("button", { name: "Close" }).click();
+  await expect(large).toBeHidden();
+
+  await dialog(page).getByRole("button", { name: "Remove page 1" }).click();
+  await save(page);
+  await search.fill("tomates");
+  await expect(row(page, "Groceries")).toBeHidden();
+  await search.fill("fromage");
+  await expect(row(page, "Groceries")).toBeVisible();
+});
+
+// Five photos an entry, no more: the rest of those picked at once stay out, and the form says why.
+test("receipts: no more than five photos", async ({ page, account: _ }) => {
+  await navTo(page, "Activity");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await dialog(page).getByLabel("Amount").fill("5");
+  await dialog(page).getByLabel("Note").fill("Many");
+  await pick(page, Array.from({ length: 6 }, () => icon));
+  await expect(dialog(page).getByText("An entry has 5 photos at most.")).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Remove page 5" })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Add another page" })).toBeHidden();
+  await save(page);
+  await page.getByRole("button", { name: /^Many/ }).click();
+  await expect(dialog(page).getByRole("button", { name: /^Remove page/ })).toHaveCount(5);
 });
