@@ -126,7 +126,7 @@ does.
 
 ## Other kipit apps
 
-Connected to kipitid, a kipit app such as kipitogether can show a shared space's money and add an expense to it, once an
+Connected to kipitid, a kipit app such as kipitrip can show a shared space's money and add an expense to it, once an
 admin lets it at kipitid (Sign-in › Manage apps › "Use other apps": *See*, or *See and change*). It asks with a pass,
 signed by kipitid for one person, kipitspend and 5 minutes, and gets no more than that person could see or do here: a space they
 aren't in is `404`, a viewer adds nothing, someone banned is refused. The log says which app added an expense.
