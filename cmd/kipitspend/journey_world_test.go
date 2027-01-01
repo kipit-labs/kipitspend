@@ -21,7 +21,10 @@ type moneyJSON struct {
 		Me       bool
 		Balance  int64
 	}
-	Categories []struct{ ID, Name string }
+	Categories []struct {
+		ID, Name string
+		Spent    int64
+	}
 }
 
 func (w *world) with(token string) *client {
@@ -85,6 +88,9 @@ func TestJourneyWorldMoney(t *testing.T) {
 	want(t, "paid by bo", w.pass("sub-ana", true).do("POST", path+"/expenses", add, nil), http.StatusCreated)
 	var after moneyJSON
 	want(t, "after", w.pass("sub-ana", false).do("GET", path+"/money", nil, &after), http.StatusOK)
+	if after.Categories[0].Spent != 3450 || after.Categories[1].Spent != 0 {
+		t.Errorf("by category %+v", after.Categories)
+	}
 	if after.Members[0].Balance != 225 {
 		t.Errorf("by the rule %+v", after)
 	}

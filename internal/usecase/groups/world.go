@@ -30,9 +30,11 @@ type MoneyMember struct {
 	Balance int64  `json:"balance"`
 }
 
+// MoneyCategory is a category an expense can take. What an archived one or none spent is only in the whole's Spent.
 type MoneyCategory struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Spent int64  `json:"spent"`
 }
 
 // Expense is an expense typed in another kipit app: paid by PaidBy ("" for the person adding it), for everyone.
@@ -65,9 +67,15 @@ func (s *Service) Money(ctx context.Context, ac domain.Access) (Money, error) {
 	for i, p := range g.Members {
 		m.Members[i] = MoneyMember{ID: p.ID, Name: p.Name, Me: p.UserID == ac.User.ID, Balance: sum.Balances[i].Balance}
 	}
+	spent := map[string]int64{}
+	for _, e := range es {
+		if e.Kind == domain.Spent {
+			spent[e.CategoryID] += e.Amount
+		}
+	}
 	for _, c := range cs {
 		if !c.Archived {
-			m.Categories = append(m.Categories, MoneyCategory{ID: c.ID, Name: c.Name})
+			m.Categories = append(m.Categories, MoneyCategory{ID: c.ID, Name: c.Name, Spent: spent[c.ID]})
 		}
 	}
 	return m, nil
