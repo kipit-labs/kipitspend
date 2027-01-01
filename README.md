@@ -25,7 +25,7 @@ Part of [kipit-labs](https://github.com/kipit-labs).
 - **Receipts**: attach up to five photos to an entry, seen by those who see the entry. Where and when they were taken is removed
   before they are kept, on your disk or in [S3](#receipts).
   The app reads the total and date on it when you ask, on your own device: the photo is sent to no one for that. The
-  text it read is kept with the photo, to see, copy and search.
+  text it read is kept with the photo, to see, copy and search; the articles in it are a list you can correct, checked against the total.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
 - **The year**: the same by month and by category, against the year before.
 - **Shared spaces** for a couple, a flat or a trip: who paid, who owes whom, rules for how costs are shared, and
@@ -316,7 +316,8 @@ catalogs.
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo; without `rate`, its own stays); deletes. |
 | POST | `/api/spaces/{space}/entries/{id}/receipts` | session | `?key=`: adds a photo to an entry's receipt, five at most (`receipts_full`), in a shared space too, by an editor. Takes the file's bytes and answers `{id, type, width, height, key}`, which the entry then has last in `receipts`. Sent again with its `key`, a ULID of the sender's, it isn't added twice. `invalid_picture`, `picture_too_big`, `picture_too_large`, `too_many_photos`. |
 | GET DELETE | `/api/spaces/{space}/entries/{id}/receipts/{photo}` | session | One of those photos; an editor takes it away. |
-| GET PUT | `/api/spaces/{space}/entries/{id}/receipts/{photo}/text` | session | The text read on that photo, `""` for none; an editor keeps it with `{text}`, 20 000 characters at most (`invalid_receipt_text`). |
+| GET PUT | `/api/spaces/{space}/entries/{id}/receipts/{photo}/text` | session | `{text, articles}`: the text read on that photo, `""` for none, and its articles once corrected, else `null`; an editor keeps the text with `{text}`, 20 000 characters at most (`invalid_receipt_text`). |
+| PUT | `/api/spaces/{space}/entries/{id}/receipts/{photo}/articles` | session | An editor's corrections, once the text is kept: `{articles: [{name, quantity, price, amount}]}`, quantity and price in thousandths, amount in minor units, below zero for a discount; 200 at most (`invalid_articles`). |
 | GET | `/api/rates` | session | `?from=&to=&date=`: the rate to suggest, `{rate, date?}`: the published one, of the day `date`, or without `date` the last one you used; `404` for none. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |

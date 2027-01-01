@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"time"
 
@@ -61,12 +62,26 @@ func setReceipts(ctx context.Context, tx bun.Tx, space, entry string, rs []domai
 	return affected(tx.NewUpdate().Model(&row).Column("receipts").Where("id = ? AND space_id = ?", entry, space).Exec(ctx))
 }
 
-func (s *Store) ReceiptText(ctx context.Context, space, entry, id string) (string, error) {
-	var text string
-	err := s.db.NewRaw(`SELECT coalesce(t.text, '') FROM entries e, json_each(e.receipts) p
+func (s *Store) ReceiptText(ctx context.Context, space, entry, id string) (domain.ReceiptText, error) {
+	var out domain.ReceiptText
+	var articles string
+	err := s.db.NewRaw(`SELECT coalesce(t.text, ''), coalesce(t.articles, 'null') FROM entries e, json_each(e.receipts) p
 		LEFT JOIN receipt_texts t ON t.receipt_id = p.value ->> 'id'
-		WHERE e.id = ? AND e.space_id = ? AND p.value ->> 'id' = ?`, entry, space, id).Scan(ctx, &text)
-	return text, mapErr(err)
+		WHERE e.id = ? AND e.space_id = ? AND p.value ->> 'id' = ?`, entry, space, id).Scan(ctx, &out.Text, &articles)
+	if err != nil {
+		return out, mapErr(err)
+	}
+	return out, json.Unmarshal([]byte(articles), &out.Articles)
+}
+
+func (s *Store) SetArticles(ctx context.Context, space, entry, id string, as []domain.Article) error {
+	b, err := json.Marshal(as)
+	if err != nil {
+		return err
+	}
+	return affected(s.db.ExecContext(ctx, `UPDATE receipt_texts SET articles = ? WHERE receipt_id =
+		(SELECT p.value ->> 'id' FROM entries e, json_each(e.receipts) p WHERE e.id = ? AND e.space_id = ? AND p.value ->> 'id' = ?)`,
+		string(b), entry, space, id))
 }
 
 func (s *Store) SetReceiptText(ctx context.Context, space, entry, id, text, key string) error {

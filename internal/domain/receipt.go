@@ -57,6 +57,22 @@ type PictureStore interface {
 // MaxReceiptText is how many characters of a receipt's text are kept, at most.
 const MaxReceiptText = 20_000
 
+// Article is a line of a receipt: what was bought, or a discount, its Amount then below zero. Quantity and Price are in
+// thousandths, as 0,450 kg at 0,655 each need, zero when not known; Amount is in minor units.
+type Article struct {
+	Name     string `json:"name"`
+	Quantity int64  `json:"quantity,omitempty"`
+	Price    int64  `json:"price,omitempty"`
+	Amount   int64  `json:"amount"`
+}
+
+// ReceiptText is what was read on a photo, "" for nothing. Articles are those a person corrected, nil while they are what
+// Text says: none of them is not nil, but empty.
+type ReceiptText struct {
+	Text     string    `json:"text"`
+	Articles []Article `json:"articles"`
+}
+
 // ReceiptRepository keeps the photos of each entry's receipt, and which files no entry holds, for them to be removed: those of
 // entries that went, whatever deleted them (the database's own triggers write them), and those being sent, until
 // their entry has them. A deleted entry's wait ten minutes: PutEntry puts them back with the entry (Undo).
@@ -69,11 +85,14 @@ type ReceiptRepository interface {
 	// RemoveReceipt takes the photo of id away from the space's entry, if it has it: its file is to go. ErrNotFound
 	// without the entry.
 	RemoveReceipt(ctx context.Context, space, entry, id string) error
-	// ReceiptText is what was read on the photo of id, "" for nothing; ErrNotFound when it isn't the space's entry's.
-	ReceiptText(ctx context.Context, space, entry, id string) (string, error)
+	// ReceiptText is what was read on the photo of id; ErrNotFound when it isn't the space's entry's.
+	ReceiptText(ctx context.Context, space, entry, id string) (ReceiptText, error)
 	// SetReceiptText keeps what was read on the photo of id, with its key to search in (ReceiptKey): ErrNotFound when it
 	// isn't the space's entry's. It goes with the photo's file.
 	SetReceiptText(ctx context.Context, space, entry, id, text, key string) error
+	// SetArticles keeps the articles of the photo of id with its text: ErrNotFound when it isn't the space's entry's, or
+	// has no text.
+	SetArticles(ctx context.Context, space, entry, id string, as []Article) error
 	// AddLooseReceipt notes the file id before it is written: AddReceipt takes the note away, else the file is to go
 	// from due on.
 	AddLooseReceipt(ctx context.Context, id string, due time.Time) error

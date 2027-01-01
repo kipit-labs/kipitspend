@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/kipit-labs/kipitspend/internal/domain"
 	"github.com/kipit-labs/kipitspend/internal/ids"
+	"github.com/kipit-labs/kipitspend/internal/money"
 )
 
 var ctx = context.Background()
@@ -28,6 +30,7 @@ type fake struct {
 	lunch    []domain.Receipt
 	text     string
 	key      string
+	articles []domain.Article
 	loose    map[string]time.Time
 	files    map[string]string
 	err      error // the notes'
@@ -57,9 +60,9 @@ func (f *fake) RemoveReceipt(ctx context.Context, space, entry, id string) error
 	return err
 }
 
-func (f *fake) ReceiptText(ctx context.Context, space, entry, _ string) (string, error) {
+func (f *fake) ReceiptText(ctx context.Context, space, entry, _ string) (domain.ReceiptText, error) {
 	_, err := f.Receipts(ctx, space, entry)
-	return f.text, err
+	return domain.ReceiptText{Text: f.text, Articles: f.articles}, err
 }
 
 func (f *fake) SetReceiptText(ctx context.Context, space, entry, id, text, key string) error {
@@ -67,6 +70,11 @@ func (f *fake) SetReceiptText(ctx context.Context, space, entry, id, text, key s
 		return domain.ErrNotFound
 	}
 	f.text, f.key = text, key
+	return nil
+}
+
+func (f *fake) SetArticles(_ context.Context, _, _, _ string, as []domain.Article) error {
+	f.articles = as
 	return nil
 }
 
@@ -209,14 +217,36 @@ func TestText(t *testing.T) {
 	f.lunch = []domain.Receipt{{ID: "r"}}
 	editor := in("ana", domain.Editor)
 	is(t, "set", s.SetText(ctx, editor, "lunch", "r", "CAFÉ\n Total  3,00"), nil)
-	if got, err := s.Text(ctx, in("ana", domain.Viewer), "lunch", "r"); err != nil || got != "CAFÉ\n Total  3,00" || f.key != "cafe total 3,00" {
-		t.Errorf("text %q, key %q, %v", got, f.key, err)
+	if got, err := s.Text(ctx, in("ana", domain.Viewer), "lunch", "r"); err != nil || got.Text != "CAFÉ\n Total  3,00" || f.key != "cafe total 3,00" {
+		t.Errorf("text %+v, key %q, %v", got, f.key, err)
 	}
 	is(t, "a viewer's", s.SetText(ctx, in("ana", domain.Viewer), "lunch", "r", "x"), domain.ErrRole)
 	is(t, "of another photo", s.SetText(ctx, editor, "lunch", "old", "x"), domain.ErrNotFound)
 	is(t, "from another space", s.SetText(ctx, in("bo", domain.Owner), "lunch", "r", "x"), domain.ErrNotFound)
 	is(t, "as long as it may be", s.SetText(ctx, editor, "lunch", "r", strings.Repeat("é", domain.MaxReceiptText)), nil)
 	is(t, "longer", s.SetText(ctx, editor, "lunch", "r", strings.Repeat("é", domain.MaxReceiptText+1)), ErrText)
+}
+
+func TestSetArticles(t *testing.T) {
+	s, f := newFake()
+	set := func(role domain.Role, as ...domain.Article) error {
+		return s.SetArticles(ctx, in("ana", role), "lunch", "r", as)
+	}
+	is(t, "a viewer's", set(domain.Viewer), domain.ErrRole)
+	is(t, "none", set(domain.Editor), nil)
+	if f.articles == nil {
+		t.Error("none kept as not corrected")
+	}
+	is(t, "one and a discount", set(domain.Editor, domain.Article{Name: " Milk ", Quantity: 2000, Price: 655, Amount: 131}, domain.Article{Name: "Off", Amount: -50}), nil)
+	if len(f.articles) != 2 || f.articles[0].Name != "Milk" {
+		t.Errorf("kept %+v", f.articles)
+	}
+	for name, a := range map[string]domain.Article{"no name": {Name: " "}, "a long name": {Name: strings.Repeat("é", maxName+1)}, "a quantity below zero": {Name: "x", Quantity: -1},
+		"a price below zero": {Name: "x", Price: -1}, "too much": {Name: "x", Amount: money.MaxAmount + 1}, "too much off": {Name: "x", Amount: -money.MaxAmount - 1},
+		"the least integer": {Name: "x", Amount: math.MinInt64}} {
+		is(t, name, set(domain.Editor, a), ErrArticles)
+	}
+	is(t, "too many", set(domain.Editor, make([]domain.Article, maxArticles+1)...), ErrArticles)
 }
 
 func TestLimit(t *testing.T) {

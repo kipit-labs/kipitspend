@@ -92,6 +92,12 @@ export type EntryInput = {
 /** A photo of an entry's receipt; its size is as it shows. */
 export type Receipt = { id: string; /** What it was sent with. */ key?: string; type: string; width: number; height: number };
 
+/** What was read on a photo, "" for nothing, and its articles as a person corrected them: null while they are what text says. */
+export type ReceiptText = { text: string; articles: Article[] | null };
+/** A line of a receipt: what was bought, or a discount, its amount (minor units) then below zero. quantity and price are in
+ * thousandths, as 0,450 kg at 0,655 each need; absent when not printed, or not read. */
+export type Article = { name: string; quantity?: number; price?: number; amount: number };
+
 /** Where the photo r of the entry's receipt is. */
 export const receiptURL = (space: string, entry: string, r: Receipt) => `/api/spaces/${space}/entries/${entry}/receipts/${r.id}`;
 
@@ -308,11 +314,12 @@ export const api = {
   /** Gives an entry of either kind of space a photo, after those it has: once for its key (a ULID), however often it is sent. */
   addReceipt: (space: string, entry: string, key: string, photo: Blob) =>
     request<Receipt>(`/spaces/${space}/entries/${entry}/receipts?key=${key}`, { method: "POST", body: photo, signal: AbortSignal.timeout(60_000) }),
-  /** What was read on the photo of id, "" for nothing. */
-  receiptText: async (space: string, entry: string, id: string) => (await request<{ text: string }>(`/spaces/${space}/entries/${entry}/receipts/${id}/text`)).text,
+  receiptText: (space: string, entry: string, id: string) => request<ReceiptText>(`/spaces/${space}/entries/${entry}/receipts/${id}/text`),
   /** Keeps what was read on the photo of id, to search in; at most 20000 characters (domain.MaxReceiptText). */
   putReceiptText: (space: string, entry: string, id: string, text: string) =>
     request<void>(`/spaces/${space}/entries/${entry}/receipts/${id}/text`, json("PUT", { text: [...text].slice(0, 20_000).join("") })),
+  /** Keeps the articles of the photo of id as corrected, once its text is kept. */
+  putArticles: (space: string, entry: string, id: string, articles: Article[]) => request<void>(`/spaces/${space}/entries/${entry}/receipts/${id}/articles`, json("PUT", { articles })),
   deleteReceipt: (space: string, entry: string, id: string) => request<void>(`/spaces/${space}/entries/${entry}/receipts/${id}`, { method: "DELETE" }),
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),

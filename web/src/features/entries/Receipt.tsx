@@ -7,13 +7,16 @@ import { CopyButton } from "@kipit-labs/kipitidy/copy-button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@kipit-labs/kipitidy/dialog";
 import { FilePicker } from "@kipit-labs/kipitidy/file-picker";
 
-import { api, receiptURL, type Receipt } from "@/lib/api";
+import { api, receiptURL, type Article, type Receipt, type ReceiptText } from "@/lib/api";
 import { formatDate, today } from "@/lib/dates";
 import { digits, formatInput, formatMoney, parseAmount } from "@/lib/money";
 import { useOnline } from "@/lib/online";
 import { ulid } from "@/lib/ulid";
 
+import { Articles } from "./Articles";
+import { Segmented } from "./parts";
 import { MAX_BYTES, MAX_PHOTOS, TYPES, type Page } from "./photos";
+import { articlesOf } from "./reader/articles";
 import { together, type Said } from "./reader/pages";
 import { readReceipt } from "./reader/read";
 
@@ -27,8 +30,8 @@ type ReadProps = {
   onRead: (read: { amount?: string; date?: string }, all: boolean) => void;
 };
 
-/** What was read on each of the entry's photos, by its id: "" for nothing, undefined until known. */
-function useTexts(space?: string, entry?: string, receipts: Receipt[] = []): Map<string, string | undefined> {
+/** What was read on each of the entry's photos, by its id: undefined until known. */
+function useTexts(space?: string, entry?: string, receipts: Receipt[] = []): Map<string, ReceiptText | undefined> {
   const texts = useQueries({
     queries: receipts.map((r) => ({
       queryKey: ["receipt", r.id],
@@ -48,7 +51,9 @@ export function ReceiptField({ space, entry, pages, onChange, form, onRead }: Fi
   const saved = useTexts(space, entry, pages.flatMap((p) => p.saved ?? []));
   const shown = pages.flatMap((p) => {
     const src = p.file ?? (space && entry ? receiptURL(space, entry, p.saved!) : undefined);
-    return src ? [{ page: p, src, text: p.text ?? (p.saved && saved.get(p.saved.id)) }] : [];
+    const kept = p.saved && saved.get(p.saved.id);
+    const onArticles = (articles: Article[]) => onChange((all) => all.map((x) => (x.key === p.key ? { ...x, articles } : x)));
+    return src ? [{ page: p, src, text: p.text ?? kept?.text, articles: p.articles ?? kept?.articles ?? undefined, onArticles }] : [];
   });
   const unread = shown.flatMap(({ page, src, text }) => (page.file ? text === undefined : text === "" && !page.found) ? [{ page, src }] : []);
   const pick = (files: File[]) => {
@@ -71,7 +76,7 @@ export function ReceiptField({ space, entry, pages, onChange, form, onRead }: Fi
           <ul className="flex flex-wrap gap-2 p-2">
             {shown.map(({ page, src }, i) => (
               <li key={page.key} className="relative">
-                <See pages={shown} start={i}>
+                <See pages={shown} start={i} currency={form.currency} amount={parseAmount(form.amount, digits(form.currency))}>
                   <button
                     type="button"
                     aria-label={shown.length > 1 ? t("receipt.seePage", { page: i + 1 }) : t("receipt.see")}
@@ -228,10 +233,10 @@ function Reading({ unread, pages, onChange, form, onRead }: { unread: { page: Pa
   );
 }
 
-type Receipts = { id: string; receipts?: Receipt[] };
+type Receipts = { id: string; amount: number; receipts?: Receipt[] };
 
 /** Marks an entry with a receipt; with space, a button that opens it, for who can't open the entry. */
-export function ReceiptMark({ entry, space }: { entry: Receipts; space?: string }) {
+export function ReceiptMark({ entry, space }: { entry: Receipts; space?: { id: string; currency: string } }) {
   const { t } = useTranslation();
   if (!entry.receipts?.length) return null;
   const icon = (label?: string) => (
@@ -239,7 +244,7 @@ export function ReceiptMark({ entry, space }: { entry: Receipts; space?: string 
   );
   if (!space) return icon(t("receipt.has"));
   return (
-    <See of={{ space, entry }}>
+    <See of={{ space: space.id, entry }} currency={space.currency} amount={entry.amount}>
       <button type="button" aria-label={t("receipt.see")} className="-my-2 py-2 pr-2">
         {icon()}
       </button>
@@ -247,8 +252,11 @@ export function ReceiptMark({ entry, space }: { entry: Receipts; space?: string 
   );
 }
 
-type Seen = { src: string | Blob; text?: string };
-type SeeProps = { pages: Seen[]; start?: number } | { of: { space: string; entry: Receipts } };
+/** articles are those corrected: absent, they are what text says. onArticles keeps others, for who may. */
+type Seen = { src: string | Blob; text?: string; articles?: Article[]; onArticles?: (as: Article[]) => void };
+/** currency and amount are the entry's. */
+type Money = { currency: string; amount: number | null };
+type SeeProps = Money & ({ pages: Seen[]; start?: number } | { of: { space: string; entry: Receipts } });
 
 /** Opens the photos as large as the screen lets them, from its child, the one at start first, with what was read on each:
  * those given, or an entry's with what is kept of them. */
@@ -267,23 +275,31 @@ function See({ children, ...props }: SeeProps & { children: ReactNode }) {
           (e.currentTarget as HTMLElement).focus();
         }}
       >
-        {"of" in props ? <Kept {...props.of} /> : <Pages {...props} />}
+        {"of" in props ? <Kept {...props.of} currency={props.currency} amount={props.amount} /> : <Pages {...props} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Kept({ space, entry }: { space: string; entry: Receipts }) {
+function Kept({ space, entry, ...money }: { space: string; entry: Receipts } & Money) {
   const texts = useTexts(space, entry.id, entry.receipts);
-  return <Pages pages={entry.receipts!.map((r) => ({ src: receiptURL(space, entry.id, r), text: texts.get(r.id) }))} />;
+  const pages = entry.receipts!.map((r) => {
+    const kept = texts.get(r.id);
+    return { src: receiptURL(space, entry.id, r), text: kept?.text, articles: kept?.articles ?? undefined };
+  });
+  return <Pages pages={pages} {...money} />;
 }
 
 /** One page at a time; the arrow keys go to the others too. */
-function Pages({ pages, start = 0 }: { pages: Seen[]; start?: number }) {
+function Pages({ pages, start = 0, currency, amount }: { pages: Seen[]; start?: number } & Money) {
   const { t } = useTranslation();
   const [at, setAt] = useState(start);
   const count = pages.length;
-  const { src, text } = pages[at]!;
+  const { src, text, onArticles } = pages[at]!;
+  const lists = pages.map((p) => p.articles ?? (p.text ? articlesOf(p.text, digits(currency)) : []));
+  const sum = lists.flat().reduce((n, a) => n + a.amount, 0);
+  const [view, setView] = useState<"articles" | "text">();
+  const shown = view ?? (lists[at]!.length || pages[at]!.articles ? "articles" : "text");
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -309,19 +325,37 @@ function Pages({ pages, start = 0 }: { pages: Seen[]; start?: number }) {
       </div>
       <div className="flex max-h-[calc(90svh-4rem)] flex-col gap-2 overflow-y-auto md:flex-row">
         <Picture key={at} src={src} alt={nameOf(t, at, count)} className="mx-auto h-auto max-h-[calc(90svh-4rem)] w-auto max-w-full min-w-0 rounded-md object-contain" />
-        <Text text={text} />
+        {text && (
+          <section aria-label={t("receipt.said")} className="min-w-0 rounded-md bg-muted md:w-96 md:shrink-0 md:overflow-y-auto">
+            {lists[at]!.length || onArticles ? (
+              <>
+                <div className="sticky top-0 z-10 bg-muted p-2">
+                  <Segmented
+                    label={t("receipt.said")}
+                    value={shown}
+                    options={(["articles", "text"] as const).map((v) => ({ value: v, label: t(`receipt.views.${v}`) }))}
+                    onChange={setView}
+                    className="w-full grid-cols-2 border"
+                  />
+                </div>
+                {shown === "articles" ? <Articles key={at} list={lists[at]!} sum={{ articles: sum, entry: amount }} currency={currency} onChange={onArticles} /> : <Text text={text} />}
+              </>
+            ) : (
+              <Text text={text} />
+            )}
+          </section>
+        )}
       </div>
     </>
   );
 }
 
-/** What was read on a receipt: under its photo on phones, beside it from md. */
-function Text({ text }: { text?: string }) {
+/** All that was read on a page, as it was. */
+function Text({ text }: { text: string }) {
   const { t } = useTranslation();
-  if (!text) return null;
   return (
-    <section aria-label={t("receipt.text")} className="min-w-0 rounded-md bg-muted md:w-80 md:shrink-0 md:overflow-y-auto">
-      <div className="sticky top-0 flex items-center justify-between bg-muted py-1 pr-1 pl-3 text-xs text-muted-foreground">
+    <div role="region" aria-label={t("receipt.text")}>
+      <div className="flex items-center justify-between py-1 pr-1 pl-3 text-xs text-muted-foreground">
         {t("receipt.text")}
         <CopyButton value={text} label={t("receipt.copyText")} />
       </div>
@@ -330,7 +364,7 @@ function Text({ text }: { text?: string }) {
           <p key={i} className="pl-4 -indent-4">{row}</p>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 

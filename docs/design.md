@@ -133,6 +133,13 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   sees the photo, copied, and searched in Activity, accents aside (the reader often misses them). Never read alone: a photo without its text offers to read it when its
   entry is opened. The text belongs to the photo, not the entry: another photo starts without, one brought back by Undo
   has it again, and it is deleted with the file. It is as it was read, mistakes included.
+- **Its articles** (#123) are a list beside the photo: name, quantity, unit price, amount. The browser finds them in the
+  kept text, so a receipt read before has them too, with nothing to read again; none found is normal. Quantity and unit
+  price are integers of thousandths (0,450 kg, 0,655 each), the amount of minor units, below zero for a discount.
+- **Checked, never corrected silently:** a row whose quantity × price isn't its amount is marked, and the articles of all
+  pages are compared with the entry's amount. A quantity that wasn't read is filled only when one whole number fits.
+- **Corrected by a person** in the form, saved with it: from then on that page's list is kept with its text, and goes with
+  the photo as the text does. Seen by who sees the photo; agents, share links and the CSV export have none.
 
 ### Exchange rates (#111)
 - **Source:** [Frankfurter](https://frankfurter.dev), `api.frankfurter.dev/v2`: free, no key nor quota, MIT, the central
@@ -449,7 +456,7 @@ groups, unrelated) are why the names are `space*`:
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
 | `entries` | + receipts | JSON array of `{id, type, width, height, key}`, in order, NULL for none; the files are outside the database |
 | `loose_receipts` | id, due_at, space_id, entry_id, receipt | the files to remove from `due_at` on, written by triggers; the last three only for a deleted entry, to put it back |
-| `receipt_texts` | receipt_id, space_id, text, text_key | what was read on a photo; text_key is what searches look in; goes with the file, or its space |
+| `receipt_texts` | receipt_id, space_id, text, text_key, articles | what was read on a photo; text_key is what searches look in; articles is a JSON array of `{name, quantity, price, amount}` once corrected, NULL while they are what text says; goes with the file, or its space |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
 | `categories`, `budgets`, `recurring` | `owner_id` → `space_id`; `recurring` + created_by | uniques keyed on space_id instead |
 | `category_rules` | id, space_id, category_id, note, position | index (space_id, position); goes with its category. Not `space_rules`, which share costs |
@@ -505,7 +512,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET | `/healthz` | `200` once the database is open |
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`, `…/year`,
-`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipts[/{photo}[/text]]` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipts[/{photo}[/text]]`, `…/receipts/{photo}/articles` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes

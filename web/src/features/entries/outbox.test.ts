@@ -146,12 +146,13 @@ describe("a receipt's photos", () => {
 
   it("go in order, each with the text read on it once the server has it", async () => {
     answer = () => null;
-    expect(await add(entry("a"), "EUR", [{ ...pages[0]!, text: "TOTAL 5,00" }, pages[1]!])).toBe(false);
+    expect(await add(entry("a"), "EUR", [{ ...pages[0]!, text: "TOTAL 5,00", articles: [{ name: "Tea", amount: 500 }] }, pages[1]!])).toBe(false);
     sent = [];
     answer = (s) => ({ status: 200, json: { id: isPhoto(s) ? `r-${s.path.slice(-2)}` : "e1" } });
     await flush(me, () => {});
-    expect(paths()).toEqual(["entries", "entries/e1/receipts?key=p1", "entries/e1/receipts/r-p1/text", "entries/e1/receipts?key=p2"]);
+    expect(paths()).toEqual(["entries", "entries/e1/receipts?key=p1", "entries/e1/receipts/r-p1/text", "entries/e1/receipts/r-p1/articles", "entries/e1/receipts?key=p2"]);
     expect(sent[2]!.body).toEqual({ text: "TOTAL 5,00" });
+    expect(sent[3]!.body).toEqual({ articles: [{ name: "Tea", amount: 500 }] });
     expect(ids()).toEqual([]);
     expect(photos.size).toBe(0);
   });
