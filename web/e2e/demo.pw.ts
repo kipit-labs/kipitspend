@@ -11,7 +11,8 @@ test("opens signed in with money in it, in the language asked for", async ({ pag
   await page.goto("?lang=fr");
   await expect(page.getByRole("heading", { name: "Les six derniers mois" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Démo avec de l'argent inventé.")).toBeVisible();
-  await expect(page.getByText("Logement").first()).toBeVisible();
+  // Spent on from the 1st of the month: the rent is the 2nd's.
+  await expect(page.getByText("Restaurants").first()).toBeVisible();
 });
 
 test("shows how far it is while it downloads, and says when it can't start", async ({ page, browserName }) => {
