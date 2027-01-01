@@ -1,6 +1,8 @@
-// The photos of the entries waiting on this device (outbox.ts), each under its entry's key: localStorage is too small
+// The photos of the entries waiting on this device (outbox.ts), each under its own key: localStorage is too small
 // for them. Kept as bytes: not every Safari can store a Blob.
 import { api, type Receipt } from "@/lib/api";
+
+import type { Found } from "./reader/extract";
 
 const STORE = "photos";
 
@@ -64,13 +66,26 @@ export async function shrink(photo: Blob): Promise<Blob> {
   }
 }
 
-/** An entry's receipt in its form. file is the photo picked, null once taken away, undefined for the one the entry has,
- * if any; text is what was read on it here. */
-export type Photo = { file?: Blob | null; text?: string };
+/** How many photos an entry has, at most (domain.MaxReceipts). */
+export const MAX_PHOTOS = 5;
 
-/** Saves what the form did to the receipt the entry has. */
-export async function saveReceipt(space: string, entry: string, { file, text }: Photo, had?: Receipt) {
-  if (file === null) return api.deleteReceipt(space, entry);
-  const receipt = file ? await api.putReceipt(space, entry, await shrink(file)) : had;
-  if (receipt && text) await api.putReceiptText(space, entry, receipt.id, text);
+/** A photo of an entry's receipt in its form: one the entry has (saved), or one picked (file), sent under its key. What is
+ * here was read on it in this form: text is to be kept. */
+export type Page = { key: string; text?: string; found?: Found } & ({ saved: Receipt; file?: undefined } | { file: Blob; saved?: undefined });
+
+export const pagesOf = (receipts: Receipt[] = []): Page[] => receipts.map((saved) => ({ key: saved.id, saved }));
+
+/** Makes the entry's photos those of its form. had are those it has, kept up to date: saved again after a failure, one sent
+ * then taken out of the form goes. */
+export async function saveReceipts(space: string, entry: string, pages: Page[], had: Receipt[]) {
+  for (const r of had) if (!pages.some((p) => p.key === r.id || p.key === r.key)) await api.deleteReceipt(space, entry, r.id);
+  for (const p of pages) {
+    let id = p.saved?.id;
+    if (p.file) {
+      const r = await api.addReceipt(space, entry, p.key, await shrink(p.file));
+      if (!had.some((h) => h.id === r.id)) had.push(r);
+      id = r.id;
+    }
+    if (p.text) await api.putReceiptText(space, entry, id!, p.text);
+  }
 }

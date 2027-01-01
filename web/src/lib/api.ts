@@ -89,15 +89,16 @@ export type EntryInput = {
   note: string;
 };
 
-/** The photo of an entry's receipt; its size is as it shows. */
-export type Receipt = { id: string; type: string; width: number; height: number };
+/** A photo of an entry's receipt; its size is as it shows. */
+export type Receipt = { id: string; /** What it was sent with. */ key?: string; type: string; width: number; height: number };
 
-/** Where the photo of the entry's receipt is: another address once replaced. */
-export const receiptURL = (space: string, entry: string, r: Receipt) => `/api/spaces/${space}/entries/${entry}/receipt?v=${r.id}`;
+/** Where the photo r of the entry's receipt is. */
+export const receiptURL = (space: string, entry: string, r: Receipt) => `/api/spaces/${space}/entries/${entry}/receipts/${r.id}`;
 
 export type Entry = EntryInput & {
   id: string;
-  receipt?: Receipt;
+  /** In order. */
+  receipts?: Receipt[];
   homeAmount: number;
   /** The template that made it. */
   recurringId?: string;
@@ -230,7 +231,8 @@ export type Share = { memberId: string; amount: number };
 
 export type GroupEntry = Omit<GroupEntryInput, "for"> & {
   id: string;
-  receipt?: Receipt;
+  /** In order. */
+  receipts?: Receipt[];
   /** A spent entry's members' parts. */
   shares?: Share[];
   /** The template that made it. */
@@ -303,15 +305,15 @@ export const api = {
    * No answer in time is one lost: a bad connection may hold a request for minutes. */
   add: (space: string, to: "entries" | "ledger", e: (EntryInput | GroupEntryInput) & { key: string; by: string }) =>
     request<{ id: string }>(`/spaces/${space}/${to}`, { ...json("POST", e), signal: AbortSignal.timeout(10_000) }),
-  /** Gives an entry of either kind of space its receipt, in place of the one it has. */
-  putReceipt: (space: string, entry: string, photo: Blob) =>
-    request<Receipt>(`/spaces/${space}/entries/${entry}/receipt`, { method: "PUT", body: photo, signal: AbortSignal.timeout(60_000) }),
-  /** What was read on the receipt, "" for nothing. */
-  receiptText: async (space: string, entry: string) => (await request<{ text: string }>(`/spaces/${space}/entries/${entry}/receipt/text`)).text,
+  /** Gives an entry of either kind of space a photo, after those it has: once for its key (a ULID), however often it is sent. */
+  addReceipt: (space: string, entry: string, key: string, photo: Blob) =>
+    request<Receipt>(`/spaces/${space}/entries/${entry}/receipts?key=${key}`, { method: "POST", body: photo, signal: AbortSignal.timeout(60_000) }),
+  /** What was read on the photo of id, "" for nothing. */
+  receiptText: async (space: string, entry: string, id: string) => (await request<{ text: string }>(`/spaces/${space}/entries/${entry}/receipts/${id}/text`)).text,
   /** Keeps what was read on the photo of id, to search in; at most 20000 characters (domain.MaxReceiptText). */
   putReceiptText: (space: string, entry: string, id: string, text: string) =>
-    request<void>(`/spaces/${space}/entries/${entry}/receipt/text`, json("PUT", { id, text: [...text].slice(0, 20_000).join("") })),
-  deleteReceipt: (space: string, entry: string) => request<void>(`/spaces/${space}/entries/${entry}/receipt`, { method: "DELETE" }),
+    request<void>(`/spaces/${space}/entries/${entry}/receipts/${id}/text`, json("PUT", { text: [...text].slice(0, 20_000).join("") })),
+  deleteReceipt: (space: string, entry: string, id: string) => request<void>(`/spaces/${space}/entries/${entry}/receipts/${id}`, { method: "DELETE" }),
   /** Replaces the entry of id, or puts a deleted one back. */
   putEntry: (id: string, e: EntryInput) => request<Entry>(sp(`/entries/${id}`), json("PUT", e)),
   deleteEntry: (id: string) => request<void>(sp(`/entries/${id}`), { method: "DELETE" }),

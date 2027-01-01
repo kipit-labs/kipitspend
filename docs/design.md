@@ -98,8 +98,8 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
 - **Delete** is real (no trash); Undo is the client putting the same entry back with its id within 5 s
   (`PUT /api/entries/{id}`, idempotent).
 
-### Receipts (#114)
-- **One photo an entry**, of any kind of space and entry: JPEG, PNG, WebP or GIF, told from its bytes, never SVG; 10 MB,
+### Receipts (#114, #122)
+- **Five photos an entry at most**, the pages of a long receipt, in the order they were added, of any kind of space and entry: JPEG, PNG, WebP or GIF, told from its bytes, never SVG; 10 MB,
   50 megapixels and 12 000 pixels a side at most. The browser makes a larger JPEG 2560 px first: a receipt still reads.
 - **Who sees it:** who sees the entry, checked at each request; an editor changes it. A share link doesn't show it, nor
   says there is one: a receipt can carry a name or a card's last digits, and anyone holding the link would read them.
@@ -107,25 +107,29 @@ Phase 2 (the mockup's group screens predate the pot design and are redrawn with 
   whole, and only the parts that draw it, by name. Of EXIF, a JPEG's orientation alone stays.
 - **Files** are under an id of their own, a new one for each photo, in `receipts/` of the data directory, or in an S3
   bucket when one is set (`domain.PictureStore`).
-- **No file outlives its entry:** the database's triggers note the file when the entry loses its photo or is deleted,
+- **No file outlives its entry:** the database's triggers note the file when the entry loses a photo or is deleted,
   cascades included (its space, its account), and a sweep every minute removes those noted. A file being sent is noted
   first too, and removed after an hour if no entry took it.
-- **Undo:** a deleted entry's file waits ten minutes, out of reach. The entry put back with its id, in the same space,
-  takes it back.
+- **Undo:** a deleted entry's files wait ten minutes, out of reach. The entry put back with its id, in the same space,
+  takes them all back.
+- **Sent once:** a photo goes with a key of the sender's (a ULID, kept with it): sent again after a lost answer, it is not
+  added twice.
 - **In the form**, a photo picked or taken away counts once saved, like the rest. The lists mark entries with one; a viewer,
-  who can't open an entry, opens the photo from its mark.
-- **Offline**, the photo waits on the device (IndexedDB) with its entry. The entry goes first, once; when only the photo
-  failed it alone is sent again. A photo the server refuses is given up with a message: the entry is saved.
+  who can't open an entry, opens the photos from its mark. Open, they go from one page to the next, by button or arrow key.
+- **Offline**, the photos wait on the device (IndexedDB) with their entry. The entry goes first, once, then each photo;
+  those that failed alone are sent again. A photo the server refuses is given up with a message: the entry is saved.
 - Agents aren't told of receipts, nor find an entry by the text of one, and the CSV export has none.
 - **Reading one** (when asked to, in the form): its total and date fill the fields left empty; where something else was
   typed, the form says what the receipt does and takes it on a tap. Never saved alone: of 100 receipts it had never seen,
   it read 83 totals right, 2 wrong, and left 15 empty; no date wrong of 59, 5 left empty. What isn't clear is left empty.
+  One tap reads every page not read yet. The total and the date each come from the page that has one; where pages
+  disagree, the form says what each says and the person picks.
 - **It is read on the device:** the photo goes to no one, not even the server, and the server does no work. PaddleOCR's
   smallest models (PP-OCRv6 tiny) run on ONNX Runtime's WebAssembly in a worker, stopped once done: a phone gets its
   memory back. The app serves them itself, 10 MB gzipped in the binary, loaded at the first reading and kept by the
   browser: then it works offline. On one thread: more need scripts the CSP refuses. The CSP lets WebAssembly compile
   (`'wasm-unsafe-eval'`), never `eval`.
-- **Its text is kept** with the photo when it is read, a line a row, tilted rows put level: seen beside the photo by who
+- **Its text is kept** with each photo when it is read, a line a row, tilted rows put level: seen beside the photo by who
   sees the photo, copied, and searched in Activity, accents aside (the reader often misses them). Never read alone: a photo without its text offers to read it when its
   entry is opened. The text belongs to the photo, not the entry: another photo starts without, one brought back by Undo
   has it again, and it is deleted with the file. It is as it was read, mistakes included.
@@ -443,7 +447,7 @@ groups, unrelated) are why the names are `space*`:
 | `space_members` | id, space_id, user_id (NULL: a guest), name, role (owner\|editor\|viewer, NULL for a guest), weight, position, created_at, was_user_id | unique (space_id, user_id); index (user_id); a personal space has one row |
 | `entries` | `owner_id` → `space_id`; kind adds put_in\|transfer; + member_id, to_member_id, rule_id, created_by; − pot_entry_id, group_id, paid_by | index (space_id, date, id) |
 | `entry_keys` | space_id, key, entry_id | the key a new entry was sent with, kept when the entry is deleted: sent again, it is not added twice |
-| `entries` | + receipt | JSON `{id, type, width, height}`, NULL for none; the file is outside the database |
+| `entries` | + receipts | JSON array of `{id, type, width, height, key}`, in order, NULL for none; the files are outside the database |
 | `loose_receipts` | id, due_at, space_id, entry_id, receipt | the files to remove from `due_at` on, written by triggers; the last three only for a deleted entry, to put it back |
 | `receipt_texts` | receipt_id, space_id, text, text_key | what was read on a photo; text_key is what searches look in; goes with the file, or its space |
 | `entry_shares` | entry_id, member_id, amount | was `pot_shares`; they add up to the entry's amount |
@@ -501,7 +505,7 @@ JSON, same-origin session cookie (as kipitchat). Amounts are integers in minor u
 | GET | `/healthz` | `200` once the database is open |
 
 **Spaces (#46):** every money route above moves under the space: `/api/spaces/{space}/overview`, `…/year`,
-`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipt[/text]` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
+`/api/spaces/{space}/entries[/{id}]`, `…/entries/{id}/receipts[/{photo}[/text]]` (any space's), `…/categories`, `…/category-rules`, `…/budgets`, `…/recurring`, `…/imports`, `…/export.csv`,
 and the group routes as they are (`…/members`, `…/rules`, `…/links`, `…/settle`, `…/leave`), the group's entries
 with their payers, shares and balances as `…/ledger[/{entry}]` (`?month=`), beside the plain `…/entries`. `GET /api/spaces` lists yours (personal first, with your role), `POST /api/spaces`
 makes a shared one, `PATCH` and `DELETE /api/spaces/{space}` are an owner's, `PATCH …/members/{member}` takes

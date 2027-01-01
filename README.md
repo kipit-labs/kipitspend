@@ -22,8 +22,8 @@ Part of [kipit-labs](https://github.com/kipit-labs).
   yours, which is kept. Categories, payment methods, and recurring entries made on their dates.
 - **Category rules**: a note containing "market" goes to Groceries, as you type and on import; past entries move only when
   you pick them.
-- **Receipts**: attach a photo to an entry, seen by those who see the entry. Where and when it was taken is removed
-  before it is kept, on your disk or in [S3](#receipts).
+- **Receipts**: attach up to five photos to an entry, seen by those who see the entry. Where and when they were taken is removed
+  before they are kept, on your disk or in [S3](#receipts).
   The app reads the total and date on it when you ask, on your own device: the photo is sent to no one for that. The
   text it read is kept with the photo, to see, copy and search.
 - **The month**: what came in, what went out and what is left, by category, against monthly budgets.
@@ -314,8 +314,9 @@ catalogs.
 | GET | `/api/spaces/{space}/entries` | session | `?month=&category=&kind=&q=&recurring=&before=`: entries, newest first, 100 a page, with the filter's totals; `q` is looked for in notes and in the text read on receipts; `recurring` is the id of the template that made them. |
 | POST | `/api/spaces/{space}/entries` | session | `{kind, date, amount, currency, rate?, categoryId, note?, methodId?, key?, by?}` → `201`. Sent again with the same `key` (a ULID), it is added once; `by` is the account it must be sent by. In another currency than the home one, `rate` left out is the one `/api/rates` suggests, `invalid_rate` for none. |
 | PUT DELETE | `/api/spaces/{space}/entries/{id}` | session | Replaces (or puts a deleted one back, for Undo; without `rate`, its own stays); deletes. |
-| GET PUT DELETE | `/api/spaces/{space}/entries/{id}/receipt` | session | The photo of an entry's receipt, in a shared space too, where an editor changes it. PUT takes the file's bytes and answers `{id, type, width, height}`, which the entry then has as `receipt`. `invalid_picture`, `picture_too_big`, `picture_too_large`, `too_many_photos`. |
-| GET PUT | `/api/spaces/{space}/entries/{id}/receipt/text` | session | The text read on that photo, `""` for none; an editor keeps it with `{id, text}`, `id` the photo's, 20 000 characters at most (`invalid_receipt_text`). |
+| POST | `/api/spaces/{space}/entries/{id}/receipts` | session | `?key=`: adds a photo to an entry's receipt, five at most (`receipts_full`), in a shared space too, by an editor. Takes the file's bytes and answers `{id, type, width, height, key}`, which the entry then has last in `receipts`. Sent again with its `key`, a ULID of the sender's, it isn't added twice. `invalid_picture`, `picture_too_big`, `picture_too_large`, `too_many_photos`. |
+| GET DELETE | `/api/spaces/{space}/entries/{id}/receipts/{photo}` | session | One of those photos; an editor takes it away. |
+| GET PUT | `/api/spaces/{space}/entries/{id}/receipts/{photo}/text` | session | The text read on that photo, `""` for none; an editor keeps it with `{text}`, 20 000 characters at most (`invalid_receipt_text`). |
 | GET | `/api/rates` | session | `?from=&to=&date=`: the rate to suggest, `{rate, date?}`: the published one, of the day `date`, or without `date` the last one you used; `404` for none. |
 | GET | `/api/rates/last` | session | `?from=&to=`: the rate last used for the pair, `404` for none. |
 | GET POST | `/api/spaces/{space}/categories` | session | Every category, archived ones too (seeded on the first call); `{kind, name, icon, colour}` makes one. |

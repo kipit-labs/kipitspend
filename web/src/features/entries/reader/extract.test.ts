@@ -27,6 +27,13 @@ test("a tax table's total isn't the receipt's", () => {
   expect(total(2, "Total Inc GST | 75.00", "CASH | 100.00", "CHANGE | 25.00", "GST Summary | Amount", "Total | 70.75")).toBe(7500);
 });
 
+test("the header of the column of amounts isn't a total, as on a first page without one", () => {
+  // Amounts shorter than their header, and under its right end.
+  const right = (...rows: string[]) => ticket(...rows).map((row) => row.map((i) => (/^\d+[.,]\d\d$/.test(i.text) ? { ...i, box: { ...i.box, x: i.box.x + 60 } } : i)));
+  expect(extract(right("DESIGNATION | QTE | P.U. | TOTAL", "LAIT | 2 | 0,655 | 1,31", "PAIN | 1 | 3,10 | 3,10", "SOUS-TOTAL | 4,41"), 2, TODAY).total).toBeNull();
+  expect(extract(right("Item | Qty | Total", "Bread | 1 | 3.10"), 2, TODAY).total).toBeNull();
+});
+
 test("amounts shifted by a tilted photo stay with their label", () => {
   expect(total(2, "SOUS-TOTAL | 55,00↑", "TOTAL | 61,50↑", "ESPECES | 70,00↑", "RENDU | 8,50↑")).toBe(6150);
 });

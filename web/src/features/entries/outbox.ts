@@ -11,7 +11,7 @@ import { api, ApiError, type EntryInput, type GroupEntryInput, type Space, type 
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 
-import { forgetPhoto, keepPhoto, keptPhoto, shrink } from "./photos";
+import { forgetPhoto, keepPhoto, keptPhoto, shrink, type Page } from "./photos";
 import { refreshEntries } from "./queries";
 
 const KEY = "kipitspend.waiting";
@@ -26,11 +26,9 @@ export type ToSend = {
   space: Pick<Space, "id" | "name" | "currency">;
   /** What it is called: its note, else its category. */
   title: string;
-  /** Its receipt's photo is kept too, in photos.ts. */
-  photo?: boolean;
-  /** What was read on it. */
-  text?: string;
-  /** Its id at the server, once only its photo waits. */
+  /** The photos of its receipt still to send, in order: each is kept under its key in photos.ts. text is what was read on it. */
+  photos?: { key: string; text?: string }[];
+  /** Its id at the server, once only its photos wait. */
   added?: string;
 } & ({ to: "entries"; body: EntryInput } | { to: "ledger"; body: GroupEntryInput });
 
@@ -47,7 +45,8 @@ function raw() {
 
 function parse(s: string | null): Waiting[] {
   try {
-    return JSON.parse(s ?? "[]") as Waiting[];
+    // One kept by a version where an entry had one photo, under its entry's key.
+    return (JSON.parse(s ?? "[]") as (Waiting & { photo?: boolean; text?: string })[]).map(({ photo, text, ...w }) => (photo ? { ...w, photos: [{ key: w.id, text }] } : w));
   } catch {
     return [];
   }
@@ -81,9 +80,16 @@ export function useWaiting(user: string): Waiting[] {
 export const put = (w: Waiting) => change((list) => [...list.filter((x) => x.id !== w.id), w]);
 
 export function drop(id: string) {
-  const photo = parse(raw()).some((x) => x.id === id && x.photo);
+  const had = photosOf(id);
   change((list) => list.filter((x) => x.id !== id));
-  if (photo) void forgetPhoto(id).catch(() => {}); // nothing shows it any more
+  forget(had);
+}
+
+const photosOf = (id: string) => parse(raw()).find((x) => x.id === id)?.photos ?? [];
+
+/** Forgets the photos of had that left doesn't have: nothing shows them any more. */
+function forget(had: { key: string }[], left: { key: string }[] = []) {
+  for (const { key } of had) if (!left.some((p) => p.key === key)) void forgetPhoto(key).catch(() => {});
 }
 
 /** An account deleted takes its own with it. */
@@ -101,16 +107,22 @@ export const refused = (w: ToSend, err: unknown): err is ApiError =>
   err.code !== "other_account" &&
   !(w.to === "entries" && err.status === 404);
 
-/** Adds w unless it is there already, then its photo. A photo the server refuses is given up: the entry is there. */
-async function send(w: ToSend, home: string, photo?: Blob) {
+/** Adds w unless it is there already, then its photos, each leaving w.photos once sent. One the server refuses is given up:
+ * the entry is there. */
+async function send(w: ToSend, home: string, files: Map<string, Blob>) {
   w.added ??= await sendEntry(w, home);
-  if (!photo) return;
-  try {
-    const { id } = await api.putReceipt(w.space.id, w.added, photo);
-    if (w.text) await api.putReceiptText(w.space.id, w.added, id, w.text);
-  } catch (err) {
-    if (!final(err)) throw err;
-    toast.error(i18n.t("receipt.notAdded"), { description: errorMessage(err) });
+  for (const { key, text } of w.photos ?? []) {
+    const file = files.get(key);
+    try {
+      if (file) {
+        const { id } = await api.addReceipt(w.space.id, w.added, key, file);
+        if (text) await api.putReceiptText(w.space.id, w.added, id, text);
+      }
+    } catch (err) {
+      if (!final(err)) throw err;
+      toast.error(i18n.t("receipt.notAdded"), { description: errorMessage(err) });
+    }
+    w.photos = w.photos!.filter((p) => p.key !== key);
   }
 }
 
@@ -123,17 +135,21 @@ async function sendEntry(w: ToSend, home: string) {
   return (await api.add(w.space.id, w.to, { ...body, key: w.id, by: w.by })).id;
 }
 
-/** Adds w, with its receipt's photo if any: true once the server has both, false when one waits on this device. Throws
- * when the server refuses the entry. */
-export async function add(w: ToSend, home: string, picked?: Blob | null): Promise<boolean> {
-  const photo = picked ? await shrink(picked) : undefined;
+/** Adds w, with the photos picked for its receipt: true once the server has all of it, false when some waits on this
+ * device. Throws when the server refuses the entry. */
+export async function add(w: ToSend, home: string, pages: Page[] = []): Promise<boolean> {
+  const files = new Map<string, Blob>();
+  for (const p of pages) if (p.file) files.set(p.key, await shrink(p.file));
+  w.photos = pages.map(({ key, text }) => ({ key, text }));
   try {
-    await send(w, home, photo);
+    await send(w, home, files);
   } catch (err) {
     if (refused(w, err)) throw err;
     try {
-      if (photo) await keepPhoto(w.id, photo);
-      put({ ...w, photo: !!photo });
+      for (const { key } of w.photos) await keepPhoto(key, files.get(key)!);
+      const had = photosOf(w.id);
+      put(w);
+      forget(had, w.photos);
     } catch {
       throw new ApiError(0, "not kept", "not_kept"); // the form stays open with it
     }
@@ -147,15 +163,19 @@ export async function add(w: ToSend, home: string, picked?: Blob | null): Promis
 export async function flush(me: Pick<User, "id" | "homeCurrency">, sent: () => void) {
   let failed: unknown;
   for (const w of waitingOf(me.id).filter((w) => !w.error)) {
-    let photo: Blob | undefined;
+    const files = new Map<string, Blob>();
+    const had = w.photos ?? [];
     try {
-      if (w.photo) photo = await keptPhoto(w.id);
+      for (const { key } of had) {
+        const file = await keptPhoto(key);
+        if (file) files.set(key, file);
+      }
     } catch (err) {
       failed = err; // the device's storage, not the connection: the others may go
       continue;
     }
     try {
-      await send(w, me.homeCurrency, photo);
+      await send(w, me.homeCurrency, files);
       drop(w.id);
       sent();
     } catch (err) {
@@ -164,7 +184,10 @@ export async function flush(me: Pick<User, "id" | "homeCurrency">, sent: () => v
         change((list) => list.map((x) => (x.id === w.id ? { ...x, error: { status, message, code, params } } : x)));
         continue;
       }
-      if (w.added) change((list) => list.map((x) => (x.id === w.id ? { ...x, added: w.added } : x)));
+      if (w.added) {
+        change((list) => list.map((x) => (x.id === w.id ? { ...x, added: w.added, photos: w.photos } : x)));
+        forget(had, w.photos);
+      }
       if (!(err instanceof ApiError && err.status >= 500)) throw err;
       failed = err; // it may be this one's alone
     }

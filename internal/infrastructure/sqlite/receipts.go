@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -11,33 +12,67 @@ import (
 
 var _ domain.ReceiptRepository = (*Store)(nil)
 
-func (s *Store) Receipt(ctx context.Context, space, entry string) (*domain.Receipt, error) {
-	var r entryRow
-	err := s.db.NewSelect().Model(&r).Column("receipt").Where("id = ? AND space_id = ?", entry, space).Scan(ctx)
-	return r.Receipt, mapErr(err)
+func (s *Store) Receipts(ctx context.Context, space, entry string) ([]domain.Receipt, error) {
+	return receiptsOf(ctx, s.db, space, entry)
 }
 
-func (s *Store) SetReceipt(ctx context.Context, space, entry string, r *domain.Receipt) error {
-	row := entryRow{Receipt: r}
-	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if err := affected(tx.NewUpdate().Model(&row).Column("receipt").Where("id = ? AND space_id = ?", entry, space).Exec(ctx)); err != nil || r == nil {
+func receiptsOf(ctx context.Context, db bun.IDB, space, entry string) ([]domain.Receipt, error) {
+	var r entryRow
+	err := db.NewSelect().Model(&r).Column("receipts").Where("id = ? AND space_id = ?", entry, space).Scan(ctx)
+	return r.Receipts, mapErr(err)
+}
+
+func (s *Store) AddReceipt(ctx context.Context, space, entry string, r domain.Receipt) (domain.Receipt, error) {
+	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		has, err := receiptsOf(ctx, tx, space, entry)
+		if err != nil {
+			return err
+		}
+		if i := slices.IndexFunc(has, func(h domain.Receipt) bool { return h.Key != "" && h.Key == r.Key }); i >= 0 {
+			r = has[i]
+			return nil
+		}
+		if len(has) >= domain.MaxReceipts {
+			return domain.ErrReceiptsFull
+		}
+		if err := setReceipts(ctx, tx, space, entry, append(has, r)); err != nil {
 			return err
 		}
 		return affected(tx.ExecContext(ctx, "DELETE FROM loose_receipts WHERE id = ?", r.ID)) // swept already: no file
 	})
+	return r, err
 }
 
-func (s *Store) ReceiptText(ctx context.Context, space, entry string) (string, error) {
+func (s *Store) RemoveReceipt(ctx context.Context, space, entry, id string) error {
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		has, err := receiptsOf(ctx, tx, space, entry)
+		if err != nil {
+			return err
+		}
+		return setReceipts(ctx, tx, space, entry, slices.DeleteFunc(has, func(h domain.Receipt) bool { return h.ID == id }))
+	})
+}
+
+func setReceipts(ctx context.Context, tx bun.Tx, space, entry string, rs []domain.Receipt) error {
+	row := entryRow{Receipts: rs}
+	if len(rs) == 0 {
+		row.Receipts = nil // NULL, not []
+	}
+	return affected(tx.NewUpdate().Model(&row).Column("receipts").Where("id = ? AND space_id = ?", entry, space).Exec(ctx))
+}
+
+func (s *Store) ReceiptText(ctx context.Context, space, entry, id string) (string, error) {
 	var text string
-	err := s.db.NewRaw(`SELECT coalesce(t.text, '') FROM entries e LEFT JOIN receipt_texts t ON t.receipt_id = e.receipt ->> 'id'
-		WHERE e.id = ? AND e.space_id = ?`, entry, space).Scan(ctx, &text)
+	err := s.db.NewRaw(`SELECT coalesce(t.text, '') FROM entries e, json_each(e.receipts) p
+		LEFT JOIN receipt_texts t ON t.receipt_id = p.value ->> 'id'
+		WHERE e.id = ? AND e.space_id = ? AND p.value ->> 'id' = ?`, entry, space, id).Scan(ctx, &text)
 	return text, mapErr(err)
 }
 
 func (s *Store) SetReceiptText(ctx context.Context, space, entry, id, text, key string) error {
 	return affected(s.db.ExecContext(ctx, `INSERT INTO receipt_texts (receipt_id, space_id, text, text_key)
-		SELECT ?, space_id, ?, ? FROM entries WHERE id = ? AND space_id = ? AND receipt ->> 'id' = ?
-		ON CONFLICT (receipt_id) DO UPDATE SET text = excluded.text, text_key = excluded.text_key`, id, text, key, entry, space, id))
+		SELECT p.value ->> 'id', e.space_id, ?, ? FROM entries e, json_each(e.receipts) p WHERE e.id = ? AND e.space_id = ? AND p.value ->> 'id' = ?
+		ON CONFLICT (receipt_id) DO UPDATE SET text = excluded.text, text_key = excluded.text_key`, text, key, entry, space, id))
 }
 
 func (s *Store) AddLooseReceipt(ctx context.Context, id string, due time.Time) error {
